@@ -108,7 +108,9 @@ async function sauvegardeAuto(force, encore = 1) {
     if (encore) setTimeout(() => sauvegardeAuto(true, 0), 61e3); }   // une copie toutes les 60 s au plus : on réessaie une fois
 }
 // à la connexion : l'accord du compte fait foi (un retrait sur un autre téléphone arrête aussi celui-ci)
-async function syncAccordSauvegarde() { if (!SV || !CL.u) return; const a = await SV.accordSauvegarde().catch(() => null); if (a === false && svActive()) stocker("sauvegardeEnLigne", "0");
+async function syncAccordSauvegarde() { if (!SV || !CL.u) return; const a = await SV.accordSauvegarde().catch(() => null); if (a === false && svActive()) { stocker("sauvegardeEnLigne", "0");
+    // sous 15 ans sans accord parental, la copie en ligne n'est plus couverte par un consentement valable : on l'efface si ce téléphone a les données (rien n'est perdu)
+    if (m15sv() && lireHist().length) { await SV.changerAccordSauvegarde(false).catch(() => {}); await SV.effacerSauvegarde().catch(() => {}); } }
   // anciens comptes sans le champ : l'accord déjà donné par la case sur ce téléphone est inscrit, avant que la règle exige ce champ
   if (a === undefined && svActive()) { if (m15sv()) stocker("sauvegardeEnLigne", "0"); else await SV.changerAccordSauvegarde(true).catch(() => {}); } }
 // sous 15 ans, la sauvegarde en ligne (données de santé) demande aussi l'accord d'un parent (règle Firestore : svPermis)

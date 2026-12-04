@@ -199,7 +199,7 @@ function choisirVoix() {
 /* Voix de secours : si la synthèse vocale manque ou reste muette (Android sans moteur vocal, voix non installée, lecture bloquée),
    un second essai part avec la voix par défaut du téléphone, puis l'annonce s'affiche en bandeau à l'écran. */
 let tSecours = null, tBandeau = null, prefixeVoix = "";   // prefixeVoix : dit juste avant la prochaine annonce (« C'est parti ! » au lancement)
-function bandeauVoix(texte) { const b = $("voixSecours"); if (!["pret", "session"].includes(ecranCourant)) return;
+function bandeauVoix(texte) { const b = $("voixSecours"); if (ecranCourant === "end") return;
   b.innerHTML = ico("son") + " "; b.append(texte); b.classList.remove("hidden"); clearTimeout(tBandeau); tBandeau = setTimeout(() => b.classList.add("hidden"), 4500); }
 const amorcerVoix = () => { try { if ("speechSynthesis" in window && (!voixEnregistree() || !avecMusique)) { speechSynthesis.speak(new SpeechSynthesisUtterance("")); } } catch (e) {} };   // à appeler dans l'appui : sur téléphone, la voix ne peut parler plus tard que si elle a démarré pendant un geste
 /* Voix enregistrée : une phrase est découpée en morceaux (aux points, virgules, deux-points…) ; chaque morceau a son fichier

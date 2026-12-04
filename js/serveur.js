@@ -49,7 +49,7 @@ export async function supprimerCompte(mdp) {   // tout est effacé ; le pseudo r
 // accord à la sauvegarde en ligne, gardé dans le compte : un retrait vaut pour tous les téléphones (règle : pas de copie sans accord)
 // sous 15 ans, l'accord n'est valable qu'avec celui d'un parent (même condition dans firestore.rules : svPermis)
 export const accordSauvegarde = async () => { const c = await lireDoc("comptes", moi()); return !c || c.sauvegarde === undefined ? undefined : c.sauvegarde && (!c.naissance || ageDe(c.naissance) >= 15 || c.sauvegardeParent === true); };
-export const changerAccordSauvegarde = (b, parent) => X.updateDoc(d("comptes", moi()), { sauvegarde: !!b, ...(parent ? { sauvegardeParent: true } : {}) });
+export const changerAccordSauvegarde = (b, parent) => X.updateDoc(d("comptes", moi()), { sauvegarde: !!b, sauvegardeParent: !!(b && parent) });
 
 /* --- Mes clubs : liste tenue dans mon compte (clubs, et demandes en attente vérifiées à chaque ouverture) --- */
 // âge à la date du jour (date de naissance AAAA-MM-JJ) : mêmes seuils que les règles Firestore (10 ans pour un compte, 15 ans sans accord parental, 18 ans pour être coach ou co-coach)
@@ -102,9 +102,9 @@ export async function purgerAnciens(c, estCoach) {
     if (estCoach) for (const x of await vieux([...B(c, sal), "messages"], "t", avant(DUREES.messages), 200)) await X.deleteDoc(x.ref).catch(() => {});
   }
   if (estCoach && cl && cl.prev && cl.prev.depuis) {   // fiches de prévention de plus de 8 semaines, depuis la dernière purge réussie sur ce téléphone (sans borne fixe : un staff absent plusieurs semaines n'en oublie aucune)
-    const k = "prevPurge_" + c, lim = jourAvant(DUREES.prev), uids = (await X.getDocs(col("clubs", c, "membres"))).docs.map(x => x.id), sems = lundis(cl.prev.depuis).filter(sv => sv < lim && sv >= (lire(k) || ""));
-    await Promise.all(sems.flatMap(sv => uids.map(u => X.deleteDoc(d("clubs", c, "prev", sv + "_" + u)).catch(() => {}))));
-    stocker(k, jourAvant(DUREES.prev + 7));
+    const k = "prevPurge_" + c, lim = jourAvant(DUREES.prev), uids = (await X.getDocs(col("clubs", c, "membres"))).docs.map(x => x.id), sems = lundis(cl.prev.depuis).filter(sv => sv < lim && sv >= (lire(k) || jourAvant(DUREES.prev + 182)));
+    const ok = await Promise.all(sems.flatMap(sv => uids.map(u => X.deleteDoc(d("clubs", c, "prev", sv + "_" + u)).then(() => 1, () => 0))));
+    if (!ok.includes(0)) stocker(k, jourAvant(DUREES.prev + 7));
   }
 }
 // côté membre : chacun efface ses propres retours et fiches de prévention trop anciens, même si le staff n'ouvre plus le club
