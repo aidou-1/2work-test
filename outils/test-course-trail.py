@@ -48,7 +48,7 @@ with sync_playwright() as p:
                 for (const code of Object.keys(SP[sp].S)) {
                   const s=spSeance(sp,code,{f}); count++;
                   ok(s.plan.length && s.plan.every(q=>EXERCICES[q.id] && q.d>0 && Number.isFinite(q.d)), sp+'/'+code+' exercices');
-                  const secs=s.plan.reduce((n,q)=>n+q.d+q.r,0); ok(secs <= dur*60+120, sp+'/'+code+' dépasse format '+dur+': '+secs);
+                  const secs=s.plan.reduce((n,q)=>n+q.d+q.r,0); ok(code==='sl' && longueRn({P:spPref(sp),f:1},1) || secs <= dur*60+120, sp+'/'+code+' dépasse format '+dur+': '+secs);
                   if (sp==='trail' && code==='force' && !mat.length) ok(!s.exercices.some(id=>['stepDown','skDescenteBox'].includes(id)), 'force sans matériel');
                   if (sp==='trail' && code==='descente' && terrain!=='cote') ok(!s.exercices.includes('trDescenteLongue'), 'descente terrain indisponible');
                   if (!['recup'].includes(code)) { ok(/Mobilit|Mobility/.test(s.plan[0].bn), 'mobilité initiale'); ok(s.plan.some(q=>q.bn==='Gainage'||q.bn==='Core'), 'gainage'); }

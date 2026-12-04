@@ -38,10 +38,16 @@ const niveauRaq = x => x.niv === "debutant" ? 0 : x.niv === "compet" ? 2 : 1;
 const gainageRaq = () => ["Gainage / rotation", "Core / rotation", "Respire, bassin stable, sans douleur lombaire.", "Breathe, keep hips stable, no lower-back pain.", 1, 20,
   [[["bxPallof", "planchelat"], 30, 10, RPE_SP(5, L("le tronc ne tourne pas", "the trunk doesn’t rotate")), "30 s"], ["rqRotation", 30, 10, RPE_SP(4, L("pieds puis hanches puis tronc, alterne les côtés", "feet then hips then trunk, alternate sides")), "30 s"], ["deadbug", 30, 10, RPE_SP(4, ""), "30 s"]]];
 const seancesRaquette = (sp, c = "#0EA5E9") => ({
-  force: { c: "#16A34A", t: ["Force et prévention", "Strength and prevention"], rpe: "5–7", max: 5, d: ["Jambes, tronc, épaule, coude, poignet et mollets. Garde 2 à 3 répétitions en réserve ; aucune douleur.", "Legs, trunk, shoulder, elbow, wrist and calves. Leave 2 to 3 reps in reserve; no pain."],
-    f: (k, x) => [["Force", "Strength", "6 à 8 répétitions contrôlées, puis repos. Débutant : amplitude confortable.", "6 to 8 controlled reps, then rest. Beginner: comfortable range.", k, 75,
-      [[["goblet", "squat"], 40, 30, RPE_SP("5–7", ""), "6–8"], [["bulgare", "fentesalt"], 40, 30, L("3 à 4 par jambe", "3 to 4 per leg"), "2 × 3–4"], [["dbRow", "bandRow", "bird"], 40, 30, "", "40 s"], [["bxTirageRot", "rqRotation"], 30, 30, "", "30 s"]]],
-      ["Prévention", "Prevention", "Commence léger ; deux pieds pour les mollets si nécessaire. Équilibre yeux ouverts, appui proche.", "Start light; use both feet for calf raises if needed. Balance eyes open, support nearby.", niveauRaq(x) ? 2 : 1, 30,
+  force: { c: "#16A34A", t: ["Force et prévention", "Strength and prevention"], rpe: "5–7", max: 5, d: ["Jambes, tirage du dos, force latérale, tronc, épaule, coude, poignet et mollets. Garde 2 à 3 répétitions en réserve ; aucune douleur.", "Legs, back pulling, lateral strength, trunk, shoulder, elbow, wrist and calves. Leave 2 to 3 reps in reserve; no pain."],
+    // charges lourdes : le bloc garde ses repos (pas d’enchaînement en circuit)
+    f: (k, x) => [Object.assign(["Force", "Strength", "6 à 8 répétitions contrôlées, puis repos. Débutant : amplitude confortable.", "6 to 8 controlled reps, then rest. Beginner: comfortable range.", k, 75,
+      [[["goblet", "squat"], 40, 30, RPE_SP("5–7", ""), "6–8"], [["bulgare", "fentesalt"], 40, 30, L("3 à 4 par jambe", "3 to 4 per leg"), "2 × 3–4"], [["bxTirageRot", "rqRotation"], 30, 30, "", "30 s"]]], { fx: 1 }),
+      // tirage du dos (repli sans matériel : rame à plat ventre) et force latérale, repos gardés
+      Object.assign(["Tirage et force latérale", "Pull and lateral strength", "3 tours (2 en 20 min) : 8 tirages lents, puis 40 s par côté en fente latérale ; 45 s de repos.", "3 rounds (2 in 20 min): 8 slow pulls, then 40 s per side in a lateral lunge; 45 s rest.", x.dur > 20 ? 3 : 2, 45,
+        [[["dbRow", "bandRow", "paddle"], 40, 15, RPE_SP("6–7", L("8 répétitions, omoplates serrées", "8 reps, squeeze your shoulder blades")), "8"],
+          ...[L("côté gauche", "left side"), L("côté droit", "right side")].map((c, i) => [niveauRaq(x) ? "cossack" : "fenteLatTenue", 40, i ? 0 : 10, RPE_SP(niveauRaq(x) ? 6 : 4, c), "40 s"])]], { fx: 1 }),
+      ["Dos", "Back", "Lent, nuque dans l’axe, sans cambrer.", "Slow, neck neutral, no arching.", 1, 0, [["superman", 30, 10, RPE_SP(4, ""), "30 s"], ["planchelat", 30, 0, RPE_SP(5, L("change de côté à mi-temps", "switch sides halfway")), "30 s"]]],
+      ["Prévention", "Prevention", "Commence léger ; deux pieds pour les mollets si nécessaire. Équilibre yeux ouverts, appui proche.", "Start light; use both feet for calf raises if needed. Balance eyes open, support nearby.", niveauRaq(x) && x.dur > 20 ? 2 : 1, 30,
       [[["bandRotExt", "rqCoiffe"], 40, 20, RPE_SP(4, ""), "40 s"], ["rqPoignet", 40, 20, RPE_SP(4, ""), "40 s"], ["mollet1", 40, 20, L("4 à 6 par jambe, deux pieds si besoin", "4 to 6 per leg, both feet if needed"), "2 × 4–6"], ["equilibre", 30, 20, "", "2 × 15 s"]]]] },
   puissance: { c: "#DB2777", t: ["Puissance de rotation", "Rotational power"], rpe: "6–8", max: 6, d: ["Du sol vers la raquette : peu de répétitions rapides, repos long. Débutant : rotation contrôlée et pas latéral sans saut.", "From floor to racket: few fast reps, long rest. Beginner: controlled rotation and lateral steps without jumping."],
     f: (k, x) => [["Rotation et départs", "Rotation and starts", "3 gestes par côté puis repose-toi. Arrête la série si la vitesse ou le contrôle baisse.", "3 moves per side then rest. Stop the set if speed or control drops.", k, 60,
@@ -58,13 +64,17 @@ function preparerRaquette(S, sp) {
   Object.entries(S).forEach(([code, seance]) => {
     const f = seance.f;
     seance.core = 0;
+    // technique plafonnée à 8 ateliers, puis aérobie facile ; récupération fixe d’environ 20 min, sans mobilité ni gainage ajoutés
+    if (/^tech_/.test(code)) seance.max = 8;
+    if (code === "recup") Object.assign(seance, { fixe: 1, sansMob: 1 });
     if (seance.cardio) {
       seance.cardio = 0;
       seance.rpe = code === "recup" ? "2–3" : code === "base" ? "3–4" : "6–8";
       seance.d = code === "base" ? ["Endurance facile pour récupérer entre les échanges et durer en tournoi : tu peux parler en phrases.", "Easy endurance to recover between rallies and last through tournaments: you can speak in sentences."] : code === "recup" ? ["Marche et mobilité douce ; repos complet si tu es épuisé ou douloureux.", "Walking and gentle mobility; full rest if exhausted or in pain."] : ["Complément cardio, pas une copie d’un match. Commence à 6/10, augmente seulement si bien récupéré.", "Fitness supplement, not a copy of a match. Start at 6/10, increase only when well recovered."];
     }
     seance.f = (k, x) => {
-      const n = niveauRaq(x), blocs = f(k, x);
+      const n = niveauRaq(x), blocs = f(k, code === "recup" ? { ...x, dur: 20 } : x);
+      if (code === "recup") blocs[0][6][0][1] = 900;
       if (["rsa", "intermittent", "base", "recup"].includes(code)) {
         blocs.forEach(b => {
           b[2] = L("Reste à l’effort conseillé, ralentis si nécessaire.", "Stay at the advised effort, slow down as needed."); b[3] = "";
@@ -77,10 +87,10 @@ function preparerRaquette(S, sp) {
       // Allonger un format avec de l'aérobie facile, jamais en multipliant les sauts ou les sprints.
       if (!seance.fixe && k === seance.max) {
         const total = suite.reduce((t, b) => t + Array.from({ length: b[4] }, (_, tour) => b[6].filter(i => spChoix(i[0], x.mat)).reduce((a, i, j, l) => a + i[1] + (j < l.length - 1 ? i[2] : tour < b[4] - 1 ? b[5] : b[7] ?? 30), 0)).reduce((a, v) => a + v, 0), 0);
-        const annexe = ({ 20: 5, 35: 8, 50: 10 }[x.dur]) * 45 + 120, manque = x.dur * 60 - total - annexe;
+        const annexe = ({ 20: 5, 35: 8, 50: 10 }[x.dur]) * 45 + 120, manque = x.dur * Math.min(1, x.f) * 60 - total - annexe;
         if (manque > 60) suite.push(["Aérobie facile", "Easy aerobic work", "Marche ou allure facile, tu peux parler. Ce complément ne rajoute aucun effort explosif.", "Walk or move easily, able to talk. This extra adds no explosive work.", 1, 0, [[allSp(sp, 0), manque - 30, 0, RPE_SP(3, ""), duTxt(manque - 30)]]]);
       }
-      return [...suite, gainageRaq()];
+      return code === "recup" ? suite : [...suite, gainageRaq()];
     };
   });
 }
@@ -101,7 +111,7 @@ Object.entries(THEMES_TN).forEach(([th, [fr, en, l]]) => TNS["tech_" + th] = { c
 preparerRaquette(TNS, "tennis");
 
 const ficheRaq = (s, c, jFr, jEn) => `<details class="prog-info" style="--c:${c}"><summary>${L(s ? "Comment se construit ta semaine" : "Le bloc de reprise en détail", s ? "How your week is built" : "The build-up block in detail")}</summary>${s
-  ? `<ul class="prog-obj"><li><b>J+1</b> — ${L("récupération active.", "active recovery.")}</li><li><b>J+2 / J+3</b> — ${L("force et prévention de l’épaule.", "strength and shoulder prevention.")}</li><li><b>J-4 / J-3</b> — ${L("appuis et puissance de rotation.", "footwork and rotational power.")}</li><li><b>J-2</b> — ${L(jFr, jEn)}</li><li><b>J-1</b> — ${L("activation courte.", "short activation.")}</li></ul><p>${L("En tournoi avec plusieurs matchs, remplace manuellement le travail dur par repos ou récupération. Réduis environ de moitié le volume les 5 à 7 jours avant un tournoi important.", "In a tournament with several matches, manually replace hard work with rest or recovery. Roughly halve volume over the 5 to 7 days before an important tournament.")}</p>`
+  ? `<ul class="prog-obj"><li><b>J+1</b> — ${L("récupération active.", "active recovery.")}</li><li><b>J+2 / J+3</b> — ${L("force et prévention de l’épaule.", "strength and shoulder prevention.")}</li><li><b>J-4 / J-3</b> — ${L("appuis et puissance de rotation.", "footwork and rotational power.")}</li><li><b>J-2</b> — ${L(jFr, jEn)}</li><li><b>J-1</b> — ${L("activation courte.", "short activation.")}</li></ul><p>${L("En tournoi avec plusieurs matchs, remplace manuellement le travail dur par repos ou récupération. Avec une date de tournoi, le volume est réduit de moitié les 7 derniers jours, intensité gardée.", "In a tournament with several matches, manually replace hard work with rest or recovery. With a tournament date, volume is halved over the last 7 days, intensity kept.")}</p>`
   : `<ul class="prog-obj"><li><b>${L("Semaines 1–2", "Weeks 1–2")}</b> — ${L("endurance de base, force, prévention de l’épaule.", "base endurance, strength, shoulder prevention.")}</li><li><b>${L("Semaines 3–4", "Weeks 3–4")}</b> — ${L("cardio au rythme des points, appuis.", "point-rhythm cardio, footwork.")}</li><li><b>${L("Semaines 5–6", "Weeks 5–6")}</b> — ${L("puissance de rotation, vitesse : prêt pour la compétition.", "rotational power, speed: ready for competition.")}</li></ul>`}</details>`;
 const repriseRaq = tech => [["Remise en route", "Getting going", "Endurance de base, force et prévention de l’épaule et du coude.", "Base endurance, strength and shoulder and elbow prevention.", ["base", "force", tech[0], "recup", "appuis"]],
   ["Développement", "Development", "Cardio au rythme des points, appuis, force.", "Point-rhythm cardio, footwork, strength.", ["points", "appuis", "force", tech[1], "intermittent"]],
@@ -123,19 +133,32 @@ TESTS.push(["rqEtoile", "Déplacements en étoile", "Star movement", "s", "s", "
 const testsRaq = (sp, extra) => h => { h.html(`<div class="carnet"><h3>${L("Tes derniers résultats", "Your latest results")}</h3><p>VMA : <b>${derTest("navette")}</b> km/h · ${L("Saut vertical", "Vertical jump")} : <b>${derTest("bxSaut")}</b> cm · ${L("Déplacements en étoile", "Star movement")} : <b>${derTest("rqEtoile")}</b> s · ${L("Gainage", "Core hold")} : <b>${derTest("planche")}</b> s${extra ? ` · ${L(extra[1], extra[2])} : <b>${derTest(extra[0])}</b>${extra[3] ?? "/20"}` : ""}</p><p class="sh-aide">${L("Refais-les au début et à la fin de la reprise, puis toutes les 6 à 8 semaines.", "Repeat them at the start and end of pre-season, then every 6 to 8 weeks.")}</p></div>`);
   bouton(h.C(), L("Test navette (VMA)", "Shuttle test (top aerobic speed)"), L("Guidé au bip, sur 20 m", "Beep-guided, over 20 m"), "#16A34A", ouvrirNavette);
   bouton(h.C(), L("Noter mes tests", "Log my tests"), L("Étoile, saut vertical, gainage et précision, avec leur courbe", "Star movement, vertical jump, core hold and accuracy, with their chart"), "#2563EB", () => ouvrirTests(() => ouvrirSport(sp, "tests"))); };
-const conseilTournoiRaq = () => L("Avant un tournoi important : pendant les 5 à 7 derniers jours, réduis environ de moitié le volume habituel, garde quelques gestes vifs avec repos complet et évite tout nouvel exercice. Entre les matchs, aucun travail dur en plus ; rééchauffe-toi progressivement avant chaque tour. Si fatigue ou douleur, repose-toi. Le planning à un seul jour de match ne gère pas automatiquement plusieurs tours : remplace les séances proposées par repos ou récupération.", "Before an important tournament: over the last 5 to 7 days, roughly halve your usual volume, keep a few sharp moves with full rest and avoid new exercises. Between matches, no extra hard work; warm up progressively before every round. Rest if tired or in pain. The single-match-day schedule does not automatically handle several rounds: replace proposed sessions with rest or recovery.");
+const conseilTournoiRaq = () => L("Avant un tournoi important : indique sa date dans Mon parcours et l’appli réduit de moitié le volume des séances les 7 derniers jours. Garde quelques gestes vifs avec repos complet et évite tout nouvel exercice. Entre les matchs, aucun travail dur en plus ; rééchauffe-toi progressivement avant chaque tour. Si fatigue ou douleur, repose-toi. Le planning à un seul jour de match ne gère pas automatiquement plusieurs tours : remplace les séances proposées par repos ou récupération.", "Before an important tournament: enter its date in My plan and the app halves session volume over the last 7 days. Keep a few sharp moves with full rest and avoid new exercises. Between matches, no extra hard work; warm up progressively before every round. Rest if tired or in pain. The single-match-day schedule does not automatically handle several rounds: replace proposed sessions with rest or recovery.");
 const matchRaq = sp => h => { h.titre(L("Avant le match", "Before the match")); h.carte("activation");
   bouton(h.C(), L("Échauffement d’avant-match", "Pre-match warm-up"), L("Méthode en 4 phases construite pour ton sport, durée au choix", "4-phase method built for your sport, length of your choice"), "#F59E0B", () => vueEch(sp));
   (SPORT_PLUS[sp] || [[]])[0].forEach(([f, e, df, de, c, fn]) => bouton(h.C(), L(f, e), L(df, de), c, () => fn(() => ouvrirSport(sp, "match"))));
   const PG = PROGRAMMES.find(p => p[0] === (SPORT_PLUS[sp] || [])[1]); if (PG) bouton(h.C(), L("Programme : ", "Programme: ") + L(PG[1], PG[2]), L("4 semaines guidées, jour par jour", "4 guided weeks, day by day"), PG[5], () => ouvrirProg(PG[0]));
   h.html(`<div class="etude"><p>${conseilTournoiRaq()}</p></div>`); h.fiche(4); h.fiche(6); };
 
+/* Affûtage avant tournoi : avec une date (P.date), toutes les séances non fixes passent à −50 % de volume les 7 derniers jours, intensité gardée.
+   Le calendrier commun des sports d'équipe ne connaît pas de date : on l'applique à la construction de la séance. */
+const joursTournoiRaq = P => P.date ? Math.round((new Date(P.date + "T12:00") - new Date(jourCle() + "T12:00")) / 864e5) : -1;
+const taperRaq = (sp, code) => ["tennis", "padel"].includes(sp) && !SP[sp].S[code]?.fixe && joursTournoiRaq(spPref(sp)) > 0 && joursTournoiRaq(spPref(sp)) <= 7;
+const spSeanceAvantRaq = spSeance;
+spSeance = (sp, code, o = {}) => spSeanceAvantRaq(sp, code, taperRaq(sp, code) ? { ...o, f: Math.min(o.f || 1, .5) } : o);
+// Mon parcours : le calendrier commun, puis la date du tournoi dans le profil
+const parcoursRaq = h => { parcoursEquipe(h); const j = joursTournoiRaq(h.P);
+  if (j > 0 && j <= 7) h.C().insertAdjacentHTML("afterbegin", `<p class="prog-avert">${L(`Tournoi dans ${j} jour${j > 1 ? "s" : ""} : affûtage, volume des séances réduit de moitié, intensité gardée.`, `Tournament in ${j} day${j > 1 ? "s" : ""}: taper, session volume halved, intensity kept.`)}</p>`);
+  h.C().querySelector(".bx-prof")?.insertAdjacentHTML("beforeend", `<span class="champ-titre">${L("Date du prochain tournoi (facultatif)", "Next tournament date (optional)")}</span><div class="favForm"><input class="choixVoix" type="date" id="rqDate" aria-label="${L("Date du prochain tournoi", "Next tournament date")}" value="${h.P.date || ""}" min="${jourCle()}"><button class="toggle" id="rqDateX">${L("Effacer", "Clear")}</button></div><p class="sh-aide">${L("Les 7 jours avant cette date, le volume des séances est réduit de moitié.", "For the 7 days before this date, session volume is halved.")}</p>`);
+  const maj = date => { spGarder(h.sp, { ...spPref(h.sp), date }); h.rendu(); };
+  if ($("rqDate")) { $("rqDate").onchange = e => maj(e.target.value); $("rqDateX").onclick = () => maj(""); } };
+
 SP.tennis = { nom: ["Tennis", "Tennis"], sous: ["Ta préparation de joueur de tennis : la semaine autour du match, les coups à vide et au mur, les appuis, la rotation et la prévention de l’épaule.", "Your tennis preparation: the week around the match, shadow and wall strokes, footwork, rotation and shoulder prevention."],
   resume: ["Semaine autour du match, coups à vide, appuis, rotation, cardio au rythme des points, épaule", "Week around the match, shadow strokes, footwork, rotation, point-rhythm cardio, shoulder"],
-  c: "#0EA5E9", cle: "sp_tennis", pre: "tn_", def: { niv: "club", match: -1, treve: 0 }, mat: ["raquette", "mur", "partenaire", "elastique", "medecine", "kb", "box"],
+  c: "#0EA5E9", cle: "sp_tennis", pre: "tn_", def: { niv: "club", match: -1, treve: 0, date: "" }, mat: ["raquette", "mur", "partenaire", "elastique", "medecine", "kb", "box"],
   S: TNS, mob: MOB_TN, calme: ["brasCroise", "triceps", "murPecs", "quadDebout", "molletMur"], mobTxt: ["Épaules, haut du dos, hanches : on prépare la rotation et les frappes.", "Shoulders, upper back, hips: prepare rotation and strokes."],
   coreNom: ["Gainage-rotation", "Core-rotation"], core: [[["bxPallof", "planchelat"], 30, 10, "", "30 s"], ["bird", 30, 10, "", "30 s"], ["deadbug", 30, 10, "", "30 s"]], savoir: SAVOIR_TN, equipe: EQUIPE_TN,
-  onglets: [["parcours", "Mon parcours", "My plan", parcoursEquipe],
+  onglets: [["parcours", "Mon parcours", "My plan", parcoursRaq],
     ["technique", "Technique", "Technique", h => { h.html(`<div class="etude ech-fiche" style="--accent:#0EA5E9"><b>${L("À vide ou au mur", "Shadow or against a wall")}</b><p>${L("Les ateliers se font à vide, raquette en main si tu peux, avec de vrais déplacements. Coche « Raquette et balles » et « Un mur » pour les échanges contre un mur.", "Drills are done as shadow strokes, racket in hand if you can, with real footwork. Tick “Racket and balls” and “A wall” for wall rallies.")}</p></div>`);
       h.titre(L("Ateliers guidés", "Guided drills")); h.cartes(Object.keys(THEMES_TN).map(t => "tech_" + t));
       h.titre(L("Les gestes", "The moves")); h.gestes(["rqRotation", "rqFreinage", "tnCoupDroit", "tnRevers", "tnService", "tnVolee", "tnMur", "tnRetour", "splitStep"], L("L’appli guide tes ateliers, mais ton entraîneur reste le meilleur juge de ta technique.", "The app guides your drills, but your coach remains the best judge of your technique.")); h.fiche(3); }],

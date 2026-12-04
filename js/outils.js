@@ -358,7 +358,7 @@ $("choicesP").insertBefore($("choicesP").lastChild, $("choicesP").children[1]);
 let fc = { app: null, bpm: 0, somme: 0, n: 0, max: 0 };
 function majCardio(msg) {
   const P = $("fcPastille"), on = !!fc.app, age = lireProfil().age, Z = age && fc.bpm ? zonesFc(age)[1] : null, i = Z ? Math.max(0, Z.findIndex(z => fc.bpm <= z[1])) : -1, zi = Z && fc.bpm > Z[4][1] ? 4 : i;
-  P.classList.toggle("hidden", !on || !fc.bpm); P.textContent = "❤️ " + fc.bpm + " bpm" + (Z ? " · Z" + (zi + 1) + " " + Z[zi][2] : ""); P.style.setProperty("--c", Z ? Z[zi][3] : "#E11D48");
+  P.classList.toggle("hidden", !on || !fc.bpm); P.innerHTML = ico("coeur") + " " + fc.bpm + " bpm" + (Z ? " · Z" + (zi + 1) + " " + Z[zi][2] : ""); P.style.setProperty("--c", Z ? Z[zi][3] : "#E11D48");
   $("cardioRow").classList.toggle("hidden", !navigator.bluetooth);
   $("cardioBtn").textContent = on ? L("✓ Connectée", "✓ Connected") : L("Connecter", "Connect"); $("cardioBtn").setAttribute("aria-pressed", on);
   $("cardioInfo").textContent = msg || (on ? (fc.app.name || "Bluetooth") + (fc.bpm ? " · " + fc.bpm + " bpm" : "") : L("Bluetooth : ta fréquence cardiaque en direct pendant la séance", "Bluetooth: your live heart rate during the workout"));
@@ -403,7 +403,7 @@ function ouvrirAvis(sujet) {   // sujet : sport en refonte dont on demande l’a
     <span class="champ-titre">${L("Ce qui t’a gêné ou manqué", "What bothered you or was missing")}</span>${groupe("gene", AVIS_THEMES)}${zone("gene", L("Dis-nous ce qui t’a gêné ou ce qui t’a manqué…", "Tell us what bothered you or what was missing…"))}
     <span class="champ-titre">${L("Penses-tu que cette appli peut t’être pratique ?", "Do you think this app can be useful to you?")}</span><div class="chips avis-choix" data-g="pratique">${[["Oui", "Yes"], ["Non", "No"]].map(([f, e]) => `<button class="toggle" data-v="${f}" aria-pressed="false">${L(f, e)}</button>`).join("")}</div>
     <textarea id="avisTxt" class="choixVoix" rows="4" maxlength="1500" placeholder="${sujet ? L("Ce que tu changerais ou ajouterais pour ce sport : exercices, séances, réalisme…", "What you would change or add for this sport: exercises, sessions, realism…") : L("Autre chose à nous dire ? (facultatif)", "Anything else to tell us? (optional)")}"></textarea>
-    <p class="sh-aide">🔒 ${L("Avis sans nom : partent ta note, tes choix, ton message et quelques infos techniques (nombre de séances, niveau, type de téléphone, langue). N’y écris ni ton nom ni d’information de santé.", "Feedback without your name: your rating, choices, message and a few technical details (number of workouts, level, phone type, language) are sent. Don’t write your name or any health information.")}</p>
+    <p class="sh-aide">${ico("cadenas")} ${L("Avis sans nom : partent ta note, tes choix, ton message et quelques infos techniques (nombre de séances, niveau, type de téléphone, langue). N’y écris ni ton nom ni d’information de santé.", "Feedback without your name: your rating, choices, message and a few technical details (number of workouts, level, phone type, language) are sent. Don’t write your name or any health information.")}</p>
     <button class="primary" id="avisOk">${L("Envoyer mon avis", "Send my feedback")}</button><p class="sh-ok" id="avisEtat"></p>`);
   const E = [...document.querySelectorAll(".avis-etoiles button")], etat = t => { $("avisEtat").textContent = t; };
   E.forEach(b => b.onclick = () => { note = +b.dataset.n; E.forEach(x => x.classList.toggle("on", +x.dataset.n <= note)); });
@@ -433,7 +433,7 @@ async function forcerMiseAJour() {
   $("rgMaj").textContent = L("Mise à jour…", "Updating…");
   reparer2work();   // même nettoyage que le garde-fou du démarrage (index.html)
 }
-$("reglages").querySelector(".infos-liens").insertAdjacentHTML("beforeend", `<button class="toggle" id="rgMaj">🔄 ${L("Mettre à jour l’appli", "Update the app")}</button><small class="sh-aide" id="rgVersion"></small>`);
+$("reglages").querySelector(".infos-liens").insertAdjacentHTML("beforeend", `<button class="toggle" id="rgMaj">${ico("maj")} ${L("Mettre à jour l’appli", "Update the app")}</button><small class="sh-aide" id="rgVersion"></small>`);
 $("rgMaj").onclick = forcerMiseAJour;
 if (window.caches) caches.keys().then(l => { const v = l.find(n => /^2work-v/.test(n)); if (v) $("rgVersion").textContent = L("Version ", "Version ") + v.replace("2work-v", ""); }).catch(() => {});
 

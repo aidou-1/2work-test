@@ -53,10 +53,10 @@ const SAVOIR_PD = [
 
 SP.padel = { nom: ["Padel", "Padel"], sous: ["Ta préparation de joueur de padel : la semaine autour du match, les vitres, le filet, le binôme, les appuis et la prévention.", "Your padel preparation: the week around the match, the glass, the net, the pair, footwork and prevention."],
   resume: ["Semaine autour du match, vitres, volées, bandeja, binôme, appuis, coude et mollets", "Week around the match, glass, volleys, bandeja, pair play, footwork, elbow and calves"],
-  c: "#14B8A6", cle: "sp_padel", pre: "pd_", def: { niv: "club", match: -1, treve: 0 }, mat: ["raquette", "mur", "partenaire", "elastique", "medecine", "kb", "box"],
+  c: "#14B8A6", cle: "sp_padel", pre: "pd_", def: { niv: "club", match: -1, treve: 0, date: "" }, mat: ["raquette", "mur", "partenaire", "elastique", "medecine", "kb", "box"],
   S: PDS, mob: MOB_PD, calme: ["brasCroise", "triceps", "murPecs", "molletMur", "soleaire"], mobTxt: ["Épaules, hanches, chevilles et mollets : on prépare les frappes et les appuis.", "Shoulders, hips, ankles and calves: prepare strokes and footwork."],
   coreNom: ["Gainage-rotation", "Core-rotation"], core: [[["bxPallof", "planchelat"], 30, 10, "", "30 s"], ["bird", 30, 10, "", "30 s"], ["deadbug", 30, 10, "", "30 s"]], savoir: SAVOIR_PD, equipe: EQUIPE_PD,
-  onglets: [["parcours", "Mon parcours", "My plan", parcoursEquipe],
+  onglets: [["parcours", "Mon parcours", "My plan", parcoursRaq],
     ["technique", "Technique", "Technique", h => { h.html(`<div class="etude ech-fiche" style="--accent:#14B8A6"><b>${L("À vide, au mur ou en binôme", "Shadow, wall or pair")}</b><p>${L("Les ateliers se font à vide, raquette en main si tu peux, avec de vrais déplacements. Coche « Raquette et balles » et « Un mur » pour les échanges contre un mur.", "Drills are done as shadow strokes, racket in hand if you can, with real footwork. Tick “Racket and balls” and “A wall” for wall rallies.")}</p></div>`);
       h.titre(L("Ateliers guidés", "Guided drills")); h.cartes(Object.keys(THEMES_PD).map(t => "tech_" + t));
       h.titre(L("Les gestes", "The moves")); h.gestes(["rqRotation", "rqFreinage", "pdVitre", "pdLob", "pdVolee", "bandejaVide", "pdVibora", "pdBinome", "tnMur", "splitStep"], L("L’appli guide tes ateliers, mais ton entraîneur reste le meilleur juge de ta technique.", "The app guides your drills, but your coach remains the best judge of your technique.")); h.fiche(3); h.fiche(6); }],

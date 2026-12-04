@@ -1,5 +1,18 @@
 /* ============ ÉTAT ============ */
 const $ = id => document.getElementById(id);
+/* icônes d'interface (tracés Lucide, même format que ICONES de js/donnees.js) : remplacent les émojis des boutons et titres */
+Object.assign(ICONES, { son: '<path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.4 18.4a9 9 0 0 0 0-12.8"/>',
+  etincelles: '<path d="M9.9 15.5a2 2 0 0 0-1.4-1.4l-6.1-1.6a.5.5 0 0 1 0-1l6.1-1.6a2 2 0 0 0 1.4-1.4l1.6-6.1a.5.5 0 0 1 1 0l1.6 6.1a2 2 0 0 0 1.4 1.4l6.1 1.6a.5.5 0 0 1 0 1l-6.1 1.6a2 2 0 0 0-1.4 1.4l-1.6 6.1a.5.5 0 0 1-1 0z"/><path d="M20 3v4M22 5h-4"/>',
+  ampoule: '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6M10 22h4"/>',
+  repete: '<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>',
+  pause: '<rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/>',
+  trophee: '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.7V17c0 .6-.5 1-1 1.2C7.9 18.8 7 20.2 7 22M14 14.7V17c0 .6.5 1 1 1.2 1.1.6 2 2 2 3.8"/><path d="M18 2H6v7a6 6 0 0 0 12 0z"/>',
+  photo: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/>',
+  epingle: '<path d="M12 17v5M9 10.8a2 2 0 0 1-1.1 1.8l-1.8.9A2 2 0 0 0 5 15.2v.8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.8a2 2 0 0 0-1.1-1.8l-1.8-.9a2 2 0 0 1-1.1-1.8V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>',
+  maj: '<path d="M3 12a9 9 0 0 1 9-9 9.8 9.8 0 0 1 6.7 2.7L21 8M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.8 9.8 0 0 1-6.7-2.7L3 16M8 16H3v5"/>',
+  cadenas: '<rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  horloge: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  maison: '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .7-1.5l7-6a2 2 0 0 1 2.6 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>' });
 let routine = null, routineCle = null, liste = [], index = 0, reste = 0, timer = null, enPause = false, audio = null;
 
 /* Durée commune à tous les exercices (réglable, mémorisée sur l’appareil) */
@@ -186,7 +199,8 @@ function choisirVoix() {
 /* Voix de secours : si la synthèse vocale manque ou reste muette (Android sans moteur vocal, voix non installée, lecture bloquée),
    un second essai part avec la voix par défaut du téléphone, puis l'annonce s'affiche en bandeau à l'écran. */
 let tSecours = null, tBandeau = null, prefixeVoix = "";   // prefixeVoix : dit juste avant la prochaine annonce (« C'est parti ! » au lancement)
-function bandeauVoix(texte) { const b = $("voixSecours"); b.textContent = "🔊 " + texte; b.classList.remove("hidden"); clearTimeout(tBandeau); tBandeau = setTimeout(() => b.classList.add("hidden"), 4500); }
+function bandeauVoix(texte) { const b = $("voixSecours"); if (!["pret", "session"].includes(ecranCourant)) return;
+  b.innerHTML = ico("son") + " "; b.append(texte); b.classList.remove("hidden"); clearTimeout(tBandeau); tBandeau = setTimeout(() => b.classList.add("hidden"), 4500); }
 const amorcerVoix = () => { try { if ("speechSynthesis" in window && (!voixEnregistree() || !avecMusique)) { speechSynthesis.speak(new SpeechSynthesisUtterance("")); } } catch (e) {} };   // à appeler dans l'appui : sur téléphone, la voix ne peut parler plus tard que si elle a démarré pendant un geste
 /* Voix enregistrée : une phrase est découpée en morceaux (aux points, virgules, deux-points…) ; chaque morceau a son fichier
    voix/<langue>/<nom>.mp3, généré à l'avance (outils/voix/generer.py) et listé dans voix/<langue>.json. Même découpage à la génération. */
@@ -316,6 +330,7 @@ function afficherEcran(nom) {
   if (nom === "menu") { majReprise(); majVitalite(); majJeu(); majQuick();  if (typeof guideAuto === "function") guideAuto(); if (typeof majCarteClubs === "function") majCarteClubs(); if (typeof majS1 === "function") majS1(); }
   if (["pret", "session"].includes(nom)) try { document.activeElement && document.activeElement.blur && document.activeElement.blur(); getSelection().removeAllRanges(); } catch (e) {}   // iPhone : rien de sélectionné ni de saisi en cours, sinon secouer le téléphone en courant propose « Annuler »
   if (!["pret", "session"].includes(nom)) { clearTimeout(tSecours); $("voixSecours").classList.add("hidden"); }   // pas d'annonce de secours hors séance
+  if (nom === "end") document.querySelectorAll(".ms-bulle").forEach(b => b.remove());   // les bulles de la séance (« Première fois… ») ne cachent pas la médaille
   if (musiqueReglage !== null && !["pret", "session"].includes(nom)) { avecMusique = musiqueReglage; musiqueReglage = null; majSession(); }   // choix « écran éteint / musique » : pour cette séance seulement
   majVerrou();
   if (typeof volEcran === "function") volEcran(nom);   // style « Socle » : objet en volume de l'écran (js/progres.js)
@@ -847,14 +862,14 @@ function ouvrirApercu(cle) {
   $("dureeVal").closest(".reglage").classList.toggle("hidden", !!routine.plan); if (routine.plan && !rr) $("reposRow").classList.add("hidden");
   if (routine.plan) $("pInfo").textContent = L("environ {m} min · effort visé {r}/10", "about {m} min · target effort {r}/10").replace("{m}", Math.round(total / 60)).replace("{r}", routine.rpe);
   const resumeAj = () => (routine.listeHtml.match(/^[\s\S]*?<\/li>/) || [""])[0] + blocsRepetes(planAjuste(routine.plan, choixAj)).map(g => blocHtml([g.k, g.l.slice(0, g.p).map(q => [q.id, (g.n > 1 ? g.n + " × " : "") + duTxt(q.d)]), ""])).join("");
-  $("pList").innerHTML = routine.listeHtml ? (routine.plan && Object.keys(choixAj).length ? resumeAj() : routine.listeHtml) : routine.blocsProg ? `<li class="etude prog-carte-jour"><div><small><b>${L("Semaine", "Week")} ${routine.semaine + 1} · ${L(SEMAINES[routine.semaine][0], SEMAINES[routine.semaine][1])}</b></small><small>🎯 ${routine.objectif}</small><small>💡 ${routine.conseil}</small></div></li>`
+  $("pList").innerHTML = routine.listeHtml ? (routine.plan && Object.keys(choixAj).length ? resumeAj() : routine.listeHtml) : routine.blocsProg ? `<li class="etude prog-carte-jour"><div><small><b>${L("Semaine", "Week")} ${routine.semaine + 1} · ${L(SEMAINES[routine.semaine][0], SEMAINES[routine.semaine][1])}</b></small><small>🎯 ${routine.objectif}</small><small>${ico("ampoule")} ${routine.conseil}</small></div></li>`
       + routine.blocsProg.map(b => `<li class="bloc-titre"><div><b>${b.n}</b><small>${b.t > 1 ? L("{t} tours", "{t} rounds").replace("{t}", b.t) + " · " : ""}${b.ex.length} ${L("exercices", "exercises")} · ${b.ex[0][1]} s${b.r ? " / " + b.r + " s " + L("de repos", "rest") : ""}${b.t > 1 ? " · " + b.rt + " s " + L("entre les tours", "between rounds") : ""}</small></div></li>`
         + b.ex.map(([id, d]) => `<li class="bloc-ex">${vignette(id)}<div><b>${EXERCICES[id].nom}</b><small>${EXERCICES[id].muscles}</small></div><span class="duree">${d} s</span></li>`).join("")).join("")
     : so
     ? routine.blocs.map((b, j) => `<li><div><b>${j + 1}. ${b.titre} · ${Math.round(plan.filter(q => q.j === j).reduce((t, q) => t + q.sec, 0) / 6) / 10} min</b><small>${b.resume}</small></div></li>`).join("")
       + `<li><div><small>${routine.etude} ${T("Séance de bien-être, pas un avis médical : arrête-toi en cas de vertige.")}</small></div></li>`
     : ids.length
-    ? (routine.ami ? `<li class="etude defi"><div><small><b>🤝 ${L(`Ton ami ${routine.ami} te défie de réussir ${routine.amiDj ? "le défi du jour" : "cette séance"}. Relève le défi !`, `Your friend ${routine.ami} challenges you to complete ${routine.amiDj ? "the daily challenge" : "this workout"}. Take it on!`)}</b></small></div></li>` : "") + ids.map((id, i) => `<li data-i="${i}">${vignette(id)}<div><b>${EXERCICES[id].nom}</b><small>${EXERCICES[id].muscles}</small></div>${routine.fixe ? "" : `<button class="suppr" data-i="${i}" aria-label="${T("Retirer {n}", { n: EXERCICES[id].nom })}">×</button>`}</li>`).join("")
+    ? (routine.ami ? `<li class="etude defi"><div><small><b>${ico("groupe")} ${L(`Ton ami ${routine.ami} te défie de réussir ${routine.amiDj ? "le défi du jour" : "cette séance"}. Relève le défi !`, `Your friend ${routine.ami} challenges you to complete ${routine.amiDj ? "the daily challenge" : "this workout"}. Take it on!`)}</b></small></div></li>` : "") + ids.map((id, i) => `<li data-i="${i}">${vignette(id)}<div><b>${EXERCICES[id].nom}</b><small>${EXERCICES[id].muscles}</small></div>${routine.fixe ? "" : `<button class="suppr" data-i="${i}" aria-label="${T("Retirer {n}", { n: EXERCICES[id].nom })}">×</button>`}</li>`).join("")
       + (routine.defi ? `<li class="etude defi"><div><small><b>${T("Le défi change chaque jour à minuit. Termine-le pour allonger ta série !")}</b></small></div></li>` : "")
       + (routine.blessure ? `<li class="etude"><div><small>${routine.etude}</small><small><b>${T("Pas un avis médical : reprends seulement après accord de ton médecin ou kiné. Aucun exercice ne doit faire mal : en cas de douleur, arrête.")}</b></small></div></li>` : "")
     : `<li><small>${T("Aucun exercice. Ajoutes-en au moins un pour commencer.")}</small></li>`;
@@ -863,12 +878,12 @@ function ouvrirApercu(cle) {
   if (!tb && !so) majAjout();
   // séance de salle : charges conseillées aujourd'hui, d'après le carnet (même règle qu'en fin de séance)
   const cc = typeof exosCharges === "function" && (routine.gym || routine.salle) ? exosCharges().map(id => [id, chargeConseillee(id)]).filter(x => x[1]) : [];
-  if (cc.length) $("pList").insertAdjacentHTML("afterbegin", `<li class="etude"><div><small><b>🏋️ ${L("Charges conseillées aujourd’hui", "Advised weights today")}</b><br>${cc.map(([id, C]) => `${EXERCICES[id].nom} : ${kgTxt(C.kg)} kg${C.monte ? " 📈" : ""}`).join(" · ")}</small></div></li>`);
+  if (cc.length) $("pList").insertAdjacentHTML("afterbegin", `<li class="etude"><div><small><b>${ico("haltere")} ${L("Charges conseillées aujourd’hui", "Advised weights today")}</b><br>${cc.map(([id, C]) => `${EXERCICES[id].nom} : ${kgTxt(C.kg)} kg${C.monte ? " 📈" : ""}`).join(" · ")}</small></div></li>`);
   // douleur notée ce matin : exercices qui sollicitent la zone, à retirer pour aujourd'hui seulement (la séance enregistrée ne change pas)
   const zd = typeof zonesDouleur === "function" && !routine.plan && !routine.blocsProg && !so && !tb ? zonesDouleur() : [], risque = zd.length ? ids.filter(id => !sansAuj.has(id) && zonesEx(id).some(z => zd.includes(z))) : [];
-  if (sansAuj.size) $("pList").insertAdjacentHTML("afterbegin", `<li class="etude dl-alerte"><div><small><b>🩹 ${L("Retirés pour aujourd’hui", "Left out today")}</b> : ${[...sansAuj].map(id => EXERCICES[id].nom).join(", ")}</small><button class="toggle" id="dlRemettre">↺ ${L("Les remettre", "Put them back")}</button></div></li>`);
+  if (sansAuj.size) $("pList").insertAdjacentHTML("afterbegin", `<li class="etude dl-alerte"><div><small><b>${ico("pansement")} ${L("Retirés pour aujourd’hui", "Left out today")}</b> : ${[...sansAuj].map(id => EXERCICES[id].nom).join(", ")}</small><button class="toggle" id="dlRemettre">↺ ${L("Les remettre", "Put them back")}</button></div></li>`);
   if ($("dlRemettre")) $("dlRemettre").onclick = () => { sansAuj = new Set(); ouvrirApercu(cle); };
-  if (risque.length) { $("pList").insertAdjacentHTML("afterbegin", `<li class="etude dl-alerte"><div><small><b>🩹 ${L("Douleur notée ce matin", "Pain noted this morning")} (${zd.map(nomZone).join(", ").toLowerCase()})</b><br>${L("Sollicite cette zone : ", "Loads this area: ")}${risque.map(id => EXERCICES[id].nom).join(", ")}.</small>${ids.length - sansAuj.size - risque.length >= 2 ? `<button class="toggle" id="dlRetirer">${L("Les retirer pour aujourd’hui", "Leave them out today")}</button>` : ""}</div></li>`);
+  if (risque.length) { $("pList").insertAdjacentHTML("afterbegin", `<li class="etude dl-alerte"><div><small><b>${ico("pansement")} ${L("Douleur notée ce matin", "Pain noted this morning")} (${zd.map(nomZone).join(", ").toLowerCase()})</b><br>${L("Sollicite cette zone : ", "Loads this area: ")}${risque.map(id => EXERCICES[id].nom).join(", ")}.</small>${ids.length - sansAuj.size - risque.length >= 2 ? `<button class="toggle" id="dlRetirer">${L("Les retirer pour aujourd’hui", "Leave them out today")}</button>` : ""}</div></li>`);
     if ($("dlRetirer")) $("dlRetirer").onclick = () => { risque.forEach(id => sansAuj.add(id)); ouvrirApercu(cle); }; }
   ecran("preview");
 }
@@ -899,7 +914,7 @@ const posture = id => id in ARRET || id === "nuqueIso";
 function typeEx(e) {
   const b = $("typeEx"); if (!e) return b.textContent = "";
   b.className = "type-ex " + (posture(e.id) ? "tenue" : "mvt");
-  b.textContent = e.allure !== undefined ? L(...[["🟢 Allure facile · respire", "🟢 Easy pace · breathe"], ["🟠 Allure dure · reste régulier", "🟠 Hard pace · stay even"], ["🔴 À fond · donne tout", "🔴 All out · give everything"]][e.allure]) : posture(e.id) ? L("⏸ Posture · tiens la position de fin de la vidéo", "⏸ Hold · keep the end position of the video") : L("🔁 Mouvement · répète le geste de la vidéo", "🔁 Movement · repeat the motion in the video");
+  b.innerHTML = e.allure !== undefined ? L(...[["🟢 Allure facile · respire", "🟢 Easy pace · breathe"], ["🟠 Allure dure · reste régulier", "🟠 Hard pace · stay even"], ["🔴 À fond · donne tout", "🔴 All out · give everything"]][e.allure]) : posture(e.id) ? ico("pause") + " " + L("Posture · tiens la position de fin de la vidéo", "Hold · keep the end position of the video") : ico("repete") + " " + L("Mouvement · répète le geste de la vidéo", "Movement · repeat the motion in the video");
 }
 /* Texte de l'exercice : trois étapes courtes (placement, mouvement, point d'attention) tirées des consignes, dans la langue de l'appli ;
    à défaut, la description d'origine. La prescription de la séance (séries, charge) reste en tête. */
@@ -941,7 +956,7 @@ function afficher() {
   const vus = lireJSON("exVus", {}), premiere = !vus[e.id] && !e.autreCote && !(e.serie > 1) && !(e.t > 1) && e.duree >= 10 && !guideJoue() && voixActive && consignes(e.id).length === 3;
   if (premiere) { stocker("exVus", JSON.stringify({ ...vus, [e.id]: 1 })); planConseils = {}; bulleMs(L("Première fois : écoute l’explication, la séance continue.", "First time: listen to the explanation, the workout keeps going.")); }
   parler(annonce(e, liste[index - 1]) + (premiere ? ". " + consignes(e.id).join(" ") : ""));
-  $("desc").innerHTML = etapesEx(e) + (consignes(e.id).length === 3 ? `<button class="lien explique" id="explique">🔊 ${L("Explique-moi", "Explain it to me")}</button>` : "");
+  $("desc").innerHTML = etapesEx(e) + (consignes(e.id).length === 3 ? `<button class="lien explique" id="explique">${ico("son")} ${L("Explique-moi", "Explain it to me")}</button>` : "");
   $("zones").textContent = e.muscles;
   if ($("explique")) $("explique").onclick = () => expliquer(e);
   media(e); if (typeof volExo === "function") volExo(e);

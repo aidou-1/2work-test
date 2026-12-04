@@ -23,6 +23,8 @@ service cloud.firestore {
     function jour(s) { return s is string && s.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'); }
     // âges (date de naissance AAAA-MM-JJ du compte, jour UTC) : compte dès 10 ans, accord parental sous 15 ans, coach et co-coach dès 18 ans
     function dateNum(n) { let p = n.split('-'); return int(p[0]) * 10000 + int(p[1]) * 100 + int(p[2]); }
+    // sauvegarde en ligne (données de santé) : 15 ans ou accord d'un parent inscrit dans le compte (RGPD art. 8, loi Informatique et Libertés art. 45)
+    function svPermis(c) { return !('naissance' in c) || ageOk(c.naissance, 15) || c.get('sauvegardeParent', false) == true; }
     function ageOk(n, a) { return dateNum(n) <= (request.time.year() - a) * 10000 + request.time.month() * 100 + request.time.day(); }
     function naissanceDe(u) { return get(/databases/$(db)/documents/comptes/$(u)).data.naissance; }
     function id(s) { return s is string && s.matches('^[A-Za-z0-9_-]{1,40}$'); }
@@ -77,7 +79,7 @@ service cloud.firestore {
         && jour(D().naissance) && ageOk(D().naissance, 10) && D().parental == !ageOk(D().naissance, 15) && maintenant(D().cree) && D().clubs == [] && D().attente == [];
       allow update: if connecte() && moi() == uid && ((seulement(['clubs', 'attente'])
         && D().clubs is list && D().clubs.size() <= 50 && D().attente is list && D().attente.size() <= 50)
-        || (seulement(['sauvegarde']) && D().sauvegarde is bool));   // accord à la sauvegarde en ligne, valable pour tous ses téléphones
+        || (seulement(['sauvegarde', 'sauvegardeParent']) && D().sauvegarde is bool && D().get('sauvegardeParent', false) is bool && (D().sauvegarde == false || svPermis(D()))));   // accord à la sauvegarde en ligne, valable pour tous ses téléphones
     }
     // profil public : pseudo affiché dans les clubs et le chat (pas modifiable ensuite)
     match /profils/{uid} {
@@ -101,7 +103,7 @@ service cloud.firestore {
       allow read, delete: if connecte() && moi() == uid;
       allow create, update: if connecte() && moi() == uid && champs(['z', 'n', 't'], ['z', 'n', 't']) && D().z is bytes && D().z.size() <= 1000000
         && D().n is int && maintenant(D().t) && (resource == null || request.time > resource.data.t + duration.value(60, 's'))
-        && get(/databases/$(db)/documents/comptes/$(uid)).data.get('sauvegarde', false) == true;   // copie seulement avec un accord inscrit dans le compte, et plus rien après un retrait (même depuis un autre téléphone)
+        && get(/databases/$(db)/documents/comptes/$(uid)).data.get('sauvegarde', false) == true && svPermis(get(/databases/$(db)/documents/comptes/$(uid)).data);   // copie seulement avec un accord inscrit dans le compte, et plus rien après un retrait (même depuis un autre téléphone)
     }
 
     match /clubs/{c} {
@@ -179,7 +181,7 @@ service cloud.firestore {
         allow read: if membre(c);
         allow create: if msgCreeOk(c);
         allow update: if msgMajOk(c);
-        allow delete: if coach(c);   // seulement pour supprimer le club entier
+        allow delete: if coach(c) || (staff(c) && resource.data.t < request.time - duration.value(365, 'd'));   // club supprimé, ou purge des messages de plus d'un an par le staff
       }
       // sections du club (ex. MMA, JJB) : mêmes règles, réservées aux membres de la section (choisies par eux, corrigées par le staff) et au staff
       match /salons/{sal} {
@@ -207,7 +209,7 @@ service cloud.firestore {
         allow create: if membre(c) && champs(['uid', 'pseudo', 's', 'n', 't'], ['uid', 'pseudo', 's', 'n', 't', 'exp']) && expOk(56) && D().uid == moi() && jour(D().s)
           && p == D().s + '_' + moi() && D().pseudo == monPseudo() && D().n == 1 && maintenant(D().t);
         allow update: if membre(c) && resource.data.uid == moi() && seulement(['n', 't']) && D().n == resource.data.n + 1 && D().n <= 14 && maintenant(D().t);
-        allow delete: if coach(c) || (connecte() && resource.data.uid == moi());
+        allow delete: if staff(c) || (connecte() && resource.data.uid == moi());
       }
       // retours du jour (effort, et gêne sur accord) : écrits par le membre, lus par lui et par le staff ; effacés au bout de 8 semaines
       match /retours/{r} {
