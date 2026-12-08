@@ -117,7 +117,10 @@ function ouvrirSport(sp, onglet, rv) {
   $("oCorps").querySelectorAll("[data-bxm]").forEach(b => b.onclick = () => { const p = spPref(sp), k = b.dataset.bxm; p.mat = p.mat.includes(k) ? p.mat.filter(x => x !== k) : [...p.mat, k]; b.setAttribute("aria-pressed", p.mat.includes(k)); spGarder(sp, p); rendu(); });
   const C = () => $("bxC");
   const h = { sp, P, C, titre: t => C().insertAdjacentHTML("beforeend", `<h2 class="sec">${t}</h2>`), html: t => C().insertAdjacentHTML("beforeend", t), fiche: i => C().insertAdjacentHTML("beforeend", ficheSp(sp, i)),
-    carte: (code, f) => { const s = spSeance(sp, code, { f }), S = G.S[code]; bouton(C(), `${L(...S.t)} · ${s.total} min${s.dist ? ` · ${s.dist} m` : ""}`, L(...S.d), S.c, () => lancerSp(sp, code, f)); },
+    // séance en plusieurs versions : la carte lance la version proposée, et chaque version est aussi accessible juste dessous
+    carte: (code, f) => { const s = spSeance(sp, code, { f }), S = G.S[code]; bouton(C(), `${L(...S.t)} · ${s.total} min${s.dist ? ` · ${s.dist} m` : ""}`, L(...S.d) + (S.var > 1 ? " · " + L(`${S.var} versions, proposée : ${"ABC"[s.v]}`, `${S.var} versions, suggested: ${"ABC"[s.v]}`) : ""), S.c, () => lancerSp(sp, code, f));
+      if (S.var > 1) { C().insertAdjacentHTML("beforeend", `<div class="chips var-choix var-carte" role="group" aria-label="${L("Versions de ", "Versions of ") + L(...S.t)}">${Array.from({ length: S.var }, (_, i) => `<button class="toggle" data-spv="${i}" aria-pressed="${i === s.v}">${L("Version ", "Version ")}${"ABC"[i]}</button>`).join("")}</div>`);
+        C().lastElementChild.querySelectorAll("[data-spv]").forEach(b => b.onclick = () => lancerSp(sp, code, f, +b.dataset.spv)); } },
     cartes: l => l.forEach(c => h.carte(c)), ouvrir: o => ouvrirSport(sp, o), rendu: () => rendu(),
     gestes: (l, avert) => { C().insertAdjacentHTML("beforeend", `<ul class="list carnet bx-gestes">${l.filter(id => EXERCICES[id]).map(id => `<li class="bloc-ex" data-bxex="${id}">${vignette(id)}<div><b>${EXERCICES[id].nom}</b><small>${EXERCICES[id].muscles}</small></div><span class="duree">›</span></li>`).join("")}</ul>${avert ? `<p class="prog-avert">${avert}</p>` : ""}`);
       C().querySelectorAll("[data-bxex]").forEach(li => li.onclick = () => ficheExercice(li.dataset.bxex)); },

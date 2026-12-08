@@ -48,6 +48,11 @@ ETAPE5 = r'''() => { const ok = (x, m) => { if (!x) throw Error(m); };
   const r0 = liste.reduce((t, e) => t + e.r, 0); $('ajustBtn').click(); const p = document.querySelector('[data-rp][data-d="15"]:not([disabled])'); ok(p, 'réglage du repos');
   p.click(); ok(liste.reduce((t, e) => t + e.r, 0) > r0 && Object.keys(ajustDe()._r || {}).length === 1, 'repos allongé');
   ok(/repos|rest/.test($('ajustInfo').textContent), 'résumé du repos');
+  // réglage général dans l'aperçu : repos entre exercices et récupération entre tours
+  ok($('reposPlan').querySelectorAll('[data-rpg]').length === 4, 'deux réglages de repos visibles');
+  const r1 = liste.reduce((t, e) => t + e.r, 0); document.querySelector('[data-rpg="_rt"][data-d="15"]').click(); document.querySelector('[data-rpg="_re"][data-d="5"]').click();
+  ok(liste.reduce((t, e) => t + e.r, 0) > r1 && ajustDe()._rt === 15 && ajustDe()._re === 5, 'repos généraux appliqués');
+  const b0 = planAjuste(routine.plan, { ...ajustDe(), _re: 0, _rt: 0 }); const a1 = planAjuste(routine.plan, ajustDe()); ok(b0.length === a1.length && a1.every((e, i) => b0[i].tr !== 0 || e.r === b0[i].r) && a1.some((e, i) => e.r > b0[i].r), 'échauffement et retour au calme inchangés');
   // puissance : sauts et lancers gardent leur repos complet (pas de circuit à 15 s)
   ok(spSeance('boxe', 'puissance').plan.filter(q => /Sauts|Jumps|Lancers|Throws/.test(q.bn)).every(q => q.r >= 40 || q.t === q.tt), 'repos complet en puissance');
   // échauffement de boxe : 3 versions, fil conducteur

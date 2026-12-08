@@ -704,7 +704,7 @@ function ajustDe() {
   const cv = k => k[0] !== "_" && nv[k] || k;
   return Object.fromEntries(Object.entries(c).map(([k, v]) => [cv(k), k === "_sans" ? v.map(cv) : k === "_ex" ? Object.fromEntries(Object.entries(v).map(([a, b]) => [cv(a), b])) : v]));
 }
-const nbModifs = c => Object.keys(c).filter(k => k[0] !== "_").length + (c._niv ? 1 : 0) + Object.keys(c._rem || {}).length + Object.keys(c._r || {}).length + (c._sans || []).length + Object.values(c._ex || {}).reduce((t, l) => t + l.length, 0);
+const nbModifs = c => Object.keys(c).filter(k => k[0] !== "_").length + (c._niv ? 1 : 0) + Object.keys(c._rem || {}).length + Object.keys(c._r || {}).length + (c._re ? 1 : 0) + (c._rt ? 1 : 0) + (c._sans || []).length + Object.values(c._ex || {}).reduce((t, l) => t + l.length, 0);
 // Retraits : blocs entiers puis exercices d'un bloc (dans chaque tour). Le repos d'un exercice retiré passe au précédent du même bloc ;
 // les numéros « 3/8 » des étiquettes sont recalculés sur ce qui reste.
 function planRetraits(plan, choix) {
@@ -761,8 +761,11 @@ function planNiveau(plan, niv) {
   });
 }
 // repos réglé par bloc (« _r » : { bloc: écart en secondes }) : repos entre exercices et entre tours du bloc, jamais négatif ; les enchaînements sans repos restent sans repos
-const planRepos = (plan, R) => R ? plan.map(q => R[q._b] && q.r > 0 ? { ...q, r: Math.max(5, q.r + R[q._b]) } : q) : plan;
-function planAjuste(plan, choix) { return planNiveau(planRemplace(planRepos(planVolume(blocsRepetes(plan).flatMap(g => g.l.map(q => ({ ...q, _b: g.c }))), choix), choix._r), choix._rem), nivPossible() ? choix._niv : 0); }
+// + réglage général (« _re » : repos entre exercices, « _rt » : récupération entre tours et entre blocs), hors échauffement et retour au calme
+const finTour = (plan, i) => !!plan[i].ft || i === plan.length - 1 || cleBloc(plan[i + 1].bn) !== cleBloc(plan[i].bn);
+const planRepos = (plan, c) => !c._r && !c._re && !c._rt ? plan : plan.map((q, i) => { if (!(q.r > 0)) return q;
+  const d = ((c._r || {})[q._b] || 0) + (blocFixe(q) ? 0 : (finTour(plan, i) ? c._rt : c._re) || 0); return d ? { ...q, r: Math.max(5, q.r + d) } : q; });
+function planAjuste(plan, choix) { return planNiveau(planRemplace(planRepos(planVolume(blocsRepetes(plan).flatMap(g => g.l.map(q => ({ ...q, _b: g.c }))), choix), choix), choix._rem), nivPossible() ? choix._niv : 0); }
 function planVolume(plan, choix) {
   plan = planRetraits(plan, choix);
   if (!Object.keys(choix).some(k => k[0] !== "_")) return plan;
@@ -786,7 +789,7 @@ function changementsNiv(plan, niv) {
 }
 // enregistre le choix de la séance en cours (vide = séance proposée)
 function stockerAjust(c) {
-  if (c._sans && !c._sans.length) delete c._sans; if (!c._niv) delete c._niv; if (c._rem && !Object.keys(c._rem).length) delete c._rem; if (c._r) { Object.keys(c._r).forEach(k => c._r[k] || delete c._r[k]); if (!Object.keys(c._r).length) delete c._r; }
+  if (c._sans && !c._sans.length) delete c._sans; if (!c._niv) delete c._niv; if (c._rem && !Object.keys(c._rem).length) delete c._rem; if (!c._re) delete c._re; if (!c._rt) delete c._rt; if (c._r) { Object.keys(c._r).forEach(k => c._r[k] || delete c._r[k]); if (!Object.keys(c._r).length) delete c._r; }
   if (c._ex) { Object.keys(c._ex).forEach(k => c._ex[k].length || delete c._ex[k]); if (!Object.keys(c._ex).length) delete c._ex; }
   const t = lireJSON("ajustSeances", {}); Object.keys(c).length ? t[ajustCle()] = c : delete t[ajustCle()]; stocker("ajustSeances", JSON.stringify(t));
 }
@@ -799,7 +802,8 @@ function majAjust(blocs, choix) {
   const resume = [...l.filter(g => sans.has(g.c)).map(g => L("sans ", "no ") + g.k.toLowerCase()), ...l.filter(g => !sans.has(g.c) && toursAj(g, choix) !== g.n).map(g => `${g.k} × ${toursAj(g, choix)}`),
     ...l.filter(g => (exR[g.c] || []).length && !sans.has(g.c)).map(g => `${g.k} − ${exR[g.c].length}`), ...(choix._niv ? [L("exercices ", "exercises ") + nivTxt(choix._niv)] : []),
     ...Object.entries(choix._rem || {}).filter(([a, b]) => EXERCICES[a] && EXERCICES[b]).map(([a, b]) => EXERCICES[a].nom + " → " + EXERCICES[b].nom),
-    ...l.filter(g => (choix._r || {})[g.c] && !sans.has(g.c)).map(g => `${g.k} : ${L("repos", "rest")} ${choix._r[g.c] > 0 ? "+" : ""}${choix._r[g.c]} s`)];
+    ...l.filter(g => (choix._r || {})[g.c] && !sans.has(g.c)).map(g => `${g.k} : ${L("repos", "rest")} ${choix._r[g.c] > 0 ? "+" : ""}${choix._r[g.c]} s`),
+    ...(choix._re ? [L("repos entre exercices ", "rest between exercises ") + (choix._re > 0 ? "+" : "") + choix._re + " s"] : []), ...(choix._rt ? [L("récupération ", "recovery ") + (choix._rt > 0 ? "+" : "") + choix._rt + " s"] : [])];
   $("ajustInfo").textContent = modif ? L("Modifiée : ", "Edited: ") + resume.join(" · ") : L("Retire l’échauffement ou des exercices, ajuste répétitions, séries et tours", "Remove the warm-up or exercises, adjust reps, sets and rounds");
   const dur = d => typeof duTxt === "function" ? duTxt(d) : d + " s", restants = l.filter(g => !sans.has(g.c)).length;
   const ech = l.some(g => !ECHAUF.test(g.k) && !sans.has(g.c)) ? l.filter(g => ECHAUF.test(g.k)) : [], echTous = ech.length && ech.every(g => sans.has(g.c));
@@ -850,7 +854,7 @@ function brancherProchaine() {
     const v = G.filter(g => toursAj(g, c) !== g.n).map(g => `${g.k} × ${toursAj(g, c)} ${L("au lieu de", "instead of")} ${g.n}`), d = c._niv ? changementsNiv(routine.plan, c._niv) : [];
     $("prRes").innerHTML = n ? `<p class="sh-ok">✓ ${L("Prochaine fois : ", "Next time: ")}${[...v, ...(c._niv ? [L("exercices ", "exercises ") + nivTxt(c._niv)] : [])].join(" · ") || L("séance proposée", "suggested workout")}</p>${d.length ? `<p class="sh-aide">${d.slice(0, 4).join(" · ")}${d.length > 4 ? " …" : ""}</p>` : c._niv ? `<p class="sh-aide">${L("Déjà au bout des variantes : la séance reste la même.", "Already at the last variation: the workout stays the same.")}</p>` : ""}<button class="lien" id="prAnnul">${L("Annuler", "Undo")}</button>` : "";
     if (note) $("prRes").insertAdjacentHTML("afterbegin", `<p class="sh-aide">${note}</p>`);
-    if ($("prAnnul")) $("prAnnul").onclick = () => { const a = JSON.parse(JSON.stringify(avant)), { _rem: r, _r: rp } = ajustDe(); if (r) a._rem = r; if (rp) a._r = rp; stockerAjust(a); $("prRes").innerHTML = `<p class="sh-aide">↩︎ ${L("Séance gardée telle quelle.", "Workout kept as it was.")}</p>`; };
+    if ($("prAnnul")) $("prAnnul").onclick = () => { const a = JSON.parse(JSON.stringify(avant)), { _rem: r, _r: rp, _re, _rt } = ajustDe(); Object.assign(a, { ...(r && { _rem: r }), ...(rp && { _r: rp }), ...(_re && { _re }), ...(_rt && { _rt }) }); stockerAjust(a); $("prRes").innerHTML = `<p class="sh-aide">↩︎ ${L("Séance gardée telle quelle.", "Workout kept as it was.")}</p>`; };
   };
   const cour = () => JSON.parse(JSON.stringify(ajustDe())), pareil = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   // un appui qui ne change rien le dit, au lieu de sembler ne pas marcher
@@ -865,8 +869,8 @@ function brancherProchaine() {
 function adapterPlan(v) {
   if (!$("prBloc") || !prAvant) return;
   // on repart du réglage d'avant, en gardant les choix de « Quelque chose à changer ? » (exercice remplacé, séance raccourcie)
-  const c = JSON.parse(JSON.stringify(prAvant)), { _rem: r, _r: rp } = ajustDe(), long = document.querySelector('[data-av="long"][aria-pressed="true"]');
-  if (r) c._rem = r; if (rp) c._r = rp; stockerAjust(c); $("prRes").innerHTML = "";
+  const c = JSON.parse(JSON.stringify(prAvant)), { _rem: r, _r: rp, _re, _rt } = ajustDe(), long = document.querySelector('[data-av="long"][aria-pressed="true"]');
+  Object.assign(c, { ...(r && { _rem: r }), ...(rp && { _r: rp }), ...(_re && { _re }), ...(_rt && { _rt }) }); stockerAjust(c); $("prRes").innerHTML = "";
   if (long && v !== 1) { const m = document.querySelector('[data-prv="-1"]'); m && m.click(); }
   if (v === 2) return;
   const b = s => document.querySelector(s), ordre = v === 3 ? ['[data-prv="-1"]', '[data-prn="-1"]'] : ['[data-prn="1"]', '[data-prv="1"]'];
@@ -896,15 +900,26 @@ function brancherAvis() {
     document.querySelectorAll("[data-av]").forEach(y => y.setAttribute("aria-pressed", y === b)); $("avEx").classList.add("hidden");
     const k = b.dataset.av, moins = document.querySelector('[data-prv="-1"]');
     if (k === "long") { if (moins) { moins.click(); res(ok(L("Un tour de moins aux blocs principaux la prochaine fois (détail ci-dessous).", "One round fewer in the main blocks next time (details below)."))); } else res(`<p class="sh-aide">${L("Pas de tours à retirer ici : retire un bloc ou un exercice avec ✏️ Modifier avant ta prochaine séance.", "No rounds to remove here: remove a block or an exercise with ✏️ Edit before your next workout.")}</p>`); }
-    else if (k === "repos") { const c = ajustDe(), G = blocsRepetes(routine.plan).filter(g => !blocFixe(g.l[0]) && g.l.some(q => q.r > 0) && !g.l.some(intenseQ)), r = { ...(c._r || {}) };
-      G.forEach(g => r[g.c] = Math.min(120, (r[g.c] || 0) + 15)); stockerAjust({ ...c, _r: r });
-      res(G.length ? ok(L("15 s de repos en plus aux blocs principaux la prochaine fois (réglable bloc par bloc dans ✏️ Modifier).", "15 s more rest in the main blocks next time (adjustable block by block in ✏️ Edit).")) : `<p class="sh-aide">${L("Les repos de cette séance sont déjà complets. Règle-les bloc par bloc dans ✏️ Modifier.", "This workout’s rests are already full. Adjust them block by block in ✏️ Edit.")}</p>`); }
+    else if (k === "repos") { const c = ajustDe(); stockerAjust({ ...c, _re: Math.min(60, (c._re || 0) + 10), _rt: Math.min(120, (c._rt || 0) + 15) });
+      res(ok(L("Prochaine fois : 10 s de repos en plus entre les exercices et 15 s de récupération en plus entre les tours (réglable dans l’aperçu).", "Next time: 10 s more rest between exercises and 15 s more recovery between rounds (adjustable in the preview)."))); }
     else if (k === "repet" && routine.relancer && routine.v != null) { const w = (routine.v + 1) % (routine.nv || 2);
       res(ok(L(`La prochaine fois, l’appli te propose la version ${"ABC"[w]} : mêmes objectifs, autres exercices.`, `Next time, the app offers version ${"ABC"[w]}: same goals, different exercises.`)) + `<p class="sh-aide">${L("Tu peux aussi remplacer un exercice précis :", "You can also replace a specific exercise:")}</p>`); liste2(); }
     else liste2(k === "mal");
   });
   if ($("avFav")) $("avFav").onclick = () => { const fs = lireFav(); fs.push({ id: Date.now().toString(36), nom: propre(routine.titre), base: routineCle, sp: routine.cat, code: routine.sp, ...(routine.v != null && { v: routine.v }), ids: [] });
     stocker("favoris", JSON.stringify(fs)); $("avFav").outerHTML = ok(L("Ajoutée à Mes séances (Entraînement → Mes séances enregistrées).", "Added to My workouts (Training → My saved workouts).")); };
+}
+
+/* Repos d'une séance toute prête, réglables directement dans l'aperçu (en plus du réglage bloc par bloc dans Modifier) :
+   repos entre exercices (± 5 s) et récupération entre les tours et les blocs (± 15 s) ; échauffement et retour au calme ne changent pas. */
+function majReposPlan(choix) {
+  const Z = $("reposPlan"), p = routine && routine.plan && !["tabata", "souffle"].includes(mode) ? planVolume(blocsRepetes(routine.plan).flatMap(g => g.l.map(q => ({ ...q, _b: g.c }))), choix) : [];
+  const med = l => l.length ? l.sort((a, b) => a - b)[Math.floor(l.length / 2)] : 0, ex = med(p.filter((q, i) => q.r > 0 && !blocFixe(q) && !finTour(p, i)).map(q => q.r)), tr = med(p.filter((q, i) => q.r > 0 && !blocFixe(q) && finTour(p, i)).map(q => q.r));
+  Z.classList.toggle("hidden", !ex && !tr); if (!ex && !tr) return Z.innerHTML = "";
+  const ligne = (k, t, a, base, pas) => base ? `<div class="reglage"><label>${t}<small>${a} · ${L("proposé", "suggested")} : ${duTxt(base)}${choix[k] ? ` · ${choix[k] > 0 ? "+" : ""}${choix[k]} s` : ""}</small></label><div class="stepper"><button data-rpg="${k}" data-d="${-pas}" ${base + (choix[k] || 0) - pas < 5 ? "disabled" : ""} aria-label="${t} −${pas} s">−</button><output>${duTxt(Math.max(5, base + (choix[k] || 0)))}</output><button data-rpg="${k}" data-d="${pas}" ${(choix[k] || 0) >= 120 ? "disabled" : ""} aria-label="${t} +${pas} s">+</button></div></div>` : "";
+  Z.innerHTML = ligne("_re", L("Repos entre exercices", "Rest between exercises"), L("Pause avant l’exercice suivant", "Break before the next exercise"), ex, 5)
+    + ligne("_rt", L("Récupération entre tours et blocs", "Recovery between rounds and blocks"), L("Pause à la fin d’un tour ou d’un bloc", "Break at the end of a round or block"), tr, 15);
+  Z.querySelectorAll("[data-rpg]").forEach(b => b.onclick = () => { const c = ajustDe(), k = b.dataset.rpg; c[k] = Math.max(-300, Math.min(120, (c[k] || 0) + +b.dataset.d)); stockerAjust(c); ouvrirApercu(routineCle); });
 }
 
 let sansAuj = new Set();   // exercices retirés pour aujourd'hui (douleur) : hors de la liste jouée, jamais retirés de la séance enregistrée
@@ -965,6 +980,7 @@ function ouvrirApercu(cle) {
       + (routine.blessure ? `<li class="etude"><div><small>${routine.etude}</small><small><b>${T("Pas un avis médical : reprends seulement après accord de ton médecin ou kiné. Aucun exercice ne doit faire mal : en cas de douleur, arrête.")}</b></small></div></li>` : "")
     : `<li><small>${T("Aucun exercice. Ajoutes-en au moins un pour commencer.")}</small></li>`;
   if (routine.plan) majAjust(blocsRepetes(routine.plan), choixAj); else $("ajustRow").classList.add("hidden"), $("ajustPanel").classList.add("hidden");
+  majReposPlan(choixAj);
   $("start").disabled = !tb && !so && (ids.length === 0 || !liste.length);
   if (!tb && !so) majAjout();
   // séance de salle : charges conseillées aujourd'hui, d'après le carnet (même règle qu'en fin de séance)
