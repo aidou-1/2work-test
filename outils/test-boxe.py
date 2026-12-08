@@ -13,7 +13,8 @@ VERIF = r'''() => { const ok = (x, m) => { if (!x) throw Error(m); }; let n = 0;
     spGarder('boxe', { ...spPref('boxe'), disc, niv, dur, mat, cycle: 0, debut: jourCle() });
     for (const code of Object.keys(BXS)) { const s = spSeance('boxe', code); n++;
       ok(s.plan.length && s.plan.every(q => EXERCICES[q.id] && q.d > 0 && Number.isFinite(q.r)), disc + ' ' + code + ' plan');
-      if (!BXS[code].fixe) ok(s.total <= dur + 3, `${disc} ${code} ${dur} min : ${s.total}`); }
+      // la mise en route (rampe) s'ajoute au format pour garder le volume du plan
+      if (!BXS[code].fixe) ok(s.total <= dur + spPlan('boxe', code, 1, { mat: s.mat, dur, niv, P: spPref('boxe'), v: s.v || 0, f: 1 }).rampe + 3, `${disc} ${code} ${dur} min : ${s.total}`); }
     const S = bxSemaine(); S.jours.forEach(j => j.l.forEach(c => ok(c === 'repos' || c === 'combat' || BXS[c], 'semaine ' + c)));
     if (niv === 'debutant') ok(S.jours.flatMap(j => j.l).some(c => c.startsWith(DISC_BX[disc][1])), 'Bases ' + disc);
     ok(savoirBx().every(i => SAVOIR_BX[i]), 'savoir ' + disc);

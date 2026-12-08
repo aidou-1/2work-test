@@ -46,12 +46,14 @@ const derTest = id => { const l = lireTests().filter(x => x.id === id); return l
 /* --- Construction d'une séance. Bloc = [nom FR, EN, texte FR, EN, tours, récup entre tours (s), éléments, repos de fin], élément = [exercice ou alternatives, durée (s), repos (s), consigne, résumé, étiquette].
    Drapeaux d'une séance : cardio (échauffement et retour au calme cardio), fixe (durée propre), sansMob, sansEch, calme (étirements malgré fixe), core (gainage final dès 35 min). */
 function spPlan(sp, code, k, x) {
+  let rampe = 0;
   const G = SP[sp], S = G.S[code], plan = [], blocs = [], D = S.fixe ? 35 : x.dur, n = (a, b, c) => ({ 20: a, 35: b, 50: c })[D], al = a => allSp(sp, a);
   // F marque les blocs fixes (mobilité, échauffement, retour au calme) : « plus dur / plus simple » ne touche que les autres (tr: 1)
   const F = t => Object.assign(t, { fx: 1 });
   // sports qui ont leur mise en route (G.rampe : [monter en température, activer]) : température → mobilité → activation, puis le bloc principal
   const R = !S.cardio && !S.sansMob && G.rampe ? G.rampe(code, x) : [], mob = G.mobDe ? G.mobDe(x) : G.mob, calme = G.calmeDe ? G.calmeDe(x) : G.calme;
-  const tout = [...(R[0] ? [F(R[0])] : []), ...(S.cardio || S.sansMob ? [] : [F(["Mobilité", "Mobility", L(...G.mobTxt), "", 1, 0, mob.slice(0, R.length ? n(2, 4, 5) : n(3, 5, 6)).map(id => [id, 40, 5, "", "40 s"])])]), ...(R[1] ? [F(R[1])] : []), ...(S.rampe && !S.cardio ? [F(rampeSp(sp))] : []),
+  R.forEach(b => b && Object.assign(b, { rp: 1 }));
+  const tout = [...(R[0] ? [F(R[0])] : []), ...(S.cardio || S.sansMob ? [] : [F(["Mobilité", "Mobility", L(...G.mobTxt), "", 1, 0, mob.slice(0, R.length ? n(2, 3, 4) : n(3, 5, 6)).map(id => [id, 40, 5, "", "40 s"])])]), ...(R[1] ? [F(R[1])] : []), ...(S.rampe && !S.cardio ? [F(rampeSp(sp))] : []),
     ...(S.cardio && !S.sansEch ? [F(["Échauffement", "Warm-up", L("4 minutes progressives, deux accélérations.", "4 progressive minutes, two accelerations."), "", 1, 0, [[al(0), 120, 0, RPE_SP(3, ""), "2 min"], [al(1), 60, 0, RPE_SP(6, ""), "1 min"], [al(0), 20, 0, "", "20 s"], [al(2), 10, 0, RPE_SP(9, ""), "10 s"], [al(0), 20, 0, "", "20 s"], [al(2), 10, 60, RPE_SP(9, ""), "10 s"]]])] : []),
     ...S.f(k, x), ...(S.core && D >= 35 && !x.court ? [[G.coreNom[0], G.coreNom[1], L("Court et contrôlé.", "Short and controlled."), "", n(1, 1, 2), 20, G.core]] : []),
     ...(S.cardio && !S.sansEch ? [F(["Retour au calme", "Cool-down", L("Trois minutes très faciles.", "Three very easy minutes."), "", 1, 0, [[al(0), 180, 0, RPE_SP(2, ""), "3 min"]]])] : []),
@@ -65,27 +67,29 @@ function spPlan(sp, code, k, x) {
     // un exercice fait d'un côté puis de l'autre y dure 2 × 30 s pour que chaque côté ait son temps
     if (B.fx && ORDRE_SP.has(sp) && !l0.some(i => /^(c|rn|na|cy|es)_/.test(i[0]))) {   // pas les blocs cardio (allures dans un ordre voulu)
       const o = trierFlux(l0.map(i => i[0]), sensBloc(nF)), r = l0.map(i => i[2]), pris = new Set();
-      l0 = o.map((id, j) => { const i = l0.find((y, k) => y[0] === id && !pris.has(k) && pris.add(k)), u = i[1] < 60 && (changements(id) || {}).double && !DEUX_PASSAGES.includes(id), c = Math.min(30, Math.max(20, Math.round(i[1] * .75 / 5) * 5));
+      l0 = o.map((id, j) => { const i = l0.find((y, k) => y[0] === id && !pris.has(k) && pris.add(k)), u = i[1] < 60 && (changements(id) || {}).double && !DEUX_PASSAGES.includes(id), c = /calme|cool|étire|stretch/i.test(nF) || S.sansMob ? Math.min(30, Math.max(20, Math.round(i[1] * .75 / 5) * 5)) : 20;   // mobilité d'échauffement : 20 s par côté suffisent ; étirements : 30 s
         return u ? [id, 2 * c, r[j], i[3], `2 × ${c} s`, i[5], i[6]] : [id, i[1], r[j], ...i.slice(3)]; }); }
     // circuit : on enchaîne les exercices d'un tour (15 s de transition au plus) et on récupère une fois le tour fini.
     // Gardent leurs repos : rounds et efforts longs (90 s et plus), allures chronométrées, ateliers techniques, éducatifs dans l'eau.
     // B.complet : bloc de puissance ou de force maximale, chaque exercice garde son repos complet (pas de circuit enchaîné)
     const ok = !B.fx && !B.complet && l0.length > 1 && !/^tech_/.test(code) && !/^(Ateliers|Drills)/.test(nF), court = ([id, d]) => ok && d < 90 && !/^(na|cy|es|c|rn)_|^na[A-Z]/.test(id);
     const coupe = l0.some((it, i) => i < l0.length - 1 && court(it) && it[2] > 15), l = l0.map((it, i) => i < l0.length - 1 && court(it) ? [it[0], it[1], Math.min(it[2], 15), ...it.slice(3)] : it), rT2 = coupe ? Math.max(rT, 60) : rT;
+    if (B.rp) rampe += tours * l.reduce((t, i) => t + i[1] + i[2], 0);
     for (let t = 1; t <= tours; t++) l.forEach(([id, d, r, p, , lab, al], i) => plan.push({ id, d, r: i < l.length - 1 ? r : t < tours ? rT2 : fin ?? 30, bn: nb, t, tt: tours, ft: i === l.length - 1 && t < tours, ...(al && al.length > 1 && { alt: al }),
       lab: lab ? nb + " · " + lab : nb + (tours > 1 ? L(" · tour ", " · round ") + t + "/" + tours : "") + (l.length > 1 ? " · " + (i + 1) + "/" + l.length : ""), presc: p || undefined, tr: B.fx ? 0 : 1 }));
     blocs.push([nb, l.map(([id, d, , , a]) => [id, (tours > 1 ? tours + " × " : "") + (a || duTxt(d))]), L(dF, dE || dF)]);
   });
   plan[plan.length - 1].r = 0;
   const dist = tout.reduce((s, [, , , , tours, , items]) => s + tours * items.reduce((a, i) => a + (spChoix(i[0], x.mat) ? +((String(i[4] || "").match(/^(\d+) m$/) || [])[1] || 0) : 0), 0), 0);   // natation : mètres
-  return { plan, blocs, dist, total: Math.round(plan.reduce((s, q) => s + q.d + q.r, 0) / 60) };
+  // rampe : minutes de mise en route ajoutées (température + activation), en plus du format pour garder tout le volume prévu par le plan
+  return { plan, blocs, dist, total: Math.round(plan.reduce((s, q) => s + q.d + q.r, 0) / 60), rampe: Math.round(rampe / 60) };
 }
 function spSeance(sp, code, o = {}) {
   const G = SP[sp], P = spPref(sp), S = G.S[code], mat = o.mat || P.mat, apresClub = !!G.equipe?.apresClub?.(P, code), x = { mat, dur: apresClub || (sp === "foot" && code === "tech_sansBallon" && P.match >= 0 && !P.treve && !mat.includes("ballon")) ? 20 : o.dur || P.dur, niv: o.niv || P.niv, P, sac: mat.includes("gants"), court: o.f < 1, f: o.f || 1 }, cible = Math.round(x.dur * (o.f || 1));
   const nv = S.var || 1, v = x.v = nv > 1 ? (o.v ?? varSuivante(y => y.k === G.pre + code, nv)) % nv : 0, lv = nv > 1 ? " · " + "ABC"[v] : "";
   let s = spPlan(sp, code, 1, x);
-  for (let k = 2; k <= S.max && !S.fixe && S.max > 1; k++) { const t = spPlan(sp, code, k, x); if (t.total > cible + 2) break; s = t; }
-  const zr = zoneRouge(), sup = supportDe(sp), dur = S.fixe ? "" : " · " + L("format ", "format ") + x.dur + " min" + (s.total > x.dur + 4 ? L(` · environ ${s.total} min, la version la plus courte de cette séance`, ` · about ${s.total} min, the shortest version of this session`) : s.total < x.dur - 5 ? L(` · environ ${s.total} min : cette séance ne s’allonge pas plus sans perdre en qualité`, ` · about ${s.total} min: this session can’t get longer without losing quality`) : "");   // format indicatif : certaines séances ne tiennent pas en 20 min avec l'échauffement
+  for (let k = 2; k <= S.max && !S.fixe && S.max > 1; k++) { const t = spPlan(sp, code, k, x); if (t.total > cible + s.rampe + 2) break; s = t; }
+  const zr = zoneRouge(), sup = supportDe(sp), dur = S.fixe ? "" : " · " + L("format ", "format ") + x.dur + " min" + (s.rampe ? L(` + ${s.rampe} min de mise en route`, ` + ${s.rampe} min warm-up`) : "") + (s.total > x.dur + s.rampe + 4 ? L(` · environ ${s.total} min, la version la plus courte de cette séance`, ` · about ${s.total} min, the shortest version of this session`) : s.total < x.dur - 5 ? L(` · environ ${s.total} min : cette séance ne s’allonge pas plus sans perdre en qualité`, ` · about ${s.total} min: this session can’t get longer without losing quality`) : "");   // format indicatif : certaines séances ne tiennent pas en 20 min avec l'échauffement
   const besoin = materielDe(s.plan.map(q => q.id));
   const html = `<li class="etude prog-carte-jour" style="--accent:${S.c}"><div><small><b>${L(...S.t)}${lv}${dur}${o.f < 1 ? " · " + L("volume allégé", "reduced volume") : ""}</b></small><small>${icoT("cible", "#C9F26B")}${L(...S.d)}</small>
     <small>${icoT("message", "#38BDF8")}${L("Effort visé", "Target effort")} ${S.rpe}/10 ${L("(0 repos · 5 modéré · 8 très dur · 10 maximum)", "(0 rest · 5 moderate · 8 very hard · 10 max)")}${zr && /8|9|10/.test(S.rpe) && S.cardio ? L(` · zone rouge : ${zr} bpm et plus sur les efforts durs`, ` · red zone: ${zr} bpm and above on hard efforts`) : ""}</small>
