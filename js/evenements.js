@@ -5,10 +5,19 @@ const moteur = i => (MOTEUR[mode] || [demarrer, suivant, precedent])[i];
 /* Compte à rebours de PREP secondes avant chaque activité : le temps de poser le téléphone */
 const PREP = 4;
 function lancer() { clearInterval(tPret); fc.somme = fc.n = fc.max = 0; prefixeVoix = PH("go") + " "; aReprendre ? rejouer() : moteur(0)(); }
-function preparer(s) {   // s : séance à reprendre (sinon départ normal ; un clic passe son événement, ignoré)
+/* Matériel à sortir (élastique, kettlebell, box…) : écrit et annoncé à la voix avant le compte à rebours, qui attend « J'ai tout » pour laisser
+   le temps d'aller le chercher. Jamais pour une reprise, en salle (tout est sur place), en Tabata ni en respiration. */
+let attenteMat = false;
+function preparer(s) {   // s : séance à reprendre, ou { matOk } une fois le matériel prêt (sinon départ normal ; un clic passe son événement, ignoré)
   aReprendre = s && s.cle ? s : null;
+  const m = !aReprendre && !(s && s.matOk) && !["tabata", "souffle", "salle"].includes(mode) && !(routine && (routine.gym || routine.salle)) ? materielDe(liste.map(e => e.id)) : [];
   let n = PREP;
-  amorcerVoix(); prechargerVoix();
+  amorcerVoix(); prechargerVoix(); attenteMat = !!m.length;
+  $("pretNom").textContent = m.length ? L("Va chercher ton matériel", "Get your equipment") : T("Pose ton téléphone");
+  $("pretDesc").innerHTML = m.length ? m.map(x => `<b>· ${propre(x)}</b>`).join("<br>") : T("Ça commence dans quelques secondes.");
+  $("pretGo").textContent = m.length ? L("J’ai tout, on y va", "Got everything, let’s go") : T("Commencer maintenant");
+  $("pretTime").classList.toggle("mat", !!m.length);
+  if (m.length) { $("pretTime").textContent = "🧰"; ecran("pret"); return parler((langueVoix === "fr" ? "Avant de commencer, va chercher ton matériel : " : "Before you start, get your equipment: ") + m.join(", ")); }
   $("pretTime").textContent = n;
   ecran("pret");
   parler(PH("pret"));
@@ -31,7 +40,7 @@ function choisirSon() {
   $("sonEteint").onclick = () => go(false); $("sonMusique").onclick = () => go(true);
 }
 $("start").onclick = () => cardioAuDepart() ? choisirSon() : preparer();
-$("pretGo").onclick = lancer;
+$("pretGo").onclick = () => attenteMat ? preparer({ matOk: 1 }) : lancer();
 $("next").onclick = () => moteur(1)(false);
 $("prev").onclick = () => moteur(2)();
 $("pause").onclick = pause;

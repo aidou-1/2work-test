@@ -241,14 +241,14 @@ function blocRessenti() {
   // effort sur 10 après chaque séance (sauf respiration) : c'est lui que les aperçus comparent à l'effort visé
   const ef = mode === "souffle" ? "" : blocEffort();
   if (!["seance", "salle", "tabata", "echauffement"].includes(mode) || routine.prog || routine.reprise) return ef;
-  return ef + `<div class="carnet ressenti"><h3>💬 ${L("Comment c’était ?", "How was it?")}</h3><div class="stepper rs-choix">${[[1, "😌", "Facile", "Easy"], [2, "💪", "Juste bien", "Just right"], [3, "🥵", "Trop dur", "Too hard"]]
+  return ef + `<div class="carnet ressenti"><h3>💬 ${L("Comment as-tu trouvé cette séance ?", "How did you find this workout?")}</h3><div class="stepper rs-choix">${[[1, "😌", "Facile", "Easy"], [2, "💪", "Juste bien", "Just right"], [3, "🥵", "Trop dur", "Too hard"]]
     .map(([v, e, f, en]) => `<button class="toggle" data-rs="${v}">${e} ${L(f, en)}</button>`).join("")}</div><div id="rsRes"></div></div>`;
 }
 function brancherRessenti() {
   const base = { cle: routineCle, int: quickPrefs().int, id: routine.reposId, rep: routine.repos, prop: routine.reposProp };   // état d'avant, pour recalculer si on change d'avis
   document.querySelectorAll("[data-rs]").forEach(b => b.onclick = () => {
     const v = +b.dataset.rs, h = lireHist(), x = h[h.length - 1]; if (!x) return;
-    x.rs = v; stocker("historique", JSON.stringify(h));
+    x.rs = v; stocker("historique", JSON.stringify(h)); if (routine.plan) adapterPlan(v);
     document.querySelectorAll("[data-rs]").forEach(y => y.setAttribute("aria-pressed", y === b));
     const ad = adapter(v, base); $("rsRes").innerHTML = conseilProgression(h, x) + (ad ? `<p class="sh-ok rs-adapt">⚙️ ${ad} <button class="lien" id="rsAnnul">${L("Annuler", "Undo")}</button></p>` : "");
     if ($("rsAnnul")) $("rsAnnul").onclick = () => { adapter(2, base); $("rsAnnul").parentNode.textContent = "↩︎ " + L("Réglage d’origine gardé.", "Original setting kept."); };

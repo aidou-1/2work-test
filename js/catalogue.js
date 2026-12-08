@@ -189,6 +189,18 @@ function changements(id) {   // { t: [[fraction, fr, en]…], seg: [[fr…], [en
 }
 const instantsCh = e => { const c = e.duree >= 10 && changements(e.id); return c ? c.t.map(([f]) => Math.round(e.duree * (1 - f))) : []; };   // valeurs de « reste »
 const coteDe = id => !!changements(id);
+/* Fil conducteur des blocs de mise en route et de retour au calme (sports de ORDRE_SP, étendu sport par sport après relecture) :
+   mobilité et activation du sol vers la position debout (on ne se relève pas pour se recoucher), retour au calme dans l'autre sens
+   (debout → sol, respiration en dernier), montée en température et gestes du sport du plus facile au plus intense. Tri stable. */
+const ORDRE_SP = new Set(["boxe"]);
+const POSTURE = Object.fromEntries(["bxAigle bxGlisses figure4 ischioCouche pont pontuni deadbug bxRelevesAlt genouxPoitrine torsionAllongee wipers pedalage hollow crunchInverse",
+  "openbook bxMoulin bxClam planchelat copenhague", "cobra superman scorpion", "thread catcow bird enfantStat enfant hydrant donkeyKick",
+  "hip9090 papillon russian straddle flexionAssise", "fenteBasse bxLancerGenoux", "scap planchetouch tspin inchworm dogpedal ours pompes chien bxPompeYoga"].flatMap((l, r) => l.split(" ").map(id => [id, r])));
+const postureDe = id => id === "relaxation" ? -1 : id in POSTURE ? POSTURE[id] : (([, r] = [[/^(allongé )?sur le dos/i, 0], [/sur le côté/i, 1], [/sur le ventre/i, 2], [/quatre pattes/i, 3], [/^assis/i, 4], [/genou au sol|à genoux/i, 5], [/planche|position de pompe/i, 6]].find(([x]) => x.test((EXERCICES[id] || {}).description || "")) || [0, 7]) => r)();
+const NIV_EX = { jumpingJack: 1, bxGarde: 1, bxJab: 1, lungetwist: 1, bfGarde: 1, kneeup: 2, heelkick: 2, footwork: 2, bxCorde: 2, bxDirect: 2, slips: 2, bxAli: 3, climbers: 3, bxRoule: 3, shadow: 3, chasseGarde: 3, askip: 3, skater: 3, squatsaute: 4, bxCombo: 4, bfCombo: 4 };
+// sens : "sol" (posture croissante), "calme" (décroissante, respiration à la fin), "niv" (intensité croissante)
+const trierFlux = (ids, sens) => ids.map((x, i) => [x, i]).sort(([a, i], [b, j]) => (sens === "niv" ? (NIV_EX[a] || 2) - (NIV_EX[b] || 2) : sens === "calme" ? postureDe(b) - postureDe(a) : postureDe(a) - postureDe(b)) || i - j).map(([x]) => x);
+const sensBloc = n => /calme|cool|étire|stretch/i.test(n) ? "calme" : /temp|raise|montée|build|vif|sharp|geste|action/i.test(n) ? "niv" : "sol";
 function bandeauCote(t, flash) { const b = $("cote"); b.textContent = t; b.classList.toggle("hidden", !t); b.classList.toggle("flash", !!flash); }
 function changerCote(e, j) {   // j-ième changement de l'exercice e
   const c = changements(e.id), [, fr, en] = c.t[j]; bandeauCote("↔ " + L(fr, en), 1); parler(langueVoix === "fr" ? fr : en, 0, 1);
@@ -313,20 +325,26 @@ const INTENS = { 2: [70, 90], 3: [60, 80, 95], 4: [60, 75, 85, 95] };
 const ECH_SANS_SAUT = ["natation", "cyclisme", "escalade", "pilates", "yoga"], ECH_SANS_PC = ["course", "pilates", "yoga", "escalade", "cyclisme", "natation"];
 // exercices génériques par phase, ajoutés après ceux du sport quand le format en demande plus (jamais en double)
 const ECH_PLUS = [["footwork", "kneeup", "heelkick", "climbers"], ["armcircles", "hip9090", "wgs", "legfwd", "legside", "openbook", "thread", "catcow", "inchworm", "cossack"], ["pont", "calfraise", "squat", "planche", "deadbug", "lateral", "bird"], ["askip", "skater", "squatsaute", "lungetwist"]];
-function seanceEch(cle, fmt) {
-  const R = ROUTINES[cle], E = ECHS[cle], [, fFr, fEn, nb, dur] = FMT_ECH.find(f => f[0] === fmt), ok = l => l.filter(e => EXERCICES[e]);
+/* Versions d'un même échauffement (ECHS_VAR[clé] = listes des 4 phases, la 1re est ECHS) : mêmes objectifs, autres exercices.
+   Proposées à tour de rôle (la suivante de la dernière faite), au choix dans l'aperçu. */
+const ECHS_VAR = {};
+function seanceEch(cle, fmt, v) {
+  const V = ECHS_VAR[cle], nv = V ? V.length : 1; v = V ? (v ?? varSuivante(x => x.k === "ech" && x.c === ROUTINES[cle].cat, nv)) % nv : 0;
+  const R = ROUTINES[cle], E = ECHS[cle], P4 = V ? V[v] : E, [, fFr, fEn, nb, dur] = FMT_ECH.find(f => f[0] === fmt), ok = l => l.filter(e => EXERCICES[e]), flux = ORDRE_SP.has(cle);
   const plan = [], blocs = [];
   PHASES_ECH.forEach(([nFr, nEn, dFr, dEn], p) => {
-    const l = [...new Set(ok([...E[p], ...(p === 3 && ECH_SANS_SAUT.includes(cle) ? [] : ECH_PLUS[p])]))].filter(x => !plan.some(q => q.id === x)).slice(0, nb[p]), n = L(nFr, nEn), pc = p === 3 && !ECH_SANS_PC.includes(cle) ? INTENS[l.length] || [] : [];
+    const l0 = [...new Set(ok([...P4[p], ...(p === 3 && ECH_SANS_SAUT.includes(cle) ? [] : ECH_PLUS[p])]))].filter(x => !plan.some(q => q.id === x)).slice(0, nb[p]);
+    const l = flux ? trierFlux(l0, p % 3 ? "sol" : "niv") : l0, n = L(nFr, nEn), pc = p === 3 && !ECH_SANS_PC.includes(cle) ? INTENS[l.length] || [] : [];
     const items = l.map((x, k) => { const u = !!(changements(x) || {}).double, cote = Math.min(30, Math.round(dur[p] * .75 / 5) * 5), d = u ? cote * 2 : dur[p];
       plan.push({ id: x, d, r: p === 3 ? 10 : 0, bn: n, lab: `${n} · ${k + 1}/${l.length}${pc[k] ? " · " + pc[k] + " %" : ""}` });
       return [x, (u ? "2 × " + cote : DEUX_PASSAGES.includes(x) ? "2 × " + d : d) + " s" + (pc[k] ? " · " + pc[k] + " %" : "")]; });
     blocs.push([`${p + 1}. ${n}`, items, cle === "course" && p === 3 ? L("Éducatifs légers à 3–5/10, sans sauts imposés ni effort maximal. Marche si nécessaire.", "Light drills at 3–5/10, without mandatory jumps or maximal effort. Walk if needed.") : L(dFr, dEn)]);
   });
-  const total = Math.round(plan.reduce((s, q) => s + q.d * (DEUX_PASSAGES.includes(q.id) ? 2 : 1) + q.r, 0) / 60), titre = L(fFr, fEn) + " · " + R.titre;
-  const html = `<li class="etude prog-carte-jour" style="--accent:${R.couleur}"><div><small><b>${R.detail}</b></small><small>💡 ${L(E[4][0], E[4][1])}</small></div></li>`
+  const total = Math.round(plan.reduce((s, q) => s + q.d * (DEUX_PASSAGES.includes(q.id) ? 2 : 1) + q.r, 0) / 60), lv = V ? " · " + "ABC"[v] : "", titre = L(fFr, fEn) + " · " + R.titre + lv;
+  const html = `<li class="etude prog-carte-jour" style="--accent:${R.couleur}"><div><small><b>${R.detail}</b></small><small>💡 ${L(E[4][0], E[4][1])}</small>${chipsVar(nv, v)}</div></li>`
     + blocs.map(([n, l, d]) => `<li class="bloc-titre"><div><b>${n}</b><small>${d}</small></div></li>` + l.map(([x, a]) => `<li class="bloc-ex">${vignette(x)}<div><b>${EXERCICES[x].nom}</b><small>${EXERCICES[x].muscles}</small></div><span class="duree">${a}</span></li>`).join("")).join("");
-  return { cat: R.cat, fixe: true, ramp: 1, couleur: R.couleur, plan, exercices: plan.map(q => q.id), listeHtml: html, rpe: "3–6", total, titre, titreFr: fFr + " · " + (R.titreFr || R.titre), detail: R.detail };
+  return { cat: R.cat, fixe: true, ramp: 1, couleur: R.couleur, plan, exercices: plan.map(q => q.id), listeHtml: html, rpe: "3–6", total, titre, titreFr: fFr + " · " + (R.titreFr || R.titre) + lv, detail: R.detail,
+    ...(V && { v, nv, relancer: w => { ROUTINES.ech = seanceEch(cle, fmt, w); CONSEILLES.ech = ROUTINES.ech.exercices; ouvrirRoutine("ech"); } }) };
 }
 function ficheEch() {
   return `<details class="prog-info" style="--c:#1A3BC2"><summary>${L("Bien s’échauffer : le guide", "Warming up well: the guide")}</summary>

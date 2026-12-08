@@ -630,7 +630,7 @@ const SEANCE = k => Object.keys(ROUTINES).find(c => ROUTINES[c].grp === k && !RO
    rounds) se règle en + / −. Un bloc répété est découpé en unités identiques (exercice, durée, repos, consigne) ; on retire des unités ou on
    recopie l'avant-dernière (ses repos sont ceux d'entre deux unités) ; la dernière unité garde le repos de fin prévu. Les numéros sont recalculés.
    En salle (entrées « serie »), chaque exercice forme son propre bloc : on règle ses séries.
-   Choix gardé par séance dans « ajustSeances » ({ "clé|titre": { bloc: nombre, _sans: [blocs retirés], _ex: { bloc: [ids retirés] } } }) ;
+   Choix gardé par séance dans « ajustSeances » ({ "clé|titre": { bloc: nombre, _sans: [blocs retirés], _ex: { bloc: [ids retirés] }, _niv, _rem: { id: remplaçant }, _r: { bloc: écart de repos en s } } }) ;
    la séance d'origine (routine.plan) n'est jamais modifiée. « bloc » vaut « n°bloc:1er exercice » (g.c), le même en français et en anglais ;
    les anciens choix nommés par le titre du bloc (g.k) sont encore lus et convertis. */
 const cleBloc = bn => String(bn || "").replace(/\s*\d+\s*\/\s*\d+\s*/g, " ").replace(/\s+/g, " ").trim();
@@ -645,15 +645,66 @@ function blocsRepetes(plan) {
   G.forEach((g, i) => g.c = g.l[0]._b || "b" + i + ":" + g.l[0].id);
   return G;
 }
+// matériel à sortir avant une séance (exercices qui en demandent un), pour l'annoncer à l'aperçu et au départ
+// (un libellé déjà contenu dans un autre, « élastique » dans « élastique ou poulie », n'est pas répété ; majuscule en tête)
+const materielDe = ids => { const l = [...new Set(ids.filter(id => EXERCICES[id] && typeof MAT_EX !== "undefined" && MAT_EX[id]).map(id => { const t = EXERCICES[id].matTxt || MAT_EX[id].split(" ").map(k => MAT_X[k] ? L(...MAT_X[k]) : k).join(", "); return t.charAt(0).toUpperCase() + t.slice(1); }))];
+  return l.filter(x => !l.some(y => y !== x && y.toLowerCase().includes(x.toLowerCase()))); };
+/* Versions A, B, C d'une même séance (mêmes objectifs, autres exercices) : on propose la suivante de la dernière faite (« v » de l'historique),
+   au choix dans l'aperçu ; chaque version garde ses propres réglages (son titre fait partie de la clé de « ajustSeances »). */
+const varSuivante = (f, n) => { const x = lireHist().filter(y => y.v != null && f(y)).pop(); return x ? (x.v + 1) % n : 0; };
+const chipsVar = (n, v) => n > 1 ? `<div class="chips var-choix" role="group" aria-label="${L("Version de la séance", "Workout version")}">${Array.from({ length: n }, (_, i) => `<button class="toggle" data-var="${i}" aria-pressed="${i === v}">${L("Version ", "Version ")}${"ABC"[i]}</button>`).join("")}</div><small>${L("Mêmes objectifs, autres exercices : la version suivante t’est proposée à chaque séance.", "Same goals, different exercises: the next version is offered each session.")}</small>` : "";
+document.addEventListener("click", e => { const b = e.target.closest("[data-var]"); if (b && routine && routine.relancer && +b.dataset.var !== routine.v) routine.relancer(+b.dataset.var); });
+/* Exercice remplacé pour la prochaine fois (« _rem » : { exercice d'origine: remplaçant } dans « ajustSeances ») : même séance, même bloc,
+   même durée et même consigne ; proposé en fin de séance (avis) et dans Modifier. Candidats : les autres choix prévus pour ce créneau,
+   la variante plus simple ou plus dure, puis les exercices qui travaillent la même zone avec le matériel du jour. */
+const planRemplace = (plan, rem) => rem ? plan.map(q => EXERCICES[rem[q.id]] ? { ...q, id: rem[q.id], _o: q.id } : q) : plan;
+const remOrig = (id, rem = {}) => Object.keys(rem).find(k => rem[k] === id) || id;
+// rôle d'un exercice dans ce sport : phase d'échauffement (0 température, 1 mobilité, 2 activation), étirement, ou travail (renfo, gestes).
+// Un remplaçant garde le même rôle (pas d'étirement à la place d'une montée de genoux) et partage des muscles ; classement : autres choix
+// prévus pour ce créneau, même famille (plus simple ou plus dur), muscles en commun, même position (debout, au sol…).
+const motsM = id => new Set(String((EXERCICES[id] || {}).muscles || "").toLowerCase().split(/[,·(]/).map(t => t.trim().slice(0, 7)).filter(t => t.length > 3));
+function rolesSp(cat) {
+  const E = [ECHS[cat], ...(ECHS_VAR[cat] || []), ECH_PLUS].filter(Boolean), mob = typeof SP !== "undefined" && SP[cat] && SP[cat].mobDe ? [0, 1, 2].flatMap(v => SP[cat].mobDe({ P: spPref(cat), v })) : [];
+  return id => EXERCICES[id] && EXERCICES[id].etir ? "e" : String([0, 1, 2].find(p => E.some(e => (e[p] || []).includes(id))) ?? (mob.includes(id) ? 1 : "r"));   // gestes (phase 3) = renfo
+}
+const gesteSp = x => typeof DISC_BX !== "undefined" && Object.values(DISC_BX).some(D => D[5].includes(x));
+// exercices qu'on peut proposer dans ce sport : ceux du sport (son échauffement, sa mobilité, ses listes conseillées, ses exercices propres),
+// le renfo et la salle génériques, les familles de difficulté et les étirements ; jamais les gestes propres à un autre sport
+function poolSp(cat) {
+  const pre = cat === "boxe" ? /^(bx|bf|kx)[A-Z]/ : null, E = [ECHS[cat], ...(ECHS_VAR[cat] || [])].filter(Boolean).flatMap(e => e.slice(0, 4).flat());
+  const C = Object.entries(CONSEILLES).filter(([k]) => /^(renfo(Haut|Bas|Complet)|perso|legDay|etComplet)$/.test(k) || k === cat || k.toLowerCase() === "renfo" + cat).flatMap(([, l]) => l);
+  const mob = typeof SP !== "undefined" && SP[cat] && SP[cat].mobDe ? [0, 1, 2].flatMap(v => SP[cat].mobDe({ P: spPref(cat), v })) : [];
+  return new Set([...E, ...C, ...mob, ...ECH_PLUS.flat(), ...FAMILLES_DUR.flat(), ...Object.keys(EXERCICES).filter(x => EXERCICES[x].etir || pre && pre.test(x) || (typeof MATOS !== "undefined" && MATOS.includes(x) && !/^[a-z]{2}[A-Z]/.test(x)))]);
+}
+function candidatsRem(id, alt = [], doux) {
+  const mat = Array.isArray(routine && routine.mat) ? routine.mat : [], okMat = x => (MAT_EX[x] || "").split(" ").every(m => !m || mat.includes(m)) && (!EXERCICES[x].mat || MAT_EX[x]);
+  const pris = new Set((routine && routine.plan || []).map(q => q.id).filter(x => x !== remOrig(id, ajustDe()._rem))), role = rolesSp(routine && routine.cat), r0 = role(id), M = motsM(id);
+  const facile = varianteEx(id, -1, mat), dur = varianteEx(id, 1, mat);
+  const sc = x => (alt.includes(x) ? 10 : 0) + (x === facile ? (doux ? 12 : 6) : x === dur ? 6 : 0) + [...motsM(x)].filter(t => M.has(t)).length * 2 + (postureDe(x) === postureDe(id) ? 1 : 0);
+  const pool = poolSp(routine && routine.cat);
+  return Object.keys(EXERCICES).filter(x => x !== id && !pris.has(x) && (pool.has(x) || alt.includes(x)) && !/^(c|rn|na|cy|es)_/.test(x) && okMat(x) && !(doux && x === dur) && gesteSp(x) === gesteSp(id) && (alt.includes(x) || x === facile || x === dur || role(x) === r0 && sc(x) >= 3 && INTENSE_AJ.test(x) === INTENSE_AJ.test(id) && (r0 !== "r" || (postureDe(x) < 7) === (postureDe(id) < 7))))
+    .sort((a, b) => sc(b) - sc(a)).slice(0, 6);
+}
+function feuilleRemplacer(id, fait, doux) {
+  const o0 = remOrig(id, ajustDe()._rem), q = (routine.plan || []).find(x => x.id === o0) || {}, l = candidatsRem(id, [...(o0 !== id ? [o0] : []), ...(q.alt || [])], doux), nom = x => EXERCICES[x].nom;
+  ouvrirFeuilleInfo(L("Remplacer : ", "Replace: ") + nom(id), l.length ? `<p class="sh-aide">${L("Il prendra sa place dès la prochaine fois, avec la même durée. Modifiable ou annulable avec ✏️ Modifier.", "It takes its place from next time, same duration. Editable or undoable with ✏️ Edit.")}</p><ul class="list carnet">${l.map(x => `<li class="bloc-ex" data-rem="${x}" role="button" tabindex="0">${vignette(x)}<div><b>${nom(x)}</b><small>${EXERCICES[x].muscles}</small></div><span class="duree">⇄</span></li>`).join("")}</ul>`
+    : `<p class="sh-aide">${L("Pas d’autre exercice adapté à ton matériel du jour pour ce créneau. Tu peux le retirer dans ✏️ Modifier.", "No other exercise suits today’s equipment for this slot. You can remove it in ✏️ Edit.")}</p>`);
+  document.querySelectorAll("[data-rem]").forEach(li => li.onkeydown = e => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), li.click()));
+  document.querySelectorAll("[data-rem]").forEach(li => li.onclick = () => { const c = ajustDe(), r = { ...(c._rem || {}) }, o = remOrig(id, r), n = li.dataset.rem;
+    n === o ? delete r[o] : r[o] = n; stockerAjust({ ...c, _rem: r }); fermerFeuille(); fait && fait(o, n); });
+}
 const ajustCle = () => routineCle + "|" + (routine.titreFr || routine.titre || "");
 function ajustDe() {
-  const c = lireJSON("ajustSeances", {})[ajustCle()] || {}, nv = {};
+  // version A d'une séance qui n'avait pas de versions : son réglage était gardé sous le titre sans « · A » ; on le déplace (rien n'est perdu)
+  const t = lireJSON("ajustSeances", {}), k0 = routine && routine.v === 0 && ajustCle().replace(/ · A$/, "");
+  if (k0 && k0 !== ajustCle() && !t[ajustCle()] && t[k0]) { t[ajustCle()] = t[k0]; delete t[k0]; stocker("ajustSeances", JSON.stringify(t)); }
+  const c = t[ajustCle()] || {}, nv = {};
   if (!routine || !routine.plan) return c;
   blocsRepetes(routine.plan).forEach(g => nv[g.k] = g.c);
   const cv = k => k[0] !== "_" && nv[k] || k;
   return Object.fromEntries(Object.entries(c).map(([k, v]) => [cv(k), k === "_sans" ? v.map(cv) : k === "_ex" ? Object.fromEntries(Object.entries(v).map(([a, b]) => [cv(a), b])) : v]));
 }
-const nbModifs = c => Object.keys(c).filter(k => k[0] !== "_").length + (c._niv ? 1 : 0) + (c._sans || []).length + Object.values(c._ex || {}).reduce((t, l) => t + l.length, 0);
+const nbModifs = c => Object.keys(c).filter(k => k[0] !== "_").length + (c._niv ? 1 : 0) + Object.keys(c._rem || {}).length + Object.keys(c._r || {}).length + (c._sans || []).length + Object.values(c._ex || {}).reduce((t, l) => t + l.length, 0);
 // Retraits : blocs entiers puis exercices d'un bloc (dans chaque tour). Le repos d'un exercice retiré passe au précédent du même bloc ;
 // les numéros « 3/8 » des étiquettes sont recalculés sur ce qui reste.
 function planRetraits(plan, choix) {
@@ -709,7 +760,9 @@ function planNiveau(plan, niv) {
     return id === q.id && d === q.d ? q : { ...q, id, d, presc: id === q.id ? q.presc : "" };
   });
 }
-function planAjuste(plan, choix) { return planNiveau(planVolume(blocsRepetes(plan).flatMap(g => g.l.map(q => ({ ...q, _b: g.c }))), choix), nivPossible() ? choix._niv : 0); }
+// repos réglé par bloc (« _r » : { bloc: écart en secondes }) : repos entre exercices et entre tours du bloc, jamais négatif ; les enchaînements sans repos restent sans repos
+const planRepos = (plan, R) => R ? plan.map(q => R[q._b] && q.r > 0 ? { ...q, r: Math.max(5, q.r + R[q._b]) } : q) : plan;
+function planAjuste(plan, choix) { return planNiveau(planRemplace(planRepos(planVolume(blocsRepetes(plan).flatMap(g => g.l.map(q => ({ ...q, _b: g.c }))), choix), choix._r), choix._rem), nivPossible() ? choix._niv : 0); }
 function planVolume(plan, choix) {
   plan = planRetraits(plan, choix);
   if (!Object.keys(choix).some(k => k[0] !== "_")) return plan;
@@ -733,7 +786,7 @@ function changementsNiv(plan, niv) {
 }
 // enregistre le choix de la séance en cours (vide = séance proposée)
 function stockerAjust(c) {
-  if (c._sans && !c._sans.length) delete c._sans; if (!c._niv) delete c._niv;
+  if (c._sans && !c._sans.length) delete c._sans; if (!c._niv) delete c._niv; if (c._rem && !Object.keys(c._rem).length) delete c._rem; if (c._r) { Object.keys(c._r).forEach(k => c._r[k] || delete c._r[k]); if (!Object.keys(c._r).length) delete c._r; }
   if (c._ex) { Object.keys(c._ex).forEach(k => c._ex[k].length || delete c._ex[k]); if (!Object.keys(c._ex).length) delete c._ex; }
   const t = lireJSON("ajustSeances", {}); Object.keys(c).length ? t[ajustCle()] = c : delete t[ajustCle()]; stocker("ajustSeances", JSON.stringify(t));
 }
@@ -744,7 +797,9 @@ function majAjust(blocs, choix) {
   R.classList.toggle("hidden", !l.length); P.classList.toggle("hidden", !l.length || !ajustOuvert); $("ajustBtn").setAttribute("aria-expanded", ajustOuvert);
   if (!l.length) return;
   const resume = [...l.filter(g => sans.has(g.c)).map(g => L("sans ", "no ") + g.k.toLowerCase()), ...l.filter(g => !sans.has(g.c) && toursAj(g, choix) !== g.n).map(g => `${g.k} × ${toursAj(g, choix)}`),
-    ...l.filter(g => (exR[g.c] || []).length && !sans.has(g.c)).map(g => `${g.k} − ${exR[g.c].length}`), ...(choix._niv ? [L("exercices ", "exercises ") + nivTxt(choix._niv)] : [])];
+    ...l.filter(g => (exR[g.c] || []).length && !sans.has(g.c)).map(g => `${g.k} − ${exR[g.c].length}`), ...(choix._niv ? [L("exercices ", "exercises ") + nivTxt(choix._niv)] : []),
+    ...Object.entries(choix._rem || {}).filter(([a, b]) => EXERCICES[a] && EXERCICES[b]).map(([a, b]) => EXERCICES[a].nom + " → " + EXERCICES[b].nom),
+    ...l.filter(g => (choix._r || {})[g.c] && !sans.has(g.c)).map(g => `${g.k} : ${L("repos", "rest")} ${choix._r[g.c] > 0 ? "+" : ""}${choix._r[g.c]} s`)];
   $("ajustInfo").textContent = modif ? L("Modifiée : ", "Edited: ") + resume.join(" · ") : L("Retire l’échauffement ou des exercices, ajuste répétitions, séries et tours", "Remove the warm-up or exercises, adjust reps, sets and rounds");
   const dur = d => typeof duTxt === "function" ? duTxt(d) : d + " s", restants = l.filter(g => !sans.has(g.c)).length;
   const ech = l.some(g => !ECHAUF.test(g.k) && !sans.has(g.c)) ? l.filter(g => ECHAUF.test(g.k)) : [], echTous = ech.length && ech.every(g => sans.has(g.c));
@@ -754,12 +809,15 @@ function majAjust(blocs, choix) {
       const uniques = [...new Set(g.l.map(q => q.id))], retires = exR[g.c] || [], ouvert = ajustDetail === g.c && !off;
       return `<div class="aj-ligne${off ? " aj-off" : ""}"><div><b>${g.k}</b><small>${off ? L("Retiré de la séance", "Removed from the workout") : (g.p === 1 ? dur(e.d) + (e.r ? " · " + L("repos ", "rest ") + dur(e.r) : "") : L(`${uniques.length - retires.length} exercices`, `${uniques.length - retires.length} exercises`) + (g.n > 1 ? L(" par tour", " per round") : "")) + (g.n > 1 ? ` · ${L("proposé", "suggested")} : ${g.n}` : "")}</small></div>
         ${!off && g.n >= 2 ? `<div class="stepper"><button data-aj="${i}" data-d="-1" ${v <= 1 ? "disabled" : ""} aria-label="${L("Un de moins", "One fewer")} · ${g.k}">−</button><output>${v}</output><button data-aj="${i}" data-d="1" ${v >= max ? "disabled" : ""} aria-label="${L("Un de plus", "One more")} · ${g.k}">+</button></div>` : ""}</div>
+        ${(rp => !off && rp ? `<div class="aj-ligne aj-repos"><div><small>${L("Repos", "Rest")} : ${dur(Math.max(5, rp + ((choix._r || {})[g.c] || 0)))}${(choix._r || {})[g.c] ? ` (${L("proposé", "suggested")} ${dur(rp)})` : ""}</small></div><div class="stepper"><button data-rp="${i}" data-d="-15" ${rp + ((choix._r || {})[g.c] || 0) <= 5 ? "disabled" : ""} aria-label="${L("Moins de repos", "Less rest")} · ${g.k}">−</button><output>${((choix._r || {})[g.c] > 0 ? "+" : "") + ((choix._r || {})[g.c] || 0)} s</output><button data-rp="${i}" data-d="15" ${((choix._r || {})[g.c] || 0) >= 120 ? "disabled" : ""} aria-label="${L("Plus de repos", "More rest")} · ${g.k}">+</button></div></div>` : "")(Math.max(0, ...g.l.slice(0, -1).map(q => q.r), g.n > 1 ? g.l[g.l.length - 1].r : 0))}
         <div class="aj-act">${!off && uniques.length > 1 ? `<button class="aj-mini" data-det="${i}" aria-expanded="${ouvert}">${L("Exercices", "Exercises")} ${ouvert ? "▴" : "▾"}</button>` : ""}<button class="aj-mini" data-off="${i}" ${!off && restants <= 1 ? "disabled" : ""}>${off ? L("↺ Remettre", "↺ Put back") : L("Retirer ce bloc", "Remove this block")}</button></div>`
         + (ouvert ? `<ul class="aj-ex">${uniques.map(id => { const r = retires.includes(id), dernier = !r && uniques.length - retires.length <= 1;
-          return `<li class="${r ? "aj-off" : ""}">${vignette(id)}<span>${(EXERCICES[id] || {}).nom || id}</span><button class="aj-mini" data-exb="${i}" data-ex="${id}" ${dernier ? "disabled" : ""} aria-label="${(r ? L("Remettre ", "Put back ") : L("Retirer ", "Remove ")) + ((EXERCICES[id] || {}).nom || id)}">${r ? "↺" : "×"}</button></li>`; }).join("")}</ul>` : ""); }).join("")
+          return `<li class="${r ? "aj-off" : ""}">${vignette(id)}<span>${(EXERCICES[id] || {}).nom || id}</span>${r ? "" : `<button class="aj-mini" data-rpl="${id}" aria-label="${L("Remplacer ", "Replace ") + ((EXERCICES[id] || {}).nom || id)}">⇄</button>`}<button class="aj-mini" data-exb="${i}" data-ex="${id}" ${dernier ? "disabled" : ""} aria-label="${(r ? L("Remettre ", "Put back ") : L("Retirer ", "Remove ")) + ((EXERCICES[id] || {}).nom || id)}">${r ? "↺" : "×"}</button></li>`; }).join("")}</ul>` : ""); }).join("")
     + (modif ? `<button class="toggle contour" id="ajustDef">${L("Par défaut", "Default")}</button>` : "") + `<p class="sh-aide">${L("Ton choix est gardé pour la prochaine fois. Si tu enchaînes deux séances, retire l’échauffement de la seconde. Plus de volume ne veut pas dire mieux : garde la qualité de chaque effort.", "Your choice is kept for next time. If you do two workouts back to back, remove the warm-up from the second. More volume isn’t always better: keep every effort high quality.")}</p>`;
   const garder = c => { stockerAjust(c); ouvrirApercu(routineCle); };
-  const copie = () => ({ ...choix, _sans: [...(choix._sans || [])], _ex: Object.fromEntries(Object.entries(exR).map(([k, v]) => [k, [...v]])) });
+  const copie = () => ({ ...choix, _sans: [...(choix._sans || [])], _ex: Object.fromEntries(Object.entries(exR).map(([k, v]) => [k, [...v]])), _rem: { ...(choix._rem || {}) }, _r: { ...(choix._r || {}) } });
+  P.querySelectorAll("[data-rp]").forEach(b => b.onclick = () => { const g = l[+b.dataset.rp], c = copie(); c._r[g.c] = Math.max(-120, Math.min(120, (c._r[g.c] || 0) + +b.dataset.d)); garder(c); });
+  P.querySelectorAll("[data-rpl]").forEach(b => b.onclick = () => feuilleRemplacer(b.dataset.rpl, () => ouvrirApercu(routineCle)));
   P.querySelectorAll("[data-aj]").forEach(b => b.onclick = () => { const g = l[+b.dataset.aj], c = copie(); garderTours(c, g, toursAj(g, c) + +b.dataset.d); garder(c); });
   P.querySelectorAll("[data-niv]").forEach(b => b.onclick = () => garder({ ...copie(), _niv: Math.max(-2, Math.min(2, (choix._niv || 0) + +b.dataset.niv)) }));
   P.querySelectorAll("[data-off]").forEach(b => b.onclick = () => { const g = l[+b.dataset.off], c = copie(); c._sans = sans.has(g.c) ? c._sans.filter(k => k !== g.c) : [...c._sans, g.c]; garder(c); });
@@ -783,15 +841,16 @@ function blocProchaine() {
     ${niv ? `<div class="pr-ligne"><span>${L("Exercices", "Exercises")}</span><div class="pr-btns"><button class="toggle contour" data-prn="-1">${icoT("plume", "#A78BFA")}${L("Plus simples", "Easier")}</button><button class="toggle contour" data-prn="1">${icoT("flamme", "#FB7185")}${L("Plus durs", "Harder")}</button></div></div>` : ""}
     <div id="prRes" aria-live="polite"></div></div>`;
 }
+let prAvant = null;   // réglage d'avant la fin de séance : un nouvel avis repart de lui au lieu de s'ajouter au précédent
 function brancherProchaine() {
-  if (!$("prBloc")) return;
-  const avant = ajustDe(), G = blocsVolume();
+  if (!$("prBloc")) return prAvant = null;
+  const avant = prAvant = ajustDe(), G = blocsVolume();
   const maj = (c, note) => {
     stockerAjust(c); const n = nbModifs(c) !== nbModifs(avant) || JSON.stringify(c) !== JSON.stringify(avant);
     const v = G.filter(g => toursAj(g, c) !== g.n).map(g => `${g.k} × ${toursAj(g, c)} ${L("au lieu de", "instead of")} ${g.n}`), d = c._niv ? changementsNiv(routine.plan, c._niv) : [];
     $("prRes").innerHTML = n ? `<p class="sh-ok">✓ ${L("Prochaine fois : ", "Next time: ")}${[...v, ...(c._niv ? [L("exercices ", "exercises ") + nivTxt(c._niv)] : [])].join(" · ") || L("séance proposée", "suggested workout")}</p>${d.length ? `<p class="sh-aide">${d.slice(0, 4).join(" · ")}${d.length > 4 ? " …" : ""}</p>` : c._niv ? `<p class="sh-aide">${L("Déjà au bout des variantes : la séance reste la même.", "Already at the last variation: the workout stays the same.")}</p>` : ""}<button class="lien" id="prAnnul">${L("Annuler", "Undo")}</button>` : "";
     if (note) $("prRes").insertAdjacentHTML("afterbegin", `<p class="sh-aide">${note}</p>`);
-    if ($("prAnnul")) $("prAnnul").onclick = () => { stockerAjust(JSON.parse(JSON.stringify(avant))); $("prRes").innerHTML = `<p class="sh-aide">↩︎ ${L("Séance gardée telle quelle.", "Workout kept as it was.")}</p>`; };
+    if ($("prAnnul")) $("prAnnul").onclick = () => { const a = JSON.parse(JSON.stringify(avant)), { _rem: r, _r: rp } = ajustDe(); if (r) a._rem = r; if (rp) a._r = rp; stockerAjust(a); $("prRes").innerHTML = `<p class="sh-aide">↩︎ ${L("Séance gardée telle quelle.", "Workout kept as it was.")}</p>`; };
   };
   const cour = () => JSON.parse(JSON.stringify(ajustDe())), pareil = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   // un appui qui ne change rien le dit, au lieu de sembler ne pas marcher
@@ -799,6 +858,53 @@ function brancherProchaine() {
   document.querySelectorAll("[data-prv]").forEach(b => b.onclick = () => { const c = cour(), d = +b.dataset.prv;
     G.forEach(g => { if ((c._sans || []).includes(g.c)) return; garderTours(c, g, Math.max(1, Math.min(plusOk(g) ? Math.min(40, Math.max(g.n * 2, g.n + 4)) : g.n, toursAj(g, c) + d))); }); maj(c, pareil(c, cour()) && bout(d)); });
   document.querySelectorAll("[data-prn]").forEach(b => b.onclick = () => { const c = cour(); const d = +b.dataset.prn; c._niv = Math.max(-2, Math.min(2, (c._niv || 0) + d)); maj(c, pareil(c, cour()) && bout(d)); });
+}
+
+/* Le ressenti adapte vraiment la prochaine séance toute prête du même type (annulable) : trop dur → un tour de moins aux blocs principaux,
+   sinon exercices plus simples ; facile → exercices plus durs, sinon un tour de plus ; juste bien → la séance reste telle quelle. */
+function adapterPlan(v) {
+  if (!$("prBloc") || !prAvant) return;
+  // on repart du réglage d'avant, en gardant les choix de « Quelque chose à changer ? » (exercice remplacé, séance raccourcie)
+  const c = JSON.parse(JSON.stringify(prAvant)), { _rem: r, _r: rp } = ajustDe(), long = document.querySelector('[data-av="long"][aria-pressed="true"]');
+  if (r) c._rem = r; if (rp) c._r = rp; stockerAjust(c); $("prRes").innerHTML = "";
+  if (long && v !== 1) { const m = document.querySelector('[data-prv="-1"]'); m && m.click(); }
+  if (v === 2) return;
+  const b = s => document.querySelector(s), ordre = v === 3 ? ['[data-prv="-1"]', '[data-prn="-1"]'] : ['[data-prn="1"]', '[data-prv="1"]'];
+  for (const sel of ordre) { const x = b(sel); if (!x) continue; const a = JSON.stringify(ajustDe()); x.click(); if (JSON.stringify(ajustDe()) !== a) break; }
+}
+/* --- Avis de fin de séance (séances toutes prêtes) : ce qui n'allait pas devient un vrai changement pour la prochaine séance de ce type.
+   Trop long : un tour de moins. Trop répétitif : version suivante (s'il y en a) ou exercice à remplacer. Exercice qui ne convient pas ou
+   douleur : on choisit l'exercice, puis son remplaçant (« _rem », plus doux d'abord en cas de douleur). Et la séance peut rejoindre Mes séances. */
+const exAvis = () => [...new Set(liste.map(e => e.id))].filter(id => EXERCICES[id] && !/^(c|rn|na|cy|es)_/.test(id));
+function blocAvis() {
+  if (!routine.plan || routine.reprise || routine.blessure || mode === "souffle" || !exAvis().length) return "";
+  const fav = routine.sp && SP[routine.cat] && !lireFav().some(f => f.sp === routine.cat && f.code === routine.sp && (f.v ?? null) === (routine.v ?? null));
+  return `<div class="carnet ressenti" id="avBloc"><h3>${icoC("message", "#38BDF8")}${L("Quelque chose à changer ?", "Anything to change?")}</h3><p class="sh-aide">${L("Facultatif : chaque réponse modifie vraiment ta prochaine séance de ce type.", "Optional: each answer really changes your next workout of this type.")}</p>
+    <div class="chips">${[["long", "Trop long", "Too long"], ["repos", "Repos trop courts", "Rest too short"], ["repet", "Répétitif", "Repetitive"], ["ex", "Changer un exercice", "Swap an exercise"], ["mal", "Douleur ou gêne", "Pain or discomfort"]].map(([k, f, e]) => `<button class="toggle" data-av="${k}" aria-pressed="false">${L(f, e)}</button>`).join("")}</div>
+    <div id="avRes" aria-live="polite"></div><ul class="list carnet hidden" id="avEx"></ul>
+    ${fav ? `<button class="toggle contour" id="avFav">☆ ${L("Ajouter à Mes séances", "Add to My workouts")}</button>` : ""}</div>`;
+}
+function brancherAvis() {
+  if (!$("avBloc")) return;
+  const res = h => $("avRes").innerHTML = h, ok = t => `<p class="sh-ok">✓ ${t}</p>`;
+  const liste2 = doux => { const u = $("avEx"); u.classList.remove("hidden");
+    u.innerHTML = `<li class="bloc-titre"><div><b>${doux ? L("Quel exercice t’a gêné ?", "Which exercise bothered you?") : L("Lequel veux-tu changer ?", "Which one do you want to change?")}</b></div></li>` + exAvis().map(id => `<li class="bloc-ex" data-avex="${id}" role="button" tabindex="0">${vignette(id)}<div><b>${EXERCICES[id].nom}</b><small>${EXERCICES[id].muscles}</small></div><span class="duree">⇄</span></li>`).join("");
+    u.querySelectorAll("[data-avex]").forEach(li => li.onkeydown = e => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), li.click()));
+    u.querySelectorAll("[data-avex]").forEach(li => li.onclick = () => feuilleRemplacer(li.dataset.avex, (o, n) => { u.classList.add("hidden");
+      res(ok(L(`Prochaine fois : ${EXERCICES[n].nom} à la place de ${EXERCICES[o].nom}.`, `Next time: ${EXERCICES[n].nom} instead of ${EXERCICES[o].nom}.`)) + (doux ? `<p class="sh-aide">${L("Une douleur vive, qui dure ou qui revient : arrête l’exercice et parles-en à un professionnel de santé.", "Sharp, lasting or recurring pain: stop the exercise and talk to a health professional.")}</p>` : "")); }, doux)); };
+  document.querySelectorAll("[data-av]").forEach(b => b.onclick = () => {
+    document.querySelectorAll("[data-av]").forEach(y => y.setAttribute("aria-pressed", y === b)); $("avEx").classList.add("hidden");
+    const k = b.dataset.av, moins = document.querySelector('[data-prv="-1"]');
+    if (k === "long") { if (moins) { moins.click(); res(ok(L("Un tour de moins aux blocs principaux la prochaine fois (détail ci-dessous).", "One round fewer in the main blocks next time (details below)."))); } else res(`<p class="sh-aide">${L("Pas de tours à retirer ici : retire un bloc ou un exercice avec ✏️ Modifier avant ta prochaine séance.", "No rounds to remove here: remove a block or an exercise with ✏️ Edit before your next workout.")}</p>`); }
+    else if (k === "repos") { const c = ajustDe(), G = blocsRepetes(routine.plan).filter(g => !blocFixe(g.l[0]) && g.l.some(q => q.r > 0) && !g.l.some(intenseQ)), r = { ...(c._r || {}) };
+      G.forEach(g => r[g.c] = Math.min(120, (r[g.c] || 0) + 15)); stockerAjust({ ...c, _r: r });
+      res(G.length ? ok(L("15 s de repos en plus aux blocs principaux la prochaine fois (réglable bloc par bloc dans ✏️ Modifier).", "15 s more rest in the main blocks next time (adjustable block by block in ✏️ Edit).")) : `<p class="sh-aide">${L("Les repos de cette séance sont déjà complets. Règle-les bloc par bloc dans ✏️ Modifier.", "This workout’s rests are already full. Adjust them block by block in ✏️ Edit.")}</p>`); }
+    else if (k === "repet" && routine.relancer && routine.v != null) { const w = (routine.v + 1) % (routine.nv || 2);
+      res(ok(L(`La prochaine fois, l’appli te propose la version ${"ABC"[w]} : mêmes objectifs, autres exercices.`, `Next time, the app offers version ${"ABC"[w]}: same goals, different exercises.`)) + `<p class="sh-aide">${L("Tu peux aussi remplacer un exercice précis :", "You can also replace a specific exercise:")}</p>`); liste2(); }
+    else liste2(k === "mal");
+  });
+  if ($("avFav")) $("avFav").onclick = () => { const fs = lireFav(); fs.push({ id: Date.now().toString(36), nom: propre(routine.titre), base: routineCle, sp: routine.cat, code: routine.sp, ...(routine.v != null && { v: routine.v }), ids: [] });
+    stocker("favoris", JSON.stringify(fs)); $("avFav").outerHTML = ok(L("Ajoutée à Mes séances (Entraînement → Mes séances enregistrées).", "Added to My workouts (Training → My saved workouts).")); };
 }
 
 let sansAuj = new Set();   // exercices retirés pour aujourd'hui (douleur) : hors de la liste jouée, jamais retirés de la séance enregistrée

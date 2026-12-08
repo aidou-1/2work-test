@@ -178,7 +178,7 @@ function celebrer() {   // renvoie false si la séance est écourtée (moins de 
     ["fBilan", "fTrophees", "fRessenti", "fCharges", "fPartage"].forEach(id => $(id).innerHTML = ""); if (typeof finClub === "function") finClub(routine); return false;
   }
   const mn = Math.max(1, Math.round(sReel / 60)), n = mode === "souffle" ? (routine.blocs || []).length : mode === "tabata" ? cycles : new Set(ids).size;
-  const h = lireHist(); h.push({ j: jourCle(), hr: new Date().getHours(), k: routineCle, t: routine.titre, m: mode, s: sReel, n, c: routine.cat || routine.grp || "", b: routine.blessure ? 1 : 0, p: routine.prog ? 1 : 0, g: routine.gym || routine.salle ? 1 : 0, tb: routine.tbt ? 1 : 0, nv: routine.niv || "", e: mode === "tabata" || mode === "souffle" ? [] : ids.slice(0, 30), ...(fc.n && { fc: Math.round(fc.somme / fc.n), fcMax: fc.max }) });
+  const h = lireHist(); h.push({ j: jourCle(), hr: new Date().getHours(), k: routineCle, t: routine.titre, m: mode, s: sReel, n, c: routine.cat || routine.grp || "", b: routine.blessure ? 1 : 0, p: routine.prog ? 1 : 0, g: routine.gym || routine.salle ? 1 : 0, tb: routine.tbt ? 1 : 0, nv: routine.niv || "", e: mode === "tabata" || mode === "souffle" ? [] : ids.slice(0, 30), ...(routine.v != null && { v: routine.v }), ...(fc.n && { fc: Math.round(fc.somme / fc.n), fcMax: fc.max }) });
   if (!stocker("historique", JSON.stringify(h.slice(-3000)))) setTimeout(() => alert(L("⚠️ Mémoire du téléphone pleine : cette séance n’a pas pu être enregistrée. Sauvegarde ton suivi (Réglages → Mes données) puis libère de la place.", "⚠️ Phone storage full: this workout could not be saved. Back up your progress (Settings → My data) then free some space.")), 1500);
   if (routine.prog) progTerminer(routine.prog, routine.progI, routine.sautes);
   if (typeof compter === "function") { if (routine.s1) s1Valider(routine.s1); compter("seance", "seance_" + (mode === "tabata" ? "tabata" : routine.cat || routine.grp || routineCle)); }
@@ -193,7 +193,7 @@ function celebrer() {   // renvoie false si la séance est écourtée (moins de 
   setTimeout(() => $("fBilan").querySelectorAll("b").forEach(b => compteur(b, +b.dataset.v)), 800);
   $("fTrophees").innerHTML = blocGain() + neufs.map((t, k) => `<div class="nouveau-trophee" style="--k:${k}">${medaille(t, "n")}<div><small>${L("Nouveau badge", "New badge")}</small><b>${L(t[1], t[2])}</b><span>${L(t[3], t[4])}</span></div></div>`).join("");
   if (fc.n) $("fSub").textContent += " ❤️ " + L(`${Math.round(fc.somme / fc.n)} bpm en moyenne, ${fc.max} au maximum.`, `${Math.round(fc.somme / fc.n)} bpm on average, ${fc.max} max.`);
-  $("fRessenti").innerHTML = blocRessenti() + blocProchaine(); brancherRessenti(); brancherEffort(); brancherProchaine();
+  $("fRessenti").innerHTML = blocRessenti() + blocProchaine() + blocAvis(); brancherRessenti(); brancherEffort(); brancherProchaine(); brancherAvis();
   $("fCharges").innerHTML = formCharges(); brancherCharges();
   $("fPartage").innerHTML = blocPartage(); brancherPartage();
   if ((h.length <= 3 || (h.length % 10 === 0 && h.length < 3000)) && typeof installee === "function" && !installee() && /^https?:/.test(location.protocol)) {   // premières séances (puis toutes les 10) : le bon moment pour proposer l'installation
@@ -268,7 +268,7 @@ function creerSeance() {   // nouvelle séance vierge : on ouvre directement la 
 }
 function majFavoris() {
   Object.keys(ROUTINES).filter(k => k.startsWith("fav_")).forEach(k => delete ROUTINES[k]);
-  lireFav().forEach(f => { const b = ROUTINES[f.base]; if (!b) return;
+  lireFav().forEach(f => { const b = !f.sp && ROUTINES[f.base]; if (!b) return;   // favori d'une séance de sport : relancé tel quel (lancerSp), sans copie
     ROUTINES["fav_" + f.id] = { ...b, fav: f.id, base: f.base, titre: propre(f.nom), titreFr: propre(f.nom), detail: b.detail, exercices: f.ids.filter(i => EXERCICES[i]) };
     CONSEILLES["fav_" + f.id] = CONSEILLES[f.base] || f.ids; });
 }
@@ -296,8 +296,9 @@ function vueFavoris() {
   const c = $("choicesF"), fs = lireFav(); c.innerHTML = "";
   bouton(c, L("+ Créer une nouvelle séance", "+ Create a new workout"), L("Choisis tes exercices parmi tous ceux de l’appli", "Pick your exercises from all those in the app"), "#E11D48", () => creerSeance());
   if (!fs.length) c.insertAdjacentHTML("beforeend", `<p class="vide">${L("Aucune séance enregistrée pour l’instant. Crée la tienne, ou touche « ☆ Enregistrer » dans l’aperçu de n’importe quelle séance.", "No saved workouts yet. Create your own, or tap “☆ Save” in any workout preview.")}</p>`);
-  fs.forEach(f => { const r = ROUTINES["fav_" + f.id]; if (!r) return;
-    bouton(c, propre(f.nom), (f.base === "perso" ? L("Séance perso", "Custom workout") : ROUTINES[f.base].titre) + " · " + T("{n} exercices", { n: r.exercices.length }), r.couleur, () => ouvrirRoutine("fav_" + f.id));
+  fs.forEach(f => { const r = ROUTINES["fav_" + f.id], S = f.sp && typeof SP !== "undefined" && SP[f.sp] && SP[f.sp].S[f.code]; if (!r && !S) return;
+    if (S) bouton(c, propre(f.nom), L(...SP[f.sp].nom) + " · " + L("séance toute prête, avec tes réglages", "ready-made workout, with your settings"), S.c, () => lancerSp(f.sp, f.code, 1, f.v));
+    else bouton(c, propre(f.nom), (f.base === "perso" ? L("Séance perso", "Custom workout") : ROUTINES[f.base].titre) + " · " + T("{n} exercices", { n: r.exercices.length }), r.couleur, () => ouvrirRoutine("fav_" + f.id));
     const b = c.lastChild, x = document.createElement("span"); x.className = "suppFav"; x.setAttribute("role", "button"); x.textContent = "×"; x.setAttribute("aria-label", L("Supprimer", "Delete"));
     x.onclick = ev => { ev.stopPropagation(); if (!x.classList.contains("conf")) { x.classList.add("conf"); x.textContent = L("Supprimer ?", "Delete?"); setTimeout(() => { x.classList.remove("conf"); x.textContent = "×"; }, 3000); return; }
       stocker("favoris", JSON.stringify(lireFav().filter(y => y.id !== f.id))); try { localStorage.removeItem("routine_fav_" + f.id); } catch (e) {} majFavoris(); vueFavoris(); };
