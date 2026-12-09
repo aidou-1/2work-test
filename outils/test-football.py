@@ -29,8 +29,8 @@ with sync_playwright() as p:
                 for(const code of Object.keys(FTS)) {
                   const s=spSeance('foot',code); count++;
                   ok(s.plan.length && s.plan.every(q=>EXERCICES[q.id] && q.d>0 && Number.isFinite(q.r)),code+' plan');
-                  ok(s.total<=dur+2,`${code} ${niv} w${w} ${dur}: ${s.total}`);
-                  ok(/Mobilit|Mobility/.test(s.plan[0].bn)||code==='recup',code+' mobilité');
+                  ok(s.total<=dur+2+s.rampe,`${code} ${niv} w${w} ${dur}: ${s.total}`);   // la mise en route s'ajoute au format
+                  ok(/Mobilit|Mobility|temp|Raise/.test(s.plan[0].bn)||code==='recup',code+' mobilité');
                   if(code!=='recup')ok(s.plan.some(q=>/Gainage|Core|core/.test(q.bn)),code+' gainage');
                   if(!mat.length)ok(!s.exercices.some(id=>['nordique','copenhague','copenhagueLong','ftBulgareChaise'].includes(id)),code+' matériel');
                   if(code.startsWith('tech_') && code!=='tech_gardien' && !mat.length)ok(!s.exercices.includes('gdPosition'),code+' gardien');
@@ -50,9 +50,9 @@ with sync_playwright() as p:
               ok(S.jours.some(j=>j.l.includes('vitesse')),'vitesse conservée');
               ok(S.jours[5].l.includes('activation'),'activation');
               ok(!S.jours[0].l.includes('recup'),'récup facultative');
-              ok(spSeance('foot','force').total<=22,'force courte');
+              ok(spSeance('foot','force').total<=22+spSeance('foot','force').rampe,'force courte');
               ok(!spSeance('foot','force').exercices.includes('nordique'),'pas Nordic J-5');
-              ok(spSeance('foot','tech_sansBallon').total<=22,'technique J-2 courte');
+              ok(spSeance('foot','tech_sansBallon').total<=22+spSeance('foot','tech_sansBallon').rampe,'technique J-2 courte');
               ok(S.avert,'avertissement');
               spGarder('foot',{...P,jours:[],mat:['partenaire','box']});
               ok(spSeance('foot','force').exercices.includes('nordique'),'Nordic J-4');

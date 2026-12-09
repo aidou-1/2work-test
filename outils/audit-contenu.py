@@ -17,7 +17,8 @@ AUDIT = r'''(sp) => {
   // 1. côté oublié : la description parle d'un seul membre ou côté, sans changement à mi-temps, second passage ni alternance
   const UN = /\bune jambe\b|\bun bras\b|\bun genou\b|jambe (avant|arrière|libre|armée)|bras (du dessus|avant|arrière)|coup de pied|d’un côté|une épaule|pied d’appui/i;
   const DEUX = /altern|l’autre|chaque (côté|jambe|bras)|mi-temps|deux (côtés|jambes)|de chaque|gauche et droite|à droite|à gauche|les deux|puis repars/i;
-  const GESTES = new Set(sp === 'boxe' ? Object.values(DISC_BX).flatMap(D => D[5]).concat(['bxRetrait', 'bfCombo', 'bfDefJambe']) : []);
+  // gestes faits dans sa garde (boxe) ; canard du surf : genou ou pied au choix, sans côté à travailler
+  const GESTES = new Set((sp === 'boxe' ? Object.values(DISC_BX).flatMap(D => D[5]).concat(['bxRetrait', 'bfCombo', 'bfDefJambe']) : []).concat(['sfCanard']));
   const verifEx = id => { if (vu.has(id) || !EXERCICES[id] || cardio(id)) return; vu.add(id); const d = EXERCICES[id].description || '';
     // gestes techniques des disciplines : faits dans sa garde (droitier ou gaucher), sauf les coups de pied qui changent de jambe
     if (UN.test(d) && !DEUX.test(d) && !GESTES.has(id) && !changements(id) && !DEUX_PASSAGES.includes(id)) dit('côté', `${nom(id)} (${id}) : un seul côté décrit, aucun changement prévu`);
@@ -27,17 +28,19 @@ AUDIT = r'''(sp) => {
   for (const disc of discs) for (const dur of [20, 35, 50]) for (const mat of [[], G.mat]) {
     spGarder(sp, { ...spPref(sp), ...(disc && { disc }), dur, mat });
     for (const code of Object.keys(G.S)) { const S = G.S[code], ens = [];
-      for (let v = 0; v < (S.var || 1); v++) { const s = spSeance(sp, code, { v }), k = `${disc ? disc + ' ' : ''}${code}${S.var ? ' ' + 'ABC'[v] : ''} ${dur} min ${mat.length ? 'matériel' : 'sans matériel'}`;
+      const nv = spSeance(sp, code).nv || 1; for (let v = 0; v < nv; v++) { const s = spSeance(sp, code, { v }), k = `${disc ? disc + ' ' : ''}${code}${nv > 1 ? ' ' + 'ABC'[v] : ''} ${dur} min ${mat.length ? 'matériel' : 'sans matériel'}`;
         s.plan.forEach(q => verifEx(q.id)); ens.push(new Set(s.plan.filter(q => !cardio(q.id)).map(q => q.id)));
         // 2. doublons entre blocs principaux (rounds techniques et cardio exclus ; l'activation qui prépare le 1er bloc est permise)
-        const blocs = {}; s.plan.filter(q => q.tr === 1 && !cardio(q.id) && !/^t(ech|bf|kx)_/.test(code)).forEach(q => (blocs[q.id] = blocs[q.id] || new Set()).add(cleBloc(q.bn)));
+        // un même exercice repris d'un bloc progressif (mise en route) au bloc principal, ou d'un tour à l'autre, est voulu
+        const blocs = {}, base = b => cleBloc(b).replace(/\s*\d+\s*\/\s*\d+.*$|^(Tour|Round)\s*\d+.*$/i, '');
+        s.plan.filter(q => q.tr === 1 && !cardio(q.id) && !/^t(ech|bf|kx)_/.test(code) && !/progressi|prépar|mise en route|échauff|warm|build/i.test(q.bn)).forEach(q => (blocs[q.id] = blocs[q.id] || new Set()).add(base(q.bn)));
         Object.entries(blocs).filter(([, b]) => b.size > 1).forEach(([id, b]) => dit('doublon', `${k} : ${nom(id)} dans ${[...b].join(' et ')}`));
         // 3. fil conducteur des blocs de mise en route et de retour au calme
         if (ORDRE_SP.has(sp)) blocsRepetes(s.plan).filter(g => g.l[0].tr === 0).forEach(g => { const ids = g.l.map(q => q.id), t = trierFlux(ids, sensBloc(g.k));
           if (ids.join() !== t.join()) dit('ordre', `${k} : bloc « ${g.k} » ${ids.map(nom).join(' → ')}`); });
         // 4. effort maximal à froid : sauts, sprints ou 9-10/10 sans montée en température avant
         const i = s.plan.findIndex(q => q.tr === 1 && (INTENSE_AJ.test(q.id) || /^c_\w+2$/.test(q.id) || /(^|\D)(9|10)\/10/.test(q.presc || ''))), avant = s.plan.slice(0, Math.max(0, i));
-        if (i >= 0 && !avant.some(q => /temp|raise|montée|build|échauff|warm/i.test(q.bn))) dit('à froid', `${k} : ${nom(s.plan[i].id)} sans montée en température avant`);
+        if (i >= 0 && !avant.some(q => /temp|raise|montée|build|échauff|warm|progressi|prépar|mise en route/i.test(q.bn))) dit('à froid', `${k} : ${nom(s.plan[i].id)} sans montée en température avant`);
         // 5. matériel à annoncer : la séance le liste bien
         if (materielDe(s.plan.map(q => q.id)).length && !/À préparer|Get ready/.test(s.listeHtml)) dit('annonce', `${k} : matériel non affiché`); }
       // 6. versions trop proches (plus de 70 % d'exercices communs dans les blocs principaux)

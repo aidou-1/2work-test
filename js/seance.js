@@ -701,8 +701,10 @@ function ajustDe() {
   const c = t[ajustCle()] || {}, nv = {};
   if (!routine || !routine.plan) return c;
   blocsRepetes(routine.plan).forEach(g => nv[g.k] = g.c);
-  const cv = k => k[0] !== "_" && nv[k] || k;
-  return Object.fromEntries(Object.entries(c).map(([k, v]) => [cv(k), k === "_sans" ? v.map(cv) : k === "_ex" ? Object.fromEntries(Object.entries(v).map(([a, b]) => [cv(a), b])) : v]));
+  // clé de bloc « b<rang>:<1er exercice> » : si des blocs ont été ajoutés avant (mise en route), le rang change ; on retrouve le bloc par son 1er exercice
+  const cles = Object.values(nv), fin = k => k.split(":").slice(1).join(":"), cv = k => k[0] === "_" ? k : nv[k] || (cles.includes(k) ? k : (m => m.length === 1 ? m[0] : k)(cles.filter(x => fin(x) === fin(k))));
+  const obj = v => Object.fromEntries(Object.entries(v).map(([a, b]) => [cv(a), b]));
+  return Object.fromEntries(Object.entries(c).map(([k, v]) => [cv(k), k === "_sans" ? v.map(cv) : k === "_ex" || k === "_r" ? obj(v) : v]));
 }
 const nbModifs = c => Object.keys(c).filter(k => k[0] !== "_").length + (c._niv ? 1 : 0) + Object.keys(c._rem || {}).length + Object.keys(c._r || {}).length + (c._re ? 1 : 0) + (c._rt ? 1 : 0) + (c._sans || []).length + Object.values(c._ex || {}).reduce((t, l) => t + l.length, 0);
 // Retraits : blocs entiers puis exercices d'un bloc (dans chaque tour). Le repos d'un exercice retiré passe au précédent du même bloc ;
@@ -882,7 +884,7 @@ function adapterPlan(v) {
 const exAvis = () => [...new Set(liste.map(e => e.id))].filter(id => EXERCICES[id] && !/^(c|rn|na|cy|es)_/.test(id));
 function blocAvis() {
   if (!routine.plan || routine.reprise || routine.blessure || mode === "souffle" || !exAvis().length) return "";
-  const fav = routine.sp && SP[routine.cat] && !lireFav().some(f => f.sp === routine.cat && f.code === routine.sp && (f.v ?? null) === (routine.v ?? null));
+  const fav = routine.sp && SP[routine.cat] && !lireFav().some(f => f.sp === routine.cat && f.code === routine.sp && (f.v ?? 0) === (routine.v ?? 0));   // favori d'avant les versions = version A
   return `<div class="carnet ressenti" id="avBloc"><h3>${icoC("message", "#38BDF8")}${L("Quelque chose à changer ?", "Anything to change?")}</h3><p class="sh-aide">${L("Facultatif : chaque réponse modifie vraiment ta prochaine séance de ce type.", "Optional: each answer really changes your next workout of this type.")}</p>
     <div class="chips">${[["long", "Trop long", "Too long"], ["repos", "Repos trop courts", "Rest too short"], ["repet", "Répétitif", "Repetitive"], ["ex", "Changer un exercice", "Swap an exercise"], ["mal", "Douleur ou gêne", "Pain or discomfort"]].map(([k, f, e]) => `<button class="toggle" data-av="${k}" aria-pressed="false">${L(f, e)}</button>`).join("")}</div>
     <div id="avRes" aria-live="polite"></div><ul class="list carnet hidden" id="avEx"></ul>

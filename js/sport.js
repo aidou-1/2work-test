@@ -8,7 +8,7 @@ const MAT_X = { gants: ["Gants et sac", "Gloves and bag"], corde: ["Corde à sau
   kb: ["Kettlebell ou haltères", "Kettlebell or dumbbells"], barre: ["Barre et disques", "Barbell and plates"], box: ["Box ou banc solide", "Box or sturdy bench"], traction: ["Barre de traction ou sangles", "Pull-up bar or straps"],
   ballon: ["Ballon", "Ball"], mur: ["Un mur", "A wall"], plots: ["Plots ou bouteilles", "Cones or bottles"], partenaire: ["Un partenaire", "A partner"] };
 // matériel demandé par un exercice (plusieurs clés séparées par une espace = tout est nécessaire)
-const MAT_EX = { kbSwing: "kb", goblet: "kb", dbRow: "kb", bulgare: "kb", stepUp: "box", souleveTerre: "barre", squatBarre: "barre", rafaleSac: "gants", lancerMedecine: "medecine",
+const MAT_EX = { dips: "box", kbSwing: "kb", goblet: "kb", dbRow: "kb", bulgare: "kb", stepUp: "box", souleveTerre: "barre", squatBarre: "barre", rafaleSac: "gants", lancerMedecine: "medecine",
   rotElastique: "elastique", bandRow: "elastique", bandPullApart: "elastique", tractions: "traction", tractionBloquee: "traction", traineau: "barre", bandWalk: "elastique", hipThrust: "box",
   bandRotExt: "elastique", bandChest: "elastique", doigtsElastique: "elastique", nageElastique: "elastique", chinups: "traction", relevesJambes: "traction", kbPress: "kb", dbShoulder: "kb", dbLunge: "kb", dbRDL: "kb", militaire: "barre", rdlBarre: "barre" };
 const SP = {};
@@ -25,6 +25,39 @@ function exosSp(liste) {
 }
 const spPref = sp => ({ dur: 35, mat: [], n: 3, jours: [], debut: jourCle(), ...SP[sp].def, ...lireJSON(SP[sp].cle, {}) });
 const spGarder = (sp, p) => stocker(SP[sp].cle, JSON.stringify(p));
+/* Versions B et C automatiques des séances sans versions écrites à la main (S.var) : mêmes blocs, mêmes durées, même consigne ; chaque
+   exercice de renfo est remplacé par un équivalent (même objectif, même façon de compter : répétitions ou temps, deux jambes ou une),
+   sinon par un autre choix du même créneau ; la mobilité et le retour au calme prennent d'autres exercices de leur liste.
+   Une version n'est proposée que si elle change vraiment la séance (au moins 25 % d'exercices différents). */
+// (jamais un saut ou un effort plus intense à la place d'un exercice qui ne l'est pas : niveaux et progressions restent sûrs)
+const EQUIV = [["planche", "deadbug", "hollow", "planchetouch"], ["planchelat", "bxPallof"], ["superman", "bird"],
+  ["squat", "squatFreine", "goblet", "squatBarre"], ["fentesalt", "fente", "bulgare", "lateral", "stepDown"], ["pontuni", "rdlUni"], ["pont", "hipThrust"],
+  ["bandRotExt", "rotEpaule"], ["bandPullApart", "scap"], ["pompes", "pompesserrees"], ["tractions", "tractionBloquee", "bandRow"], ["squatsaute", "skater"],
+  ["mollet1", "calfraise"], ["bandWalk", "hydrant"], ["hundred", "rollUp"], ["equilibre", "rdlUni"], ["russian", "tspin"]];
+const matOk = (id, mat) => EXERCICES[id] && (MAT_EX[id] || "").split(" ").every(m => !m || mat.includes(m)) && !(EXERCICES[id].mat && !MAT_EX[id]);
+/* Mise en route générique (sports sans G.rampe) : 2 exercices de montée en température puis 2 d'activation, pris dans l'échauffement du sport
+   (ECHS : phase 0 puis phase 2), versions comprises ; format 20 min : un de chaque. */
+function rampeGen(sp, x, dans = new Set()) {   // dans : exercices du bloc principal, pas repris dans la mise en route
+  const E = (ECHS_VAR[sp] || [ECHS[sp]])[(x.va || 0) % (ECHS_VAR[sp] || [1]).length] || ECHS[sp], c = x.dur === 20 ? 1 : 2, ok = l => (l || []).filter(id => matOk(id, [].concat(x.mat || [])) && !dans.has(id) && !(SP[sp].sansRampe || []).includes(id)).slice(0, c);
+  return [["Monter en température", "Raise", "Facile et progressif : tu dois pouvoir parler.", "Easy and progressive: you should be able to talk.", 1, 0, ok(E[0]).map((id, i, l) => [id, 45, i === l.length - 1 ? 15 : 0, RPE_SP(3 + i, ""), "45 s"])],
+    ["Activer", "Activate", "Muscles clés réveillés avant l’effort.", "Key muscles switched on before the effort.", 1, 0, ok(E[2]).map((id, i, l) => [id, 30, i === l.length - 1 ? 20 : 0, "", "30 s"])]].map(b => b[6].length ? b : null);
+}
+// versions automatiques : 2 si la B change au moins 25 % des exercices (hors cardio), 3 si la C se distingue aussi des deux autres ; mémorisé
+const AUTOVAR = {};
+function autoVar(sp, code, x) {
+  const S = SP[sp].S[code], k = [sp, code, x.dur, x.niv, x.f, [].concat(x.mat || []).join(), JSON.stringify(x.P || {})].join("|");
+  if (S.cardio || S.tempsSeul) return 1;
+  if (!(k in AUTOVAR)) { const ids = va => new Set(spPlan(sp, code, 1, { ...x, va }).plan.map(q => q.id).filter(id => !/^(c|rn|na|cy|es)_/.test(id))), a = ids(0), b = ids(1), u = new Set([...a, ...b]).size;
+    const c = ids(2), loin = (p, q) => [...p].filter(y => !q.has(y)).length / Math.max(p.size, 1) >= .25;
+    AUTOVAR[k] = u && loin(a, b) ? loin(c, a) && loin(c, b) ? 3 : 2 : 1; }
+  return AUTOVAR[k];
+}
+function spVariante(id, slot, v, mat, pris) {
+  if (!v) return id;
+  const dur = x => INTENSE_AJ.test(x) && !INTENSE_AJ.test(id), g = (EQUIV.find(l => l.includes(id)) || []).filter(x => x === id || matOk(x, mat) && !pris.has(x) && !dur(x)), a = [].concat(slot).filter(x => x !== id && matOk(x, mat) && !pris.has(x) && !dur(x));
+  // groupe de 2 : la version C prend un autre choix du créneau s'il y en a (sinon elle garderait l'exercice de la A)
+  return g.length > 2 || g.length === 2 && (v % 2 || !a.length) ? g[(g.indexOf(id) + v) % g.length] : a.length ? a[(v - 1) % a.length] : g.length > 1 ? g[(g.indexOf(id) + v) % g.length] : id;
+}
 const spChoix = (slot, mat) => [].concat(slot).find(id => EXERCICES[id] && (MAT_EX[id] || "").split(" ").every(m => !m || mat.includes(m))) || null;
 const RPE_SP = (a, b) => L(`Effort ${a}/10 · `, `Effort ${a}/10 · `) + b;
 const allSp = (sp, a) => "c_" + supportDe(sp)[0] + a;   // effort cardio sur le support choisi : 0 facile, 1 soutenu, 2 à fond
@@ -46,28 +79,42 @@ const derTest = id => { const l = lireTests().filter(x => x.id === id); return l
 /* --- Construction d'une séance. Bloc = [nom FR, EN, texte FR, EN, tours, récup entre tours (s), éléments, repos de fin], élément = [exercice ou alternatives, durée (s), repos (s), consigne, résumé, étiquette].
    Drapeaux d'une séance : cardio (échauffement et retour au calme cardio), fixe (durée propre), sansMob, sansEch, calme (étirements malgré fixe), core (gainage final dès 35 min). */
 function spPlan(sp, code, k, x) {
-  let rampe = 0;
+  let rampe = 0; const pris = new Map();
   const G = SP[sp], S = G.S[code], plan = [], blocs = [], D = S.fixe ? 35 : x.dur, n = (a, b, c) => ({ 20: a, 35: b, 50: c })[D], al = a => allSp(sp, a);
   // F marque les blocs fixes (mobilité, échauffement, retour au calme) : « plus dur / plus simple » ne touche que les autres (tr: 1)
   const F = t => Object.assign(t, { fx: 1 });
   // sports qui ont leur mise en route (G.rampe : [monter en température, activer]) : température → mobilité → activation, puis le bloc principal
-  const R = !S.cardio && !S.sansMob && G.rampe ? G.rampe(code, x) : [], mob = G.mobDe ? G.mobDe(x) : G.mob, calme = G.calmeDe ? G.calmeDe(x) : G.calme;
+  // les autres sports : mise en route tirée de leur échauffement (ECHS) si la séance n'en a pas déjà une (cardio, bloc « progressif » ou « échauffement ») ;
+  // une séance courte toute faite (fixe) n'en reçoit une que si elle contient un effort intense
+  const FB = S.f(k, x), propre = S.rampe || /progressi|prépar|mise en route|échauff|warm|build|ramp/i.test((FB[0] || [])[0] || "");
+  const R = !S.cardio && !S.sansMob ? G.rampe ? G.rampe(code, x) : !propre && (!S.fixe || FB.some(b => (b[6] || []).some(i => INTENSE_AJ.test([].concat(i[0])[0]) || /(^|\D)(9|10)\/10/.test(i[3] || "")))) && typeof ECHS !== "undefined" && ECHS[sp] ? rampeGen(sp, x, new Set(FB.flatMap(b => (b[6] || []).flatMap(i => [].concat(i[0]))))) : [] : [], tourne = l => l.slice(3 * (x.va || 0) % l.length).concat(l.slice(0, 3 * (x.va || 0) % l.length)), mob = G.mobDe ? G.mobDe(x) : tourne(G.mob || []), calme = G.calmeDe ? G.calmeDe(x) : tourne((G.calme || []).filter(c => c !== "relaxation")).concat((G.calme || []).includes("relaxation") ? ["relaxation"] : []);
   R.forEach(b => b && Object.assign(b, { rp: 1 }));
-  const tout = [...(R[0] ? [F(R[0])] : []), ...(S.cardio || S.sansMob ? [] : [F(["Mobilité", "Mobility", L(...G.mobTxt), "", 1, 0, mob.slice(0, R.length ? n(2, 3, 4) : n(3, 5, 6)).map(id => [id, 40, 5, "", "40 s"])])]), ...(R[1] ? [F(R[1])] : []), ...(S.rampe && !S.cardio ? [F(rampeSp(sp))] : []),
+  const tout = [...(R[0] ? [F(R[0])] : []), ...(S.cardio || S.sansMob ? [] : [F(["Mobilité", "Mobility", L(...G.mobTxt), "", 1, 0, mob.slice(0, R.some(Boolean) ? n(2, 3, 4) : n(3, 5, 6)).map(id => [id, 40, 5, "", "40 s"])])]), ...(R[1] ? [F(R[1])] : []), ...(S.rampe && !S.cardio ? [F(rampeSp(sp))] : []),
     ...(S.cardio && !S.sansEch ? [F(["Échauffement", "Warm-up", L("4 minutes progressives, deux accélérations.", "4 progressive minutes, two accelerations."), "", 1, 0, [[al(0), 120, 0, RPE_SP(3, ""), "2 min"], [al(1), 60, 0, RPE_SP(6, ""), "1 min"], [al(0), 20, 0, "", "20 s"], [al(2), 10, 0, RPE_SP(9, ""), "10 s"], [al(0), 20, 0, "", "20 s"], [al(2), 10, 60, RPE_SP(9, ""), "10 s"]]])] : []),
-    ...S.f(k, x), ...(S.core && D >= 35 && !x.court ? [[G.coreNom[0], G.coreNom[1], L("Court et contrôlé.", "Short and controlled."), "", n(1, 1, 2), 20, G.core]] : []),
+    ...FB, ...(S.core && D >= 35 && !x.court ? [[G.coreNom[0], G.coreNom[1], L("Court et contrôlé.", "Short and controlled."), "", n(1, 1, 2), 20, G.core]] : []),
     ...(S.cardio && !S.sansEch ? [F(["Retour au calme", "Cool-down", L("Trois minutes très faciles.", "Three very easy minutes."), "", 1, 0, [[al(0), 180, 0, RPE_SP(2, ""), "3 min"]]])] : []),
-    ...(S.cardio || S.fixe && !S.calme ? [] : [F(["Retour au calme", "Cool-down", L("Étirements doux, respiration lente.", "Gentle stretches, slow breathing."), "", 1, 0, (G.calmeDe ? [...calme.filter(x => x !== "relaxation").slice(0, n(1, 2, 3)), "relaxation"] : calme.slice(0, n(2, 3, 4))).map(id => [id, 40, 5, "", "40 s"])])])];
+    ...(S.cardio || S.fixe && !S.calme ? [] : [F(["Retour au calme", "Cool-down", L("Étirements doux, respiration lente.", "Gentle stretches, slow breathing."), "", 1, 0, (calme.includes("relaxation") ? [...calme.filter(x => x !== "relaxation").slice(0, n(1, 2, 3)), "relaxation"] : calme.slice(0, n(2, 3, 4))).map(id => [id, 40, 5, "", "40 s"])])])];
   tout.forEach(B => { const [nF, nE, dF, dE, tours, rT, items, fin] = B;
     // alt : les autres choix prévus pour ce créneau, proposés si on veut remplacer l'exercice
     const nb = L(nF, nE), alt = s => [].concat(s).filter(id => EXERCICES[id] && (MAT_EX[id] || "").split(" ").every(m => !m || x.mat.includes(m)));
-    let l0 = items.map(([s, d, r, p, a, lab]) => [spChoix(s, x.mat), d, r, p, a, lab, alt(s)]).filter(i => i[0]);
+    // version automatique (x.va) et pas deux fois le même exercice dans deux blocs principaux quand le créneau a un équivalent
+    // (les tours d'un même bloc, « Tour 1/3 », « Tour 2/3 », peuvent répéter un exercice : seuls deux blocs différents comptent)
+    // un bloc progressif (échauffement, préparation) peut annoncer les exercices du bloc suivant : il ne compte pas
+    const prog = /progressi|prépar|mise en route|échauff|warm|build/i.test(nF), base = nF.replace(/\s*\d+\s*\/\s*\d+.*$|^(Tour|Round)\s*\d+.*$/i, "") || nF;
+    // ni deux fois le même exercice dans un bloc si le créneau a un autre choix ; un créneau écrit deux fois (rafales, deux côtés…) garde son exercice
+    const loc = new Set(), vu = {};
+    let l0 = items.map(([s, d, r, p, a, lab]) => { const cs = [].concat(s).join(); if (vu[cs]) return [vu[cs], d, r, p, a, lab, alt(s)]; let id = spChoix(s, x.mat); if (id && !B.fx && !/^(c|rn|na|cy|es)_/.test(id)) { const P = new Set([...pris.keys(), ...loc]); P.delete(id); id = spVariante(id, s, x.va || 0, x.mat, P);
+      if (loc.has(id)) id = spVariante(id, s, 1, x.mat, new Set([...pris.keys(), ...loc]));
+      if (!prog && pris.has(id) && pris.get(id) !== base) id = spVariante(id, s, 1, x.mat, new Set([...pris.keys(), ...loc])); loc.add(id);
+      // gainage ou prévention toujours en double sans équivalent libre : retiré de ce bloc s'il lui reste d'autres exercices
+      if (!prog && pris.has(id) && pris.get(id) !== base && items.length > 1 && /gainage|core|centre|prévention|prevention|dos et hanches|back and hips/i.test(nF)) return [null]; prog || pris.has(id) || pris.set(id, base); } vu[cs] = id; return [id, d, r, p, a, lab, alt(s)]; }).filter(i => i[0]);
     if (!l0.length) return;
     // fil conducteur (ORDRE_SP) : blocs de mise en route et de retour au calme triés (sol → debout, ou l'inverse, ou du plus facile au plus vif) ;
     // un exercice fait d'un côté puis de l'autre y dure 2 × 30 s pour que chaque côté ait son temps
     if (B.fx && ORDRE_SP.has(sp) && !l0.some(i => /^(c|rn|na|cy|es)_/.test(i[0]))) {   // pas les blocs cardio (allures dans un ordre voulu)
       const o = trierFlux(l0.map(i => i[0]), sensBloc(nF)), r = l0.map(i => i[2]), pris = new Set();
       l0 = o.map((id, j) => { const i = l0.find((y, k) => y[0] === id && !pris.has(k) && pris.add(k)), u = i[1] < 60 && (changements(id) || {}).double && !DEUX_PASSAGES.includes(id), c = /calme|cool|étire|stretch/i.test(nF) || S.sansMob ? Math.min(30, Math.max(20, Math.round(i[1] * .75 / 5) * 5)) : 20;   // mobilité d'échauffement : 20 s par côté suffisent ; étirements : 30 s
+        if (u && !B.rp) rampe += tours * (2 * c - i[1]);   // le temps ajouté pour le 2e côté ne se prend pas sur le bloc principal
         return u ? [id, 2 * c, r[j], i[3], `2 × ${c} s`, i[5], i[6]] : [id, i[1], r[j], ...i.slice(3)]; }); }
     // circuit : on enchaîne les exercices d'un tour (15 s de transition au plus) et on récupère une fois le tour fini.
     // Gardent leurs repos : rounds et efforts longs (90 s et plus), allures chronométrées, ateliers techniques, éducatifs dans l'eau.
@@ -86,15 +133,16 @@ function spPlan(sp, code, k, x) {
 }
 function spSeance(sp, code, o = {}) {
   const G = SP[sp], P = spPref(sp), S = G.S[code], mat = o.mat || P.mat, apresClub = !!G.equipe?.apresClub?.(P, code), x = { mat, dur: apresClub || (sp === "foot" && code === "tech_sansBallon" && P.match >= 0 && !P.treve && !mat.includes("ballon")) ? 20 : o.dur || P.dur, niv: o.niv || P.niv, P, sac: mat.includes("gants"), court: o.f < 1, f: o.f || 1 }, cible = Math.round(x.dur * (o.f || 1));
-  const nv = S.var || 1, v = x.v = nv > 1 ? (o.v ?? varSuivante(y => y.k === G.pre + code, nv)) % nv : 0, lv = nv > 1 ? " · " + "ABC"[v] : "";
+  const nv = S.var || autoVar(sp, code, x), v = x.v = nv > 1 ? (o.v ?? varSuivante(y => y.k === G.pre + code, nv)) % nv : 0; x.va = S.var ? 0 : v; const lv = nv > 1 ? " · " + "ABC"[v] : "";
   let s = spPlan(sp, code, 1, x);
   for (let k = 2; k <= S.max && !S.fixe && S.max > 1; k++) { const t = spPlan(sp, code, k, x); if (t.total > cible + s.rampe + 2) break; s = t; }
-  const zr = zoneRouge(), sup = supportDe(sp), dur = S.fixe ? "" : " · " + L("format ", "format ") + x.dur + " min" + (s.rampe ? L(` + ${s.rampe} min de mise en route`, ` + ${s.rampe} min warm-up`) : "") + (s.total > x.dur + s.rampe + 4 ? L(` · environ ${s.total} min, la version la plus courte de cette séance`, ` · about ${s.total} min, the shortest version of this session`) : s.total < x.dur - 5 ? L(` · environ ${s.total} min : cette séance ne s’allonge pas plus sans perdre en qualité`, ` · about ${s.total} min: this session can’t get longer without losing quality`) : "");   // format indicatif : certaines séances ne tiennent pas en 20 min avec l'échauffement
+  const zr = zoneRouge(), sup = supportDe(sp), dur = S.fixe ? "" : " · " + L("format ", "format ") + x.dur + " min" + (s.rampe ? L(` + ${s.rampe} min de mise en route et d’étirements`, ` + ${s.rampe} min warm-up and stretching`) : "") + (s.total > x.dur + s.rampe + 4 ? L(` · environ ${s.total} min, la version la plus courte de cette séance`, ` · about ${s.total} min, the shortest version of this session`) : s.total < x.dur - 5 ? L(` · environ ${s.total} min : cette séance ne s’allonge pas plus sans perdre en qualité`, ` · about ${s.total} min: this session can’t get longer without losing quality`) : "");   // format indicatif : certaines séances ne tiennent pas en 20 min avec l'échauffement
   const besoin = materielDe(s.plan.map(q => q.id));
   const html = `<li class="etude prog-carte-jour" style="--accent:${S.c}"><div><small><b>${L(...S.t)}${lv}${dur}${o.f < 1 ? " · " + L("volume allégé", "reduced volume") : ""}</b></small><small>${icoT("cible", "#C9F26B")}${L(...S.d)}</small>
     <small>${icoT("message", "#38BDF8")}${L("Effort visé", "Target effort")} ${S.rpe}/10 ${L("(0 repos · 5 modéré · 8 très dur · 10 maximum)", "(0 rest · 5 moderate · 8 very hard · 10 max)")}${zr && /8|9|10/.test(S.rpe) && S.cardio ? L(` · zone rouge : ${zr} bpm et plus sur les efforts durs`, ` · red zone: ${zr} bpm and above on hard efforts`) : ""}</small>
     ${apresClub ? `<small>${L("Complément de 20 min après le club : ajuste la charge avec ton entraîneur.", "20 min extra after club: adjust load with your coach.")}</small>` : ""}${S.cardio ? `<small>${icoT("repere", "#FB7185")}${L("Support", "Support")} : ${L(sup[1], sup[2])} · ${L(sup[5], sup[6])}</small>${/course|tapis|cote/.test(sup[0]) && alluresVma() ? `<small>${icoT("eclair", "#F59E0B")}${alluresVma()}</small>` : ""}` : `<small>${icoT("outil", "#A78BFA")}${mat.length ? L("Matériel du jour : ", "Today’s equipment: ") + mat.filter(k => G.mat.includes(k)).map(k => L(...MAT_X[k])).join(", ") : L(`Version sans matériel (coche ton matériel dans ${G.nom[0]} pour l’utiliser)`, `No-equipment version (tick your equipment in ${G.nom[1]} to use it)`)}</small>`}${besoin.length ? `<small class="a-preparer">${icoT("outil", "#F59E0B")}${L("À préparer avant de commencer", "Get ready before you start")} : <b>${besoin.join(", ")}</b></small>` : ""}${chipsVar(nv, v)}</div></li>` + s.blocs.map(blocHtml).join("");
-  return { type: "seance", cat: sp, sp: code, fixe: true, couleur: S.c, mat: x.mat, allege: x.f < 1, tempsSeul: !!S.tempsSeul, plan: s.plan, dist: s.dist, exercices: s.plan.map(q => q.id), listeHtml: html, rpe: S.rpe, total: s.total, titre: L(...S.t) + lv, titreFr: S.t[0] + lv, detail: "", besoin,
+  return { type: "seance", cat: sp, sp: code, fixe: true, couleur: S.c, mat: x.mat, allege: x.f < 1, tempsSeul: !!S.tempsSeul, plan: s.plan, dist: s.dist, exercices: s.plan.map(q => q.id), listeHtml: html, rpe: S.rpe, total: s.total, titre: L(...S.t) + lv, titreFr: S.t[0] + (S.var ? lv : ""),   // versions automatiques : même clé de réglages pour toutes (le nombre de versions peut changer avec la durée ou le matériel)
+    detail: "", besoin, rampe: s.rampe || 0,
     ...(nv > 1 && { v, nv, relancer: w => lancerSp(sp, code, o.f, w) }) };
 }
 const spOnglet = {}, spRetour = {};
@@ -118,8 +166,8 @@ function ouvrirSport(sp, onglet, rv) {
   const C = () => $("bxC");
   const h = { sp, P, C, titre: t => C().insertAdjacentHTML("beforeend", `<h2 class="sec">${t}</h2>`), html: t => C().insertAdjacentHTML("beforeend", t), fiche: i => C().insertAdjacentHTML("beforeend", ficheSp(sp, i)),
     // séance en plusieurs versions : la carte lance la version proposée, et chaque version est aussi accessible juste dessous
-    carte: (code, f) => { const s = spSeance(sp, code, { f }), S = G.S[code]; bouton(C(), `${L(...S.t)} · ${s.total} min${s.dist ? ` · ${s.dist} m` : ""}`, L(...S.d) + (S.var > 1 ? " · " + L(`${S.var} versions, proposée : ${"ABC"[s.v]}`, `${S.var} versions, suggested: ${"ABC"[s.v]}`) : ""), S.c, () => lancerSp(sp, code, f));
-      if (S.var > 1) { C().insertAdjacentHTML("beforeend", `<div class="chips var-choix var-carte" role="group" aria-label="${L("Versions de ", "Versions of ") + L(...S.t)}">${Array.from({ length: S.var }, (_, i) => `<button class="toggle" data-spv="${i}" aria-pressed="${i === s.v}">${L("Version ", "Version ")}${"ABC"[i]}</button>`).join("")}</div>`);
+    carte: (code, f) => { const s = spSeance(sp, code, { f }), S = G.S[code]; bouton(C(), `${L(...S.t)} · ${s.total} min${s.dist ? ` · ${s.dist} m` : ""}`, L(...S.d) + (s.nv > 1 ? " · " + L(`${s.nv} versions, proposée : ${"ABC"[s.v]}`, `${s.nv} versions, suggested: ${"ABC"[s.v]}`) : ""), S.c, () => lancerSp(sp, code, f));
+      if (s.nv > 1) { C().insertAdjacentHTML("beforeend", `<div class="chips var-choix var-carte" role="group" aria-label="${L("Versions de ", "Versions of ") + L(...S.t)}">${Array.from({ length: s.nv }, (_, i) => `<button class="toggle" data-spv="${i}" aria-pressed="${i === s.v}">${L("Version ", "Version ")}${"ABC"[i]}</button>`).join("")}</div>`);
         C().lastElementChild.querySelectorAll("[data-spv]").forEach(b => b.onclick = () => lancerSp(sp, code, f, +b.dataset.spv)); } },
     cartes: l => l.forEach(c => h.carte(c)), ouvrir: o => ouvrirSport(sp, o), rendu: () => rendu(),
     gestes: (l, avert) => { C().insertAdjacentHTML("beforeend", `<ul class="list carnet bx-gestes">${l.filter(id => EXERCICES[id]).map(id => `<li class="bloc-ex" data-bxex="${id}">${vignette(id)}<div><b>${EXERCICES[id].nom}</b><small>${EXERCICES[id].muscles}</small></div><span class="duree">›</span></li>`).join("")}</ul>${avert ? `<p class="prog-avert">${avert}</p>` : ""}`);

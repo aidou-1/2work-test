@@ -189,10 +189,10 @@ function changements(id) {   // { t: [[fraction, fr, en]…], seg: [[fr…], [en
 }
 const instantsCh = e => { const c = e.duree >= 10 && changements(e.id); return c ? c.t.map(([f]) => Math.round(e.duree * (1 - f))) : []; };   // valeurs de « reste »
 const coteDe = id => !!changements(id);
-/* Fil conducteur des blocs de mise en route et de retour au calme (sports de ORDRE_SP, étendu sport par sport après relecture) :
+/* Fil conducteur des blocs de mise en route et de retour au calme (tous les sports depuis décembre 2026 ; ORDRE_SP garde le point d'entrée) :
    mobilité et activation du sol vers la position debout (on ne se relève pas pour se recoucher), retour au calme dans l'autre sens
    (debout → sol, respiration en dernier), montée en température et gestes du sport du plus facile au plus intense. Tri stable. */
-const ORDRE_SP = new Set(["boxe"]);
+const ORDRE_SP = { has: () => true };
 const POSTURE = Object.fromEntries(["bxAigle bxGlisses figure4 ischioCouche pont pontuni deadbug bxRelevesAlt genouxPoitrine torsionAllongee wipers pedalage hollow crunchInverse",
   "openbook bxMoulin bxClam planchelat copenhague", "cobra superman scorpion", "thread catcow bird enfantStat enfant hydrant donkeyKick",
   "hip9090 papillon russian straddle flexionAssise", "fenteBasse bxLancerGenoux", "scap planchetouch tspin inchworm dogpedal ours pompes chien bxPompeYoga"].flatMap((l, r) => l.split(" ").map(id => [id, r])));
@@ -442,7 +442,8 @@ function seanceRenfo(grp, mat, niv, choix) {
   // FOOT : même progression et mêmes repos que Force, avec repli sans matériel.
   if (grp === "foot" && typeof SP !== "undefined" && SP.foot) {
     const P = spPref("foot"), n = { debutant: "debutant", inter: "club", avance: "compet" }[niv] || "club";
-    return spSeance("foot", "force", { mat: mat ? P.mat : [], niv: n });
+    // version A fixe ici : les boutons de version ouvriraient la séance de foot hors du contexte Renfo
+    const { relancer, nv, ...s } = spSeance("foot", "force", { mat: mat ? P.mat : [], niv: n, v: 0 }); return s;
   }
   const cle = SEANCE(grp) + (mat ? "Mat" : ""), R = ROUTINES[cle], F = RENFOS[grp], E = ECHS[grp], ok = l => l.filter(e => EXERCICES[e]);
   const [, nFr, nEn, tours, eff, rep0, rt0, rpe, nb] = NIV_RENFO.find(n => n[0] === niv), plan = [], blocs = [];

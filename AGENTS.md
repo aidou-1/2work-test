@@ -66,10 +66,11 @@ Fichier unique et partagé : `CLAUDE.md` et `GEMINI.md` l'importent. Toute règl
 - **Nouvel exercice** : il n'a pas encore de vidéo. Le signaler dans la pull request.
 - **Enchaînement d'une séance** (vérifié par `python3 outils/audit-contenu.py <sport> --strict`) :
   - **jamais d'effort maximal à froid** : montée en température (2 à 3 min, du plus facile au plus vif) **avant** la mobilité, puis une activation courte (fessiers, omoplates, sauts à 70 % avant des sauts) ;
-  - **fil conducteur** : la mobilité va du sol vers la position debout (dos → côté → ventre → 4 pattes → assis → genoux → planche → debout), le retour au calme dans l'autre sens et finit par la respiration ; on ne se relève pas pour se recoucher. Les sports relus sont dans `ORDRE_SP` (`js/catalogue.js`), qui trie ces blocs tout seul ;
+  - **fil conducteur** : la mobilité va du sol vers la position debout (dos → côté → ventre → 4 pattes → assis → genoux → planche → debout), le retour au calme dans l'autre sens et finit par la respiration ; on ne se relève pas pour se recoucher. `trierFlux` (`js/catalogue.js`) trie ces blocs tout seul dans tous les sports ;
   - **ordre du bloc principal** : technique et vitesse (frais) → sauts et puissance → force → gainage ; les sprints courts en fin d'affûtage ;
   - **deux côtés** : tout exercice fait d'un côté le dit dans sa description (« Change de jambe/de côté à mi-temps », « Alterne », ou un second passage dans `PASSAGES`) ; en mobilité et en étirement il dure 2 × 30 s. Les gestes techniques se font dans sa garde, les coups de pied des deux jambes ;
   - **pas de doublon** d'un bloc à l'autre (l'activation qui prépare le 1er bloc est permise) ;
-  - **variété** : 2 ou 3 versions (`var` et `x.v` dans `js/sport.js`) avec plus de 30 % d'exercices différents, chaque créneau finit par une option au poids du corps ;
+  - **variété** : 2 ou 3 versions, écrites à la main (`var` et `x.v`, comme la boxe) ou automatiques (`EQUIV` : groupes d'exercices équivalents, même façon de compter, dans `js/sport.js`) ; une version n'est proposée que si elle change au moins 25 % des exercices ; chaque créneau finit par une option au poids du corps ;
+  - **mise en route** : `G.rampe` du sport, sinon générique tirée de `ECHS` (température puis activation) quand la séance n'a pas déjà son bloc progressif ; son temps (et celui du 2e côté) s'ajoute au format pour garder le volume du bloc principal ;
   - **matériel** : tout exercice qui en demande a un code `MAT_EX` (sinon il serait choisi sans matériel) ; il est annoncé avant le départ ;
   - **textes** : description, consigne vocale (`CONSIGNES`) et version anglaise disent la même chose (même geste, mêmes coups, même côté).

@@ -297,7 +297,7 @@ function vueFavoris() {
   bouton(c, L("+ Créer une nouvelle séance", "+ Create a new workout"), L("Choisis tes exercices parmi tous ceux de l’appli", "Pick your exercises from all those in the app"), "#E11D48", () => creerSeance());
   if (!fs.length) c.insertAdjacentHTML("beforeend", `<p class="vide">${L("Aucune séance enregistrée pour l’instant. Crée la tienne, ou touche « ☆ Enregistrer » dans l’aperçu de n’importe quelle séance.", "No saved workouts yet. Create your own, or tap “☆ Save” in any workout preview.")}</p>`);
   fs.forEach(f => { const r = ROUTINES["fav_" + f.id], S = f.sp && typeof SP !== "undefined" && SP[f.sp] && SP[f.sp].S[f.code]; if (!r && !S) return;
-    if (S) bouton(c, propre(f.nom), L(...SP[f.sp].nom) + " · " + L("séance toute prête, avec tes réglages", "ready-made workout, with your settings"), S.c, () => lancerSp(f.sp, f.code, 1, f.v));
+    if (S) bouton(c, propre(f.nom), L(...SP[f.sp].nom) + " · " + L("séance toute prête, avec tes réglages", "ready-made workout, with your settings"), S.c, () => lancerSp(f.sp, f.code, 1, f.v ?? 0));
     else bouton(c, propre(f.nom), (f.base === "perso" ? L("Séance perso", "Custom workout") : ROUTINES[f.base].titre) + " · " + T("{n} exercices", { n: r.exercices.length }), r.couleur, () => ouvrirRoutine("fav_" + f.id));
     const b = c.lastChild, x = document.createElement("span"); x.className = "suppFav"; x.setAttribute("role", "button"); x.textContent = "×"; x.setAttribute("aria-label", L("Supprimer", "Delete"));
     x.onclick = ev => { ev.stopPropagation(); if (!x.classList.contains("conf")) { x.classList.add("conf"); x.textContent = L("Supprimer ?", "Delete?"); setTimeout(() => { x.classList.remove("conf"); x.textContent = "×"; }, 3000); return; }
