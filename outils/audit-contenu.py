@@ -22,6 +22,8 @@ AUDIT = r'''(sp) => {
   const verifEx = id => { if (vu.has(id) || !EXERCICES[id] || cardio(id)) return; vu.add(id); const d = EXERCICES[id].description || '';
     // gestes techniques des disciplines : faits dans sa garde (droitier ou gaucher), sauf les coups de pied qui changent de jambe
     if (UN.test(d) && !DEUX.test(d) && !GESTES.has(id) && !changements(id) && !DEUX_PASSAGES.includes(id)) dit('côté', `${nom(id)} (${id}) : un seul côté décrit, aucun changement prévu`);
+    // « par côté », « sur chaque jambe »… sans changement annoncé ni alternance : l'autre côté n'aurait aucune indication
+    if (/par côté|par jambe|chaque jambe|par bras|par main/i.test(d) && !changements(id) && !DEUX_PASSAGES.includes(id) && !alterneEx(id) && !GESTES.has(id)) dit('côté', `${nom(id)} (${id}) : travail par côté sans changement annoncé`);
     if (EXERCICES[id].mat && !MAT_EX[id]) dit('matériel', `${nom(id)} (${id}) demande du matériel mais n’a pas de code MAT_EX : choisi même sans matériel`); };
   const formats = [];
   const discs = sp === 'boxe' ? Object.keys(DISC_BX) : [null];

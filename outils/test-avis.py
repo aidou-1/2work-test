@@ -28,6 +28,13 @@ ETAPE3 = r'''() => { const ok = (x, m) => { if (!x) throw Error(m); };
   ok($('avBloc') && $('prBloc'), 'avis et prochaine fois'); ok(lireHist().pop().v === 1, 'version notée dans l’historique');
   return 1; }'''
 ETAPE4 = r'''() => { const ok = (x, m) => { if (!x) throw Error(m); };
+  // exercices faits : case « exercices » de la fin, Mes progrès, historique complet
+  document.querySelector('.bilan-ex').click(); ok(document.querySelectorAll('#feuille [data-fiche]').length >= 5, 'exercices faits en fin de séance');
+  document.querySelector('#feuille [data-fiche]').click(); ok(document.querySelector('#feuille') && !document.querySelector('#feuille [data-fiche]'), 'fiche d’un exercice'); fermerFeuille();
+  const hs = lireHist(); for (let i = 0; i < 7; i++) hs.unshift({ ...hs[hs.length - 1], j: '2026-11-0' + (i + 1) }); stocker('historique', JSON.stringify(hs));
+  ouvrirProgres(); document.querySelector('.historique [data-hist]').click(); ok(document.querySelectorAll('#feuille [data-fiche]').length >= 5, 'exercices dans Mes progrès'); fermerFeuille();
+  $('histTout').click(); ok(document.querySelectorAll('#feuille [data-hist]').length === 8, 'historique complet'); document.querySelector('#feuille [data-hist]').click(); ok(document.querySelectorAll('#feuille [data-fiche]').length >= 5, 'exercices depuis l’historique'); fermerFeuille();
+  terminer();
   // trop dur : un tour de moins (ou plus simple), annulable ; juste bien : rien
   document.querySelector('[data-rs="3"]').click(); const c = ajustDe(); ok(Object.keys(c).length, 'trop dur adapte ' + JSON.stringify(c));
   document.querySelector('[data-rs="2"]').click(); ok(!Object.keys(ajustDe()).length, 'juste bien remet la séance');

@@ -12,6 +12,7 @@
   // 2. phrases fixes
   ["fr", "en"].forEach(l => { Object.values(PHRASES[l]).forEach(t => ajout(l, t)); Object.values(COACH[l]).flat().forEach(t => ajout(l, t)); });
   paire("Tiens la position", "Hold the position");
+  paire("En alternant les côtés", "Alternating sides");
   Object.entries(SOUFFLE_VOIX).forEach(([fr, en]) => paire(fr.charAt(0) + fr.slice(1).toLowerCase(), en));
   Object.values(ROUTINES).forEach(r => (r.blocs || []).forEach(b => b && (b.titreFr || b.titre) && paire(b.titreFr || b.titre, b.voix || b.titre)));
   for (let n = 1; n <= 40; n++) { paire(PH && "série " + n, "set " + n); paire("Tour " + n, "Round " + n); paire("Round " + n, "Round " + n); paire("Palier " + n, "Stage " + n); paire(String(n), String(n)); }

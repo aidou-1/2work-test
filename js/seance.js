@@ -1055,7 +1055,7 @@ function afficher() {
   noterSeance(); fondu();
   const e = liste[index], kc = e.duree >= 10 && changements(e.id);
   programmerConseils(e, conseilDejaDit === index); conseilDejaDit = -1;
-  bandeauCote(kc ? kc.seg[LANGUE === "en" ? 1 : 0][0] : "");
+  bandeauCote(kc ? kc.seg[LANGUE === "en" ? 1 : 0][0] : alterneEx(e.id) ? "⇄ " + L("Alterne gauche et droite", "Alternate left and right") : "");
   reste = e.duree;
   $("count").textContent = e.lab ? e.lab : e.bn ? e.bn + (e.tt > 1 ? L(" · tour {t}/{n}", " · round {t}/{n}").replace("{t}", e.t).replace("{n}", e.tt) : "") + " · " + (index + 1) + "/" + liste.length : e.series ? T("Exercice {a} sur {b} · série {c} sur {d}", { a: Math.floor(index / e.series) + 1, b: liste.length / e.series, c: e.serie, d: e.series }) : T("Exercice {a} sur {b}", { a: index + 1, b: liste.length });
   $("name").textContent = e.nom; typeEx(e);

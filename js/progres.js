@@ -97,7 +97,7 @@ COACH.fr.go = ["À fond !", "Allez, tout donner !", "Intensité maximale !", "C�
 COACH.en.go = ["All out!", "Come on, give it everything!", "Maximum intensity!", "Go, don’t give up!"];
 function annonce(e, prec, repos) {   // nom de l'exercice, précédé du bloc quand il change, suivi d'un encouragement en Tabata
   const bloc = e.bn && (!prec || prec.bn !== e.bn) && langueVoix === LANGUE ? e.bn.replace(/\s*\d+\/\d+$/, "") + ". " : "";
-  return bloc + dire(e) + (posture(e.id) ? (langueVoix === "fr" ? ". Tiens la position" : ". Hold the position") : "") + (e.series ? PH("serie") + e.serie : "") + (!repos && routine.tbt && e.duree <= 20 && coachActif ? ". " + auHasard(COACH[langueVoix].go) : "");
+  return bloc + dire(e) + (posture(e.id) ? (langueVoix === "fr" ? ". Tiens la position" : ". Hold the position") : "") + (alterneEx(e.id) ? (langueVoix === "fr" ? ". En alternant les côtés" : ". Alternating sides") : "") + (e.series ? PH("serie") + e.serie : "") + (!repos && routine.tbt && e.duree <= 20 && coachActif ? ". " + auHasard(COACH[langueVoix].go) : "");
 }
 /* Consignes de posture (consignes.js) : placement, mouvement, point de vigilance, réparties pendant l'exercice
    (jamais dans les 10 dernières secondes ni au changement de côté). Séries ou tours suivants : seulement le point de vigilance. */
@@ -178,7 +178,7 @@ function celebrer() {   // renvoie false si la séance est écourtée (moins de 
     ["fBilan", "fTrophees", "fRessenti", "fCharges", "fPartage"].forEach(id => $(id).innerHTML = ""); if (typeof finClub === "function") finClub(routine); return false;
   }
   const mn = Math.max(1, Math.round(sReel / 60)), n = mode === "souffle" ? (routine.blocs || []).length : mode === "tabata" ? cycles : new Set(ids).size;
-  const h = lireHist(); h.push({ j: jourCle(), hr: new Date().getHours(), k: routineCle, t: routine.titre, m: mode, s: sReel, n, c: routine.cat || routine.grp || "", b: routine.blessure ? 1 : 0, p: routine.prog ? 1 : 0, g: routine.gym || routine.salle ? 1 : 0, tb: routine.tbt ? 1 : 0, nv: routine.niv || "", e: mode === "tabata" || mode === "souffle" ? [] : ids.slice(0, 30), ...(routine.v != null && { v: routine.v }), ...(fc.n && { fc: Math.round(fc.somme / fc.n), fcMax: fc.max }) });
+  const h = lireHist(); h.push({ j: jourCle(), hr: new Date().getHours(), k: routineCle, t: routine.titre, m: mode, s: sReel, n, c: routine.cat || routine.grp || "", b: routine.blessure ? 1 : 0, p: routine.prog ? 1 : 0, g: routine.gym || routine.salle ? 1 : 0, tb: routine.tbt ? 1 : 0, nv: routine.niv || "", e: mode === "tabata" || mode === "souffle" ? [] : [...new Set(ids)].slice(0, 60), ...(routine.v != null && { v: routine.v }), ...(fc.n && { fc: Math.round(fc.somme / fc.n), fcMax: fc.max }) });
   if (!stocker("historique", JSON.stringify(h.slice(-3000)))) setTimeout(() => alert(L("⚠️ Mémoire du téléphone pleine : cette séance n’a pas pu être enregistrée. Sauvegarde ton suivi (Réglages → Mes données) puis libère de la place.", "⚠️ Phone storage full: this workout could not be saved. Back up your progress (Settings → My data) then free some space.")), 1500);
   if (routine.prog) progTerminer(routine.prog, routine.progI, routine.sautes);
   if (typeof compter === "function") { if (routine.s1) s1Valider(routine.s1); compter("seance", "seance_" + (mode === "tabata" ? "tabata" : routine.cat || routine.grp || routineCle)); }
@@ -189,7 +189,7 @@ function celebrer() {   // renvoie false si la séance est écourtée (moins de 
   if (routine.reprise) repTerminer(routine.reprise, routine.repI);
   const S = statsGlobales(), neufs = verifierTrophees();
   $("fBilan").innerHTML = [[mn, L("minutes", "minutes")], [n, L(n > 1 ? "exercices" : "exercice", n > 1 ? "exercises" : "exercise")], [S.serie, L(S.serie > 1 ? "jours d’affilée" : "jour d’affilée", S.serie > 1 ? "days in a row" : "day in a row")]]
-    .map(([v, t], k) => `<div style="--k:${k}"><b data-v="${v}">0</b><span>${t}</span></div>`).join("");
+    .map(([v, t], k) => k === 1 && h[h.length - 1].e.length ? `<div style="--k:${k}"><button class="bilan-ex" data-hist="${h.length - 1}" aria-label="${L("Voir les exercices faits", "See the exercises done")}"><b data-v="${v}">0</b><span>${t} ›</span></button></div>` : `<div style="--k:${k}"><b data-v="${v}">0</b><span>${t}</span></div>`).join("");
   setTimeout(() => $("fBilan").querySelectorAll("b").forEach(b => compteur(b, +b.dataset.v)), 800);
   $("fTrophees").innerHTML = blocGain() + neufs.map((t, k) => `<div class="nouveau-trophee" style="--k:${k}">${medaille(t, "n")}<div><small>${L("Nouveau badge", "New badge")}</small><b>${L(t[1], t[2])}</b><span>${L(t[3], t[4])}</span></div></div>`).join("");
   if (fc.n) $("fSub").textContent += " ❤️ " + L(`${Math.round(fc.somme / fc.n)} bpm en moyenne, ${fc.max} au maximum.`, `${Math.round(fc.somme / fc.n)} bpm on average, ${fc.max} max.`);
@@ -219,7 +219,7 @@ function ouvrirProgres() {
     cases += `<i style="--k:${k}" class="${m ? "n" + (m < 10 ? 1 : m < 20 ? 2 : m < 40 ? 3 : 4) : ""}${jourCle(d) === jourCle() ? " auj" : ""}${d > auj ? " futur" : ""}" title="${jourCle(d)}"></i>`; }
   const sem = Array.from({ length: 7 }, (_, k) => { const d = new Date(lundi); d.setDate(lundi.getDate() + k); return Math.round(parJour[jourCle(d)] || 0); }), mx = Math.max(10, ...sem);
   const deja = lireJSON("trophees", {}), nbT = Object.keys(deja).length;
-  const dernieres = h.slice(-6).reverse().map((x, k) => { const [a, mo, j] = x.j.split("-"); return `<li><span class="date">${+j}<small>${new Date(a, mo - 1, j).toLocaleDateString(L("fr-FR", "en-GB"), { month: "short" })}</small></span><div><b>${propre(x.t)}</b><small>${Math.max(1, Math.round(x.s / 60))} min · ${x.n} ${L(x.n > 1 ? "exercices" : "exercice", x.n > 1 ? "exercises" : "exercise")}</small></div><button class="h-part" data-i="${h.length - 1 - k}" aria-label="${L("Partager", "Share")}">↗</button></li>`; }).join("");
+  const dernieres = h.slice(-6).reverse().map((x, k) => { const [a, mo, j] = x.j.split("-"); return `<li data-hist="${h.length - 1 - k}" role="button" tabindex="0"><span class="date">${+j}<small>${new Date(a, mo - 1, j).toLocaleDateString(L("fr-FR", "en-GB"), { month: "short" })}</small></span><div><b>${propre(x.t)}</b><small>${Math.max(1, Math.round(x.s / 60))} min · ${x.n} ${L(x.n > 1 ? "exercices" : "exercice", x.n > 1 ? "exercises" : "exercise")}</small></div><button class="h-part" data-i="${h.length - 1 - k}" aria-label="${L("Partager", "Share")}">↗</button></li>`; }).join("");
   $("prTitre").textContent = L("Mes progrès", "My progress");
   const moisDispo = [...new Set(h.map(x => x.j.slice(0, 7)))].sort().reverse(), mc = jourCle().slice(0, 7);
   $("prCorps").innerHTML = `
@@ -238,7 +238,7 @@ function ouvrirProgres() {
     ${sectionCharges()}
     <h2 class="sec">${L("Badges", "Badges")} · ${nbT}/${TROPHEES.length}</h2>
     <div class="badges">${TROPHEES.map(t => [t, !!deja[t[0]], AVANCE[t[0]] ? Math.min(1, AVANCE[t[0]](S)) : 0]).sort((x, y) => y[1] - x[1] || y[2] - x[2]).map(([t, ok, p], k) => `<button class="badge${ok ? "" : " verrou"}" data-tr="${t[0]}" style="--k:${k}">${medaille(t, "p", ok, p)}<b>${L(t[1], t[2])}</b><small>${ok ? L("Récupéré", "Earned") : p ? Math.round(p * 100) + " %" : L("À débloquer", "To unlock")}</small></button>`).join("")}</div>
-    ${dernieres ? `<h2 class="sec">${L("Dernières séances", "Recent workouts")}</h2><ul class="list historique">${dernieres}</ul>` : `<p class="vide">${L("Termine ta première séance pour allumer la flamme !", "Finish your first workout to light the flame!")}</p>`}`;
+    ${dernieres ? `<h2 class="sec">${L("Dernières séances", "Recent workouts")}</h2><ul class="list historique">${dernieres}</ul>${h.length > 6 ? `<button class="toggle contour" id="histTout">${L("Tout l’historique", "Full history")} (${h.length})</button>` : ""}` : `<p class="vide">${L("Termine ta première séance pour allumer la flamme !", "Finish your first workout to light the flame!")}</p>`}`;
   brancherParrain(); $("prCorps").querySelectorAll("[data-m]").forEach(b => b.onclick = () => ouvrirRecap(b.dataset.m)); $("prCorps").querySelectorAll("[data-ch]").forEach(b => b.onclick = () => courbeCharge(b.dataset.ch)); $("prCorps").querySelectorAll("[data-tr]").forEach(b => b.onclick = () => ouvrirBadge(b.dataset.tr)); $("voirBilan").onclick = () => ouvrirBilan(lundiDe(), ouvrirProgres); brancherForme(); if (typeof brancherApercus === "function") brancherApercus();
   document.documentElement.style.setProperty("--accent", "#F97316");
   brancherObjectifs(() => { const y = scrollY; ouvrirProgres(); scrollTo(0, y); });
@@ -775,3 +775,25 @@ function partagerRecap() {   // image 1080 × 1920 pour les stories
   });
 }
 
+
+/* Exercices d'une séance faite (champ « e » de l'historique) : touche la case « exercices » en fin de séance, une séance dans Mes progrès
+   ou dans l'historique complet ; chaque exercice ouvre sa fiche. Les anciennes séances n'ont gardé que leurs 30 premiers exercices. */
+function feuilleFaits(i) {
+  const x = lireHist()[i]; if (!x) return;
+  const l = [...new Set(x.e || [])].filter(id => EXERCICES[id]), [a, m, j] = x.j.split("-").map(Number);
+  ouvrirFeuilleInfo(propre(x.t), `<p class="sh-aide">${new Date(a, m - 1, j).toLocaleDateString(L("fr-FR", "en-GB"), { weekday: "long", day: "numeric", month: "long" })} · ${Math.max(1, Math.round(x.s / 60))} min${x.ef ? ` · ${L("effort", "effort")} ${x.ef}/10` : ""}</p>`
+    + (l.length ? `<ul class="list carnet">${l.map(id => `<li class="bloc-ex" data-fiche="${id}" role="button" tabindex="0">${vignette(id)}<div><b>${EXERCICES[id].nom}</b><small>${EXERCICES[id].muscles}</small></div><span class="duree">›</span></li>`).join("")}</ul>`
+      : `<p class="sh-aide">${L("Pas de liste d’exercices pour cette séance (minuteur, respiration ou cardio).", "No exercise list for this session (timer, breathing or cardio).")}</p>`));
+}
+function feuilleHistorique() {
+  const h = lireHist();
+  ouvrirFeuilleInfo(L("Historique des séances", "Workout history"), `<ul class="list historique">${h.map((x, i) => [x, i]).reverse().slice(0, 300).map(([x, i]) => { const [a, m, j] = x.j.split("-").map(Number);
+    return `<li data-hist="${i}" role="button" tabindex="0"><span class="date">${j}<small>${new Date(a, m - 1, j).toLocaleDateString(L("fr-FR", "en-GB"), { month: "short", year: "2-digit" })}</small></span><div><b>${propre(x.t)}</b><small>${Math.max(1, Math.round(x.s / 60))} min · ${x.n} ${L(x.n > 1 ? "exercices" : "exercice", x.n > 1 ? "exercises" : "exercise")}</small></div><span class="duree">›</span></li>`; }).join("")}</ul>`);
+}
+// un seul écouteur pour toutes ces listes (elles sont redessinées souvent) ; Entrée ou Espace au clavier
+["click", "keydown"].forEach(t => document.addEventListener(t, e => {
+  if (t === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+  if (e.target.closest(".h-part")) return;
+  const f = e.target.closest("[data-fiche]"), hi = e.target.closest("[data-hist]"), tout = e.target.closest("#histTout");
+  if (f || hi || tout) { if (t === "keydown") e.preventDefault(); f ? ficheExercice(f.dataset.fiche) : hi ? feuilleFaits(+hi.dataset.hist) : feuilleHistorique(); }
+}));

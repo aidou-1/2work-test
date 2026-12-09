@@ -189,6 +189,9 @@ function changements(id) {   // { t: [[fraction, fr, en]…], seg: [[fr…], [en
 }
 const instantsCh = e => { const c = e.duree >= 10 && changements(e.id); return c ? c.t.map(([f]) => Math.round(e.duree * (1 - f))) : []; };   // valeurs de « reste »
 const coteDe = id => !!changements(id);
+// exercice qui alterne gauche et droite à chaque répétition (sans changement à mi-temps) : dit à l'annonce et écrit sous le nom pendant tout l'exercice
+const PAS_ALTERNE = ["catcow", "tnService", "bxPivot", "vbDeux"];   // « alterne » y parle d'autre chose que des côtés
+const alterneEx = id => !changements(id) && !PAS_ALTERNE.includes(id) && /\balterne|en alternant|l’un après l’autre|puis l’autre|d’un côté puis de l’autre|altern(ate|ating)|one after the other|then the other/i.test((EXERCICES[id] || {}).description || "");
 /* Fil conducteur des blocs de mise en route et de retour au calme (tous les sports depuis décembre 2026 ; ORDRE_SP garde le point d'entrée) :
    mobilité et activation du sol vers la position debout (on ne se relève pas pour se recoucher), retour au calme dans l'autre sens
    (debout → sol, respiration en dernier), montée en température et gestes du sport du plus facile au plus intense. Tri stable. */
