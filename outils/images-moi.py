@@ -27,7 +27,9 @@ ZONES = {"hauts": (.33, .66), "bas": (.56, .92), "chaussures": (.80, 1.0), "acce
 BANDES = {"bas": (.68, .84), "chaussures": (.84, 1.0)}
 def masqueVetement(im, cat):
     z0, z1 = ZONES[cat]; h = Y1 - Y0; hors = np.zeros(ref.shape[:2], bool); hors[:int(Y0 + z0 * h)] = True; hors[int(Y0 + z1 * h):] = True
-    d = (np.abs(im[..., :3].astype(np.int16) - ref[..., :3]).sum(-1) > 25) | (np.abs(im[..., 3].astype(np.int16) - ref[..., 3]) > 40)
+    # accessoire : GPT retouche souvent un peu le reste de la tenue ; seul un vrai changement de couleur compte
+    seuil = 90 if cat == "accessoires" else 25
+    d = (np.abs(im[..., :3].astype(np.int16) - ref[..., :3]).sum(-1) > seuil) | (np.abs(im[..., 3].astype(np.int16) - ref[..., 3]) > 40)
     d[hors] = False
     d = cv2.morphologyEx(d.astype(np.uint8) * 255, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
     d = cv2.morphologyEx(d, cv2.MORPH_CLOSE, np.ones((15, 15), np.uint8))
@@ -36,13 +38,21 @@ def masqueVetement(im, cat):
     if n > 1:
         grand = st[1:, cv2.CC_STAT_AREA].max(); garde = [i for i in range(1, n) if st[i, cv2.CC_STAT_AREA] >= max(1500, grand * .04)]
         d = np.isin(lab, garde).astype(np.uint8) * 255
+    if cat == "accessoires":
+        # on ne garde que ce qui entoure un changement franc (gant sur la peau ou le fond), pas l'éclairage retouché
+        cr = ((np.abs(im[..., :3].astype(np.int16) - ref[..., :3]).sum(-1) > 200) | (np.abs(im[..., 3].astype(np.int16) - ref[..., 3]) > 100)) & ~hors
+        cr = cv2.morphologyEx(cr.astype(np.uint8) * 255, cv2.MORPH_OPEN, np.ones((7, 7), np.uint8))
+        n, lab, st, _ = cv2.connectedComponentsWithStats(cr, 8)
+        cr = np.isin(lab, [i for i in range(1, n) if st[i, cv2.CC_STAT_AREA] >= 800]).astype(np.uint8) * 255
+        zone = cv2.dilate(cr, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (71, 71))); d &= zone
     # trous bouchés (couleur du vêtement proche de celle d'origine) pour qu'aucun calque dessous ne transparaisse
     plein = cv2.copyMakeBorder(d, 1, 1, 1, 1, cv2.BORDER_CONSTANT, 0); cv2.floodFill(plein, None, (0, 0), 128); d[plein[1:-1, 1:-1] == 0] = 255
     # les traits fins qui touchent le vêtement (bord de l'ancienne chaussure, liseré) : ajoutés de proche en proche
-    brut = ((np.abs(im[..., :3].astype(np.int16) - ref[..., :3]).sum(-1) > 25) & ~hors).astype(np.uint8) * 255
-    for _ in range(4): d = np.maximum(d, cv2.dilate(d, np.ones((5, 5), np.uint8)) & brut)
+    brut = ((np.abs(im[..., :3].astype(np.int16) - ref[..., :3]).sum(-1) > (60 if cat == "accessoires" else 25)) & ~hors).astype(np.uint8) * 255
+    for _ in range(2 if cat == "accessoires" else 4): d = np.maximum(d, cv2.dilate(d, np.ones((5, 5), np.uint8)) & brut)
     # ce que le nouvel élément efface (silhouette plus fine) fait toujours partie du calque
     efface = (ref[..., 3] > 100) & (im[..., 3] < 60) & ~hors
+    if cat == "accessoires": efface &= zone > 0
     d[cv2.dilate(efface.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0] = 255
     sil = (ref[..., 3] > 0) | (im[..., 3] > 0)
     if cat in BANDES:
