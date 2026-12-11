@@ -129,7 +129,24 @@ for cat in ["chaussures", "bas", "hauts", "accessoires"]:
         M["images"][f"apercus/{idf}"] = f"img/moi/apercus/{idf}.webp"
         M["calques"][idf] = {"r": [int(x), int(y), int(x2 - x), int(y2 - y)], "p": f"img/moi/calques/{idf}.webp", "m": f"img/moi/calques/{idf}-m.png"}
         print("  calque", idf, M["calques"][idf]["r"])
-TAILLES = {"murs": (1200, None), "sols": (1200, None), "objets": (512, 512), "badges": (360, 360), "emblemes_ligue": (420, 420), "auras": (700, None), "titres": (900, None)}
+# personnage fille (même corps que le garçon au pixel près) : un calque « _fille » = toute la tête au-dessus du cou, plus les cheveux qui tombent sur les épaules
+for f in glob.glob(os.path.join(SRC, "perso", "fille*.png"))[:1]:
+    im = np.array(Image.open(f).convert("RGBA"))
+    if im.shape == ref.shape:
+        COU = YP + int(.335 * (Y1 - YP)); sil = ((im[..., 3] > 0) | (ref[..., 3] > 0)).astype(np.uint8) * 255
+        m = np.zeros(ref.shape[:2], np.uint8); m[:COU] = sil[:COU]
+        dif = ((np.abs(im[..., :3].astype(np.int16) - ref[..., :3]).sum(-1) > 40) | (np.abs(im[..., 3].astype(np.int16) - ref[..., 3]) > 40)).astype(np.uint8) * 255
+        dif[:COU] = 0; dif[YP + int(.62 * (Y1 - YP)):] = 0
+        dif = cv2.morphologyEx(cv2.morphologyEx(dif, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8)), cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
+        m = cv2.GaussianBlur(np.maximum(m, dif), (0, 0), 1.2)
+        im_c, m_c = cadre(im), cadre(m); yy, xx = np.where(m_c > 8); x, y, x2, y2 = xx.min(), yy.min(), xx.max() + 1, yy.max() + 1
+        patch = im_c[y:y2, x:x2].copy(); patch[..., 3] = (patch[..., 3].astype(np.uint16) * m_c[y:y2, x:x2] // 255).astype(np.uint8)
+        masque = np.zeros((y2 - y, x2 - x, 4), np.uint8); masque[..., :3] = 255; masque[..., 3] = m_c[y:y2, x:x2]
+        sauve(patch, os.path.join(OUT, "calques", "_fille.webp")); sauve(masque, os.path.join(OUT, "calques", "_fille-m.png"))
+        M["calques"]["_fille"] = {"r": [int(x), int(y), int(x2 - x), int(y2 - y)], "p": "img/moi/calques/_fille.webp", "m": "img/moi/calques/_fille-m.png"}; print("  calque _fille", M["calques"]["_fille"]["r"])
+TAILLES = {"murs": (1200, None), "sols": (1200, None), "objets": (512, 512), "badges": (360, 360), "emblemes_ligue": (420, 420), "auras": (700, None), "titres": (900, None),
+           # univers du jeu (îles, créatures, coffres, quêtes, ligues, village, fonds, maîtrise)
+           "iles": (1200, None), "creatures": (640, None), "coffres": (520, None), "quetes": (200, None), "ligues": (1200, None), "village": (1200, None), "fonds": (1000, None), "maitrise": (420, None)}
 for cat, (w, _) in TAILLES.items():
     for f in sorted(glob.glob(os.path.join(SRC, cat, "*.png"))):
         idf = os.path.splitext(os.path.basename(f))[0]; im = Image.open(f).convert("RGBA" if cat not in ("murs", "sols") else "RGB")
