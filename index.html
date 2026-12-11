@@ -346,7 +346,7 @@ html, body { overflow-x: clip; }   /* filet de sécurité : rien ne doit faire d
 /* ===== Onglet Moi, style « Abysse néon » : verre fumé sur aurore sombre (quel que soit le thème) ; le personnage est une figurine qui s'incline ===== */
 #moi { --bg: #0B0A0F; --surface: #1A1720; --soft: #262230; --ink: #F7F1EA; --muted: #BDB3AA; --ligne: rgba(255,255,255,.12); --brand: #FF7448; --accent-txt: #FF9A78; --braise: linear-gradient(180deg, #FF8A63, #FF7448); --sur-braise: #1C0A03; color: var(--ink); color-scheme: dark; }
 #moi::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(70% 45% at 10% 5%, rgba(255,92,40,.5), transparent 70%), radial-gradient(60% 40% at 100% 35%, rgba(124,58,237,.5), transparent 70%), radial-gradient(70% 50% at 20% 92%, rgba(14,165,233,.32), transparent 70%), #0B0A0F; }
-#moi :is(.moi-haut, .article, .moi-onglets, .carnet) { border: 0; background: linear-gradient(155deg, rgba(255,255,255,.14), rgba(255,255,255,.03) 45%, rgba(255,255,255,0) 70%, rgba(255,255,255,.06)), rgba(26,23,32,.55); -webkit-backdrop-filter: blur(24px) saturate(170%); backdrop-filter: blur(24px) saturate(170%);
+#moi :is(.moi-vitre, .moi-haut, .article, .moi-onglets, .carnet) { border: 0; background: linear-gradient(155deg, rgba(255,255,255,.14), rgba(255,255,255,.03) 45%, rgba(255,255,255,0) 70%, rgba(255,255,255,.06)), rgba(26,23,32,.55); -webkit-backdrop-filter: blur(24px) saturate(170%); backdrop-filter: blur(24px) saturate(170%);
   box-shadow: inset 0 1px 0 rgba(255,255,255,.3), inset 0 0 0 1px rgba(255,255,255,.07), inset 0 -14px 22px -18px rgba(255,116,72,.5), 0 22px 40px -22px rgba(0,0,0,.9); }
 .moi-haut { position: sticky; top: 8px; z-index: 3; display: grid; gap: 10px; margin-bottom: 12px; padding: 10px; border-radius: 26px; }
 .moi-scene { position: relative; width: min(100%, calc(34vh * 1.2)); aspect-ratio: 6 / 5; margin: 0 auto; border-radius: 20px; overflow: hidden; line-height: 0; perspective: 600px; box-shadow: 0 0 0 1px rgba(255,116,72,.25), 0 0 34px -12px var(--aura); }
@@ -1352,6 +1352,36 @@ button.nouveau-trophee { width: 100%; color: inherit; font: inherit; cursor: poi
 .a-aura.aura-img .moi-fig::before { inset: -8% -34% -4%; border-radius: 0; background: var(--aura); -webkit-mask: var(--aura-im) center / contain no-repeat; mask: var(--aura-im) center / contain no-repeat; filter: drop-shadow(0 0 8px var(--aura)); opacity: .95; }
 .moi-titre.plaque { padding: 7px 22px 8px; border-radius: 0; background: var(--plaque) center / 100% 100% no-repeat; box-shadow: none; color: color-mix(in srgb, var(--c) 45%, #fff); text-shadow: 0 1px 2px rgba(0,0,0,.7); }
 .bd3.bd-img span { position: absolute; font: 800 calc(var(--s) * .3) / 1 var(--titre); color: #FFF7E0; text-shadow: 0 2px 0 rgba(0,0,0,.45), 0 0 10px rgba(0,0,0,.35); letter-spacing: -.01em; }
+/* ===== Onglet Moi, refonte autour des images 3D : fiche joueur, catégories, vitrine à grandes vignettes, barre d'essayage ===== */
+/* la scène seule reste en haut pendant qu'on fait défiler la boutique (essayage visible) ; la fiche défile dessous */
+.moi-vitre { position: sticky; top: 8px; z-index: 3; margin-bottom: 8px; padding: 8px; border-radius: 28px; }
+#moi .moi-haut { position: static; gap: 8px; padding: 12px 10px; border-radius: 24px; }
+#moi .moi-scene { width: min(100%, calc(36vh * 1.2)); border-radius: 22px; }
+.moi-fiche { padding: 0 4px; } .moi-nom { width: 100%; }
+.moi-xp { display: block; width: 100%; height: 6px; border-radius: 99px; overflow: hidden; background: rgba(255,255,255,.12); }
+.moi-xp i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #F97316, #FACC15); box-shadow: 0 0 10px rgba(250,204,21,.55); }
+.moi-cats { display: flex; gap: 8px; margin: 2px 0 12px; padding: 2px; overflow-x: auto; scrollbar-width: none; } .moi-cats::-webkit-scrollbar { display: none; }
+.moi-cats button { flex: none; display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 15px; border: 1px solid rgba(255,255,255,.14); border-radius: 999px; background: rgba(26,23,32,.55); color: #F8FAFC; font-weight: 800; font-size: .86rem; }
+.moi-cats small { font-size: .7rem; font-weight: 700; color: rgba(248,250,252,.6); }
+.moi-cats button[aria-pressed="true"] { border-color: transparent; background: linear-gradient(180deg, #FB923C, #EA580C); box-shadow: 0 8px 18px -8px #EA580C; } .moi-cats button[aria-pressed="true"] small { color: rgba(255,255,255,.85); }
+#moi .articles { gap: 10px; }
+#moi .article { display: flex; flex-direction: column; align-items: stretch; gap: 3px; padding: 7px 7px 11px; border-radius: 20px; text-align: left; }
+.r-commun { --rc: #94A3B8; } .r-rare { --rc: #3B82F6; } .r-epique { --rc: #A855F7; } .r-legende { --rc: #F59E0B; } .r-mythique { --rc: #F43F5E; } .r-ile { --rc: #14B8A6; } .r-ligue { --rc: #E11D48; } .r-fete { --rc: #DC2626; }
+.article .vt { position: relative; display: grid; place-items: center; aspect-ratio: 1; margin-bottom: 5px; border-radius: 15px; overflow: hidden; background: radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--rc) 50%, transparent), transparent 68%), linear-gradient(165deg, rgba(255,255,255,.12), rgba(0,0,0,.3)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rc) 35%, transparent); }
+.article .vt img { width: 86%; height: 86%; object-fit: contain; filter: drop-shadow(0 6px 8px rgba(0,0,0,.5)); }
+/* personnage qui porte la pièce, cadré sur elle (image 493 × 900) */
+.article .vt img.p3 { position: absolute; left: 50%; top: var(--t); width: auto; max-width: none; height: var(--h); transform: translateX(-50%); object-fit: fill; }
+.f-tee { --h: 235%; --t: -62%; } .f-bas { --h: 225%; --t: -112%; } .f-chaus { --h: 280%; --t: -180%; } .f-acc { --h: 130%; --t: 3%; }
+.f-mur .vt img, .f-sol .vt img { width: 100%; height: 100%; object-fit: cover; filter: none; }
+.article .vt .vt-pas { grid-row: auto; } .article .vt .vt-pas { width: 44%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.6), transparent 45%), var(--c); box-shadow: 0 10px 20px -8px var(--c); }
+.article .vt .vt-aura { grid-row: auto; border-radius: 0; box-shadow: none; } .article .vt .vt-aura { width: 62%; height: 92%; background: var(--aura); -webkit-mask: var(--aura-im) center / contain no-repeat; mask: var(--aura-im) center / contain no-repeat; filter: drop-shadow(0 0 6px var(--aura)); }
+.article .vt .vt-titre { grid-row: auto; border-radius: 0; box-shadow: none; } .article .vt .vt-titre { width: 94%; padding: 11px 8px 12px; background: var(--plaque) center / 100% 100% no-repeat; font: 800 .66rem/1.1 var(--titre); font-style: normal; letter-spacing: .04em; text-align: center; text-transform: uppercase; color: color-mix(in srgb, var(--c) 45%, #fff); text-shadow: 0 1px 2px rgba(0,0,0,.7); }
+#moi .article .rar { position: absolute; top: 13px; left: 13px; z-index: 1; box-shadow: 0 2px 6px rgba(0,0,0,.35); }
+#moi .article b { padding: 0 3px; font-size: .92rem; line-height: 1.15; } #moi .article small, #moi .article em { padding: 0 3px; font-size: .75rem; }
+.moi-barre { position: fixed; left: 12px; right: 12px; bottom: calc(98px + env(safe-area-inset-bottom)); z-index: 30; display: flex; align-items: center; gap: 8px; max-width: 520px; margin: 0 auto; padding: 8px 8px 8px 14px; border-radius: 20px; color: #fff; background: rgba(20,18,26,.9); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: 0 14px 30px rgba(0,0,0,.45), inset 0 0 0 1px rgba(255,255,255,.14); animation: moiBarre .25s ease-out; }
+.moi-barre span { flex: 1; min-width: 0; display: grid; font-size: .7rem; color: rgba(255,255,255,.7); } .moi-barre b { overflow: hidden; font-size: .95rem; color: #fff; white-space: nowrap; text-overflow: ellipsis; }
+.moi-barre .toggle { flex: none; min-height: 44px; padding: 0 14px; } .moi-barre .toggle:disabled { opacity: .55; } .moi-barre small { flex: none; max-width: 46%; font-size: .72rem; font-weight: 700; color: #FBBF24; }
+@keyframes moiBarre { from { transform: translateY(16px); opacity: 0; } } @media (prefers-reduced-motion: reduce) { .moi-barre { animation: none; } }
 </style>
 <script>/* thème appliqué avant l'affichage pour éviter un flash clair */
 try { const t = localStorage.getItem("theme") || "clair"; document.documentElement.dataset.theme = t === "auto" ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : t === "sombre" ? "dark" : "light"; let s = localStorage.getItem("style") || "titane"; const m = localStorage.getItem("minuteur") || "chiffres"; if (s === "liquide" || s === "actuel") s = "titane"; if (s !== "actuel") document.documentElement.dataset.style = s; if (s === "titane") document.documentElement.dataset.theme = "dark"; if (m !== "chiffres") document.documentElement.dataset.minuteur = m; if (localStorage.getItem("verre") !== "0") document.documentElement.dataset.verre = ""; } catch (e) {}</script>
@@ -1691,47 +1721,47 @@ addEventListener("load", () => setTimeout(() => { const a = document.getElementB
 </main>
 <nav class="nav hidden" id="nav" aria-label="Navigation principale"><button id="nMenu"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d='M3 10.5 12 3l9 7.5'/><path d='M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5'/></svg><span data-en="Home">Accueil</span></button><button id="nProgres"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d='M4 20V10'/><path d='M10 20V4'/><path d='M16 20v-7'/><path d='M22 20H2'/></svg><span data-en="Progress">Progrès</span></button><button id="nProgs"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x='3' y='4' width='18' height='17' rx='3'/><path d='M8 2v4M16 2v4M3 10h18'/><path d='m9 15 2 2 4-4'/></svg><span data-en="Programmes">Programmes</span></button><button id="nOutils"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><path d="M17.5 14v7M14 17.5h7"/></svg><span data-en="Tools">Outils</span></button><button id="nMoi"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.400 3.600-7 8-7s8 2.600 8 7"/></svg><span>Moi</span></button><button id="reglagesBtn"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span data-en="Settings">Réglages</span></button></nav>
 <canvas id="confettis" aria-hidden="true"></canvas>
-<script src="consignes.js?v=2026-12-11i"></script>
-<script src="js/donnees.js?v=2026-12-11i"></script>
-<script src="js/seance.js?v=2026-12-11i"></script>
-<script src="js/progres.js?v=2026-12-11i"></script>
-<script src="js/catalogue.js?v=2026-12-11i"></script>
-<script src="js/profil.js?v=2026-12-11i"></script>
-<script src="js/anatomie.js?v=2026-12-11i"></script>
-<script src="js/evenements.js?v=2026-12-11i"></script>
-<script src="js/outils.js?v=2026-12-11i"></script>
-<script src="js/cardio.js?v=2026-12-11i"></script>
-<script src="js/chronos.js?v=2026-12-11i"></script>
-<script src="js/sports.js?v=2026-12-11i"></script>
-<script src="js/sport.js?v=2026-12-11i"></script>
-<script src="js/boxe.js?v=2026-12-11i"></script>
-<script src="js/foot.js?v=2026-12-11i"></script>
-<script src="js/course.js?v=2026-12-11i"></script>
-<script src="js/trail.js?v=2026-12-11i"></script>
-<script src="js/athle.js?v=2026-12-11i"></script>
-<script src="js/basket.js?v=2026-12-11i"></script>
-<script src="js/tennis.js?v=2026-12-11i"></script>
-<script src="js/padel.js?v=2026-12-11i"></script>
-<script src="js/handball.js?v=2026-12-11i"></script>
-<script src="js/volley.js?v=2026-12-11i"></script>
-<script src="js/cyclisme.js?v=2026-12-11i"></script>
-<script src="js/natation.js?v=2026-12-11i"></script>
-<script src="js/escalade.js?v=2026-12-11i"></script>
-<script src="js/ski.js?v=2026-12-11i"></script>
-<script src="js/surf.js?v=2026-12-11i"></script>
-<script src="js/pilates.js?v=2026-12-11i"></script>
-<script src="js/jeu.js?v=2026-12-11i"></script>
-<script src="js/images-moi.js?v=2026-12-11i"></script>
-<script src="js/moi.js?v=2026-12-11i"></script>
-<script src="js/rangs.js?v=2026-12-11i"></script>
-<script src="js/aventure.js?v=2026-12-11i"></script>
-<script src="js/forme.js?v=2026-12-11i"></script>
-<script src="js/masemaine.js?v=2026-12-11i"></script>
-<script src="js/apercus.js?v=2026-12-11i"></script>
-<script src="js/guide.js?v=2026-12-11i"></script>
-<script src="js/clubs.js?v=2026-12-11i"></script>
-<script src="js/coach.js?v=2026-12-11i"></script>
-<script src="js/semaine1.js?v=2026-12-11i"></script>
-<script src="js/planete.js?v=2026-12-11i"></script>
+<script src="consignes.js?v=2026-12-11j"></script>
+<script src="js/donnees.js?v=2026-12-11j"></script>
+<script src="js/seance.js?v=2026-12-11j"></script>
+<script src="js/progres.js?v=2026-12-11j"></script>
+<script src="js/catalogue.js?v=2026-12-11j"></script>
+<script src="js/profil.js?v=2026-12-11j"></script>
+<script src="js/anatomie.js?v=2026-12-11j"></script>
+<script src="js/evenements.js?v=2026-12-11j"></script>
+<script src="js/outils.js?v=2026-12-11j"></script>
+<script src="js/cardio.js?v=2026-12-11j"></script>
+<script src="js/chronos.js?v=2026-12-11j"></script>
+<script src="js/sports.js?v=2026-12-11j"></script>
+<script src="js/sport.js?v=2026-12-11j"></script>
+<script src="js/boxe.js?v=2026-12-11j"></script>
+<script src="js/foot.js?v=2026-12-11j"></script>
+<script src="js/course.js?v=2026-12-11j"></script>
+<script src="js/trail.js?v=2026-12-11j"></script>
+<script src="js/athle.js?v=2026-12-11j"></script>
+<script src="js/basket.js?v=2026-12-11j"></script>
+<script src="js/tennis.js?v=2026-12-11j"></script>
+<script src="js/padel.js?v=2026-12-11j"></script>
+<script src="js/handball.js?v=2026-12-11j"></script>
+<script src="js/volley.js?v=2026-12-11j"></script>
+<script src="js/cyclisme.js?v=2026-12-11j"></script>
+<script src="js/natation.js?v=2026-12-11j"></script>
+<script src="js/escalade.js?v=2026-12-11j"></script>
+<script src="js/ski.js?v=2026-12-11j"></script>
+<script src="js/surf.js?v=2026-12-11j"></script>
+<script src="js/pilates.js?v=2026-12-11j"></script>
+<script src="js/jeu.js?v=2026-12-11j"></script>
+<script src="js/images-moi.js?v=2026-12-11j"></script>
+<script src="js/moi.js?v=2026-12-11j"></script>
+<script src="js/rangs.js?v=2026-12-11j"></script>
+<script src="js/aventure.js?v=2026-12-11j"></script>
+<script src="js/forme.js?v=2026-12-11j"></script>
+<script src="js/masemaine.js?v=2026-12-11j"></script>
+<script src="js/apercus.js?v=2026-12-11j"></script>
+<script src="js/guide.js?v=2026-12-11j"></script>
+<script src="js/clubs.js?v=2026-12-11j"></script>
+<script src="js/coach.js?v=2026-12-11j"></script>
+<script src="js/semaine1.js?v=2026-12-11j"></script>
+<script src="js/planete.js?v=2026-12-11j"></script>
 </body>
 </html>
