@@ -6,7 +6,7 @@
 const NB_CASES = 12, FETE0 = 2026;
 function infoFete(j = jourCle()) {
   const a = +j.slice(0, 4), md = j.slice(5), an = md <= "01-03" ? a - 1 : a, deb = an + "-12-20", fin = an + 1 + "-01-03";
-  return { an, deb, fin, ouvert: j >= deb && j <= fin, dans: numJ(deb) - numJ(j), fini: j > fin, reste: Math.max(0, numJ(fin) - numJ(j) + 1) };
+  return { an, deb, fin, ouvert: j >= deb && j <= fin, dans: numJ(deb) - numJ(j), reste: Math.max(0, numJ(fin) - numJ(j) + 1) };
 }
 const joursFete = (an, h = histLu()) => { const F = infoFete(an + "-12-25"); return Math.min(NB_CASES, new Set(h.filter(x => x.j >= F.deb && x.j <= F.fin && x.j <= jourCle()).map(x => x.j)).size); };
 // contenu des 12 cases : 7 articles, 2 lots de ◆, 3 coffres (le dernier épique au moins)
@@ -44,12 +44,13 @@ function villageSvg() {
       ${[[-12, -54, "#DC2626"], [10, -46, "#38BDF8"], [-18, -22, "#FACC15"], [16, -14, "#A855F7"], [0, -70, "#F43F5E"], [-30, 0, "#FACC15"], [28, -2, "#DC2626"]].map(([x, y, c], k) => `<circle cx="${x}" cy="${y}" r="4" fill="${c}" class="ar-boule" style="--k:${k}"/>`).join("")}<path d="M0-106l4 8 9 1-7 6 2 9-8-4-8 4 2-9-7-6 9-1z" fill="#FACC15" class="ar-etoile"/></g></svg>`;
 }
 function carteFete() {
-  if (!feteVisible() && !aOuvrirFete().length) return "";
-  const F = infoFete(), n = joursFete(F.an), a = aOuvrirFete().length;
-  return `<button class="ar-bloc ar-fete-carte" data-arene="fete">${villageSvg()}<span><small>${F.ouvert ? L(`Événement · encore ${F.reste} jour${F.reste > 1 ? "s" : ""}`, `Event · ${F.reste} day${F.reste > 1 ? "s" : ""} left`) : L(`Ouvre dans ${F.dans} jour${F.dans > 1 ? "s" : ""}`, `Opens in ${F.dans} day${F.dans > 1 ? "s" : ""}`)}</small><b>${L("Village d’hiver", "Winter village")}</b>
+  assurerFete(); const A = aOuvrirFete(); if (!feteVisible() && !A.length) return "";
+  const F = infoFete(), an = F.ouvert ? F.an : (A[0] || [F.an])[0], n = joursFete(an), a = A.length, fin = !F.ouvert && a;
+  return `<button class="ar-bloc ar-fete-carte" data-arene="fete">${villageSvg()}<span><small>${F.ouvert ? L(`Événement · encore ${F.reste} jour${F.reste > 1 ? "s" : ""}`, `Event · ${F.reste} day${F.reste > 1 ? "s" : ""} left`) : fin ? L("Terminé : ouvre tes dernières cases", "Over: open your last boxes") : L(`Ouvre dans ${F.dans} jour${F.dans > 1 ? "s" : ""}`, `Opens in ${F.dans} day${F.dans > 1 ? "s" : ""}`)}</small><b>${L("Village d’hiver", "Winter village")}</b>
     <em>${F.ouvert || a ? L(`${n}/${NB_CASES} cases${a ? ` · ${a} à ouvrir` : ""}`, `${n}/${NB_CASES} boxes${a ? ` · ${a} to open` : ""}`) : L("Du 20 décembre au 3 janvier : un calendrier de 12 cases à ouvrir.", "From 20 December to 3 January: a 12-box calendar to open.")}</em></span>›</button>`;
 }
-const aOuvrirFete = () => { const F = infoFete(), an = F.fini || F.ouvert ? F.an : F.an - 1; if (an < FETE0) return []; const vu = lireCases(an); return Array.from({ length: joursFete(an) }, (_, i) => i + 1).filter(i => !vu.includes(i)).map(i => [an, i]); };
+// cases gagnées et pas encore ouvertes, toutes éditions confondues (la plus ancienne d'abord)
+const aOuvrirFete = () => { const F = infoFete(), l = []; for (let an = FETE0; an <= F.an; an++) { const vu = lireCases(an); for (let i = 1; i <= joursFete(an); i++) if (!vu.includes(i)) l.push([an, i]); } return l; };
 function vueFete() {
   // après le 3 janvier, on montre encore l'édition passée tant qu'il reste des cases à ouvrir
   const F = infoFete(), an = F.ouvert ? F.an : (aOuvrirFete()[0] || [F.an])[0], fini = an < F.an || (!F.ouvert && F.dans < 0), n = joursFete(an), vu = lireCases(an);
@@ -82,8 +83,9 @@ const titreM = n => [...TITRES_M].reverse().find(t => n >= t[0]);
 const nomSport = c => (CATS[c] ? CATS[c].titre : c).split(" · ")[0];
 let MAC = { cle: "", v: [] };
 function maitrises(h = histLu()) {
-  const cle = h.length + "|" + (h.length ? h[h.length - 1].j + h[h.length - 1].s : ""); if (MAC.cle === cle) return MAC.v;
-  const M = {}; h.forEach(x => { if (x.c && CATS[x.c]) { const m = M[x.c] = M[x.c] || { c: x.c, xp: 0, n: 0, s: 0 }; m.xp += xpSeance(x); m.n++; m.s += x.s || 0; } });
+  const cle = h.length + "|" + h.reduce((t, x) => t + (x.s || 0), 0) + "|" + (h.length ? h[h.length - 1].j : ""); if (MAC.cle === cle) return MAC.v;
+  // XP de maîtrise plafonnés à 150 par jour et par sport, comme les PR et les dégâts : enchaîner les séances ne fait pas progresser plus vite
+  const M = {}, J = {}; h.forEach(x => { if (x.c && CATS[x.c]) { const m = M[x.c] = M[x.c] || { c: x.c, xp: 0, n: 0, s: 0 }, d = x.c + x.j, v = Math.min(xpSeance(x), Math.max(0, DEGATS_JOUR - (J[d] || 0))); J[d] = (J[d] || 0) + v; m.xp += v; m.n++; m.s += x.s || 0; } });
   return (MAC = { cle, v: Object.values(M).map(m => ({ ...m, niv: nivM(m.xp) })).sort((a, b) => b.xp - a.xp) }).v;
 }
 const nivSport = (c, h) => (maitrises(h).find(m => m.c === c) || { niv: 0 }).niv;
@@ -107,7 +109,7 @@ function vueMaitrise() {
     <div class="ar-maitrises">${L1.map(m => { const p = (m.xp - seuilM(m.niv)) / (seuilM(m.niv + 1) - seuilM(m.niv)); return `<button class="ar-m" data-mait="${m.c}" style="--g:${(CATS[m.c] && CATS[m.c].couleur) || "#38BDF8"}">${medailleM(m.c, m.niv, p)}<b>${nomSport(m.c)}</b><small>${m.n} ${L("séances", "workouts")} · ${Math.round(m.s / 60)} min</small></button>`; }).join("")}</div>
     ${X.length ? `<div class="ar-bloc"><h3>${L("Exercices maîtrisés", "Mastered exercises")}</h3><ul class="ar-exos">${X.map(([id, n]) => { const e = etoilesExo(n), cible = [10, 30, 60][e]; return `<li><span>${vignette(id)}</span><div><b>${EXERCICES[id].nom}</b><i style="--p:${cible ? n / cible * 100 : 100}%"></i></div><em aria-label="${e} ${L("étoiles", "stars")}">${"★".repeat(e)}<s>${"★".repeat(3 - e)}</s></em></li>`; }).join("")}</ul>
       <p class="ar-aide">${L("Une étoile à 10 séances avec l’exercice, deux à 30, trois à 60.", "One star at 10 workouts with the exercise, two at 30, three at 60.")}</p></div>` : ""}
-    <p class="ar-aide">${L("Chaque séance d’un sport fait monter sa maîtrise avec ses XP. Titres « Spécialiste » au niveau 10 et « Maître » au niveau 20, à porter dans l’onglet Moi.", "Each workout of a sport raises its mastery with its XP. “Specialist” titles at level 10 and “Master” at level 20, to wear in the Me tab.")}</p>`;
+    <p class="ar-aide">${L("Chaque séance d’un sport fait monter sa maîtrise avec ses XP (150 au plus par jour). Titres « Spécialiste » au niveau 10 et « Maître » au niveau 20, à porter dans l’onglet Moi.", "Each workout of a sport raises its mastery with its XP (150 at most per day). “Specialist” titles at level 10 and “Master” at level 20, to wear in the Me tab.")}</p>`;
 }
 function feuilleMaitrise(c) {
   const m = maitrises().find(x => x.c === c); if (!m) return; SON_RG.tap();
@@ -148,7 +150,7 @@ async function carteJoueur() {
 /* --- Branchements de l'écran Ligue et saison (js/rangs.js les appelle après chaque affichage) --- */
 function brancherAventure() {
   const Z = $("oCorps");
-  Z.querySelectorAll("[data-case]").forEach(b => b.onclick = () => { const F = infoFete(), i = +b.dataset.case; if (b.classList.contains("pret")) ouvrirCase(+b.dataset.an, i); else { SON_RG.tap(); b.classList.remove("non"); void b.offsetWidth; b.classList.add("non"); } });
+  Z.querySelectorAll("[data-case]").forEach(b => b.onclick = () => { const i = +b.dataset.case; if (b.classList.contains("pret")) ouvrirCase(+b.dataset.an, i); else { SON_RG.tap(); b.classList.remove("non"); void b.offsetWidth; b.classList.add("non"); } });
   Z.querySelectorAll("[data-mait]").forEach(b => b.onclick = () => feuilleMaitrise(b.dataset.mait));
   if ($("arCarteJ")) $("arCarteJ").onclick = () => { SON_RG.tap(); carteJoueur(); };
 }

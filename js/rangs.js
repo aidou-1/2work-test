@@ -113,7 +113,7 @@ ARTICLES.push(["P1", "titre", "Pionnier", "Pioneer", "x", "#94A3B8"]); EXPLOITS.
 let kCree = 0;
 function assurerIles() { const kc = kCourant(); while (kCree < kc) ARTICLES.push(...articlesIle(++kCree)); }
 // la boutique ne montre que l'île en cours, la fête qui approche, les maîtrises des sports pratiqués, et tout ce que tu as déjà gagné
-const articleVisible = (x, B) => { assurerIles(); const a = x.saison ? x.saison === kCourant() : x.fete ? x.fete === infoFete().an && feteVisible() : x.maitrise ? maitrises().some(m => m.c === x.maitrise) : true; return a || possede(x[0], B); };
+const articleVisible = (x, B) => { assurerIles(); if (typeof assurerFete === "function") assurerFete(); const a = x.saison ? x.saison === kCourant() : x.fete ? x.fete === infoFete().an && feteVisible() : x.maitrise ? maitrises().some(m => m.c === x.maitrise) : true; return a || possede(x[0], B); };
 
 /* --- Badges liés aux ligues et aux îles (js/progres.js) --- */
 TROPHEES.push(["lgOr", "Ligue d’or", "Gold league", "Atteins le rang Or pendant une saison", "Reach Gold rank during a season", 2, "Or", S => etatJeu(S.h).best >= 6],
@@ -227,7 +227,7 @@ function bossSvg(M, grand, cl = "", tete = false) {
   const corps = grand ? "M52 206C40 150 56 78 120 70C184 78 200 150 188 206Z" : "M66 206C56 156 72 92 120 86C168 92 184 156 174 206Z";
   const bras = grand ? [1, -1].map(s => `<path transform="translate(${s < 0 ? 240 : 0} 0) scale(${s} 1)" d="M58 128C30 136 22 176 34 198c10 6 20-2 24-18z" fill="${peau}" stroke="#000" stroke-opacity=".25" stroke-width="2"/>`).join("") : "";
   const bouche = `<path d="M94 148q26 18 52 0-26 9-52 0z" fill="#0B0508"/><path d="M100 150l4 9 4-8M132 150l4 8 4-9" fill="#F8FAFC"/>`;
-  return `<svg class="bs ${cl}" viewBox="0 0 240 220" role="img" aria-hidden="true"><defs><linearGradient id="${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${melange(c3, c1, .2)}"/><stop offset="1" stop-color="${peau}"/></linearGradient></defs>
+  return `<svg class="bs ${cl}" viewBox="0 0 240 220" aria-hidden="true"><defs><linearGradient id="${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${melange(c3, c1, .2)}"/><stop offset="1" stop-color="${peau}"/></linearGradient></defs>
     ${tete ? "" : `<ellipse cx="120" cy="208" rx="${grand ? 86 : 64}" ry="9" fill="#000" opacity=".35"/>`}<g class="bs-corps">${id === "orage" || id === "solstice" ? T : ""}${oreilles}${bras}<path d="${corps}" fill="url(#${u})" stroke="#000" stroke-opacity=".3" stroke-width="2"/>
     <ellipse cx="120" cy="${grand ? 168 : 172}" rx="${grand ? 42 : 32}" ry="${grand ? 34 : 26}" fill="${ventre}" opacity=".7"/>${id !== "orage" && id !== "solstice" ? T : ""}${yeux}${bouche}</g></svg>`;
 }
@@ -347,7 +347,7 @@ function ouvrirArene(vue) {
       <div class="ar-barre" role="progressbar" aria-label="${L("Vers le rang suivant", "Towards the next rank")}" aria-valuenow="${pctR}" aria-valuemin="0" aria-valuemax="100"><i style="width:${Math.max(4, pctR)}%"></i></div>
       <em>${prochain ? L(`${fmt(dans)} PR avant ${nomRang(c.idx + 1)}`, `${fmt(dans)} RP to ${nomRang(c.idx + 1)}`) : L("Sommet atteint : chaque 500 PR ajoute une étoile.", "Peak reached: every 500 RP adds a star.")}</em></div></div>
     <p class="ar-chrono">${icoRg("temps")} ${L(`Fin de la saison dans ${I.reste} jour${I.reste > 1 ? "s" : ""}`, `Season ends in ${I.reste} day${I.reste > 1 ? "s" : ""}`)} · ${new Date(I.fin + "T12:00").toLocaleDateString(L("fr-FR", "en-GB"), { day: "numeric", month: "long" })}</p>`;
-  const onglets = `<div class="ar-onglets" role="tablist">${rayonsAr().map(([k, t]) => `<button role="tab" data-arv="${k}" aria-selected="${arVue === k}" aria-controls="arVue" tabindex="${arVue === k ? 0 : -1}">${icoRg(k)}<span>${t}</span>${k === "ile" && reste ? `<b class="ar-pastille-n">${reste}</b>` : k === "boss" && bossAVoir(c) ? `<b class="ar-pastille-n">!</b>` : ""}</button>`).join("")}</div>`;
+  const onglets = `<div class="ar-onglets" role="tablist">${rayonsAr().map(([k, t]) => `<button role="tab" data-arv="${k}" aria-selected="${arVue === k}" aria-controls="arVue" tabindex="${arVue === k || (k === "ile" && arVue === "fete") ? 0 : -1}">${icoRg(k)}<span>${t}</span>${k === "ile" && reste ? `<b class="ar-pastille-n">${reste}</b>` : k === "boss" && bossAVoir(c) ? `<b class="ar-pastille-n">!</b>` : ""}</button>`).join("")}</div>`;
   const vues = {
     ligue: () => `<div class="ar-bloc"><h3>${L("Gagner des points de rang (PR)", "Earning rank points (RP)")}</h3><ul class="ar-regles">
         <li><b>${L("Séance", "Workout")}</b><span>${L(`ses XP, ${PR_SEANCE} PR au plus`, `its XP, ${PR_SEANCE} RP at most`)}</span></li><li><b>${L("Par jour", "Per day")}</b><span>${L(`${PR_JOUR} PR au plus : ton corps a besoin de repos, en faire plus ne rapporte rien`, `${PR_JOUR} RP at most: your body needs rest, doing more earns nothing`)}</span></li>
@@ -386,8 +386,8 @@ function ouvrirArene(vue) {
 }
 function brancherArene(c) {
   const Z = $("oCorps");
-  Z.querySelectorAll("[data-arv]").forEach((b, i, T) => { b.onclick = () => { SON_RG.tap(); arVue = b.dataset.arv; ouvrirArene(); Z.querySelector(`[data-arv="${arVue}"]`).focus(); };
-    b.onkeydown = e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); T[(i + d + T.length) % T.length].click(); } }; });
+  Z.querySelectorAll("[data-arv]").forEach(b => b.onclick = () => { SON_RG.tap(); arVue = b.dataset.arv; ouvrirArene(); Z.querySelector(`.ar-onglets [data-arv="${arVue}"]`).focus(); });
+  Z.querySelectorAll(".ar-onglets [data-arv]").forEach((b, i, T) => { b.onkeydown = e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); T[(i + d + T.length) % T.length].click(); } }; });
   if ($("arNiveau")) $("arNiveau").onclick = ouvrirNiveau;
   if ($("arBadges")) $("arBadges").onclick = ouvrirProgres;
   if ($("arTout")) $("arTout").onclick = () => ouvrirButin(c, aOuvrir(c));
@@ -430,7 +430,7 @@ function vueBoss(c) {
   const M = c.I.M, g = ennemi(c), V = lireCombats(c.k), avant = Math.min(V.d[g.w] ?? 0, g.d), w = semaineDe(c.I), jours = Math.max(0, numJ(g.f) - numJ(jourCle()) + 1);
   const pc = d => Math.max(0, (g.pv - d) / g.pv * 100), tuile = x => { const etat = x.ko ? "ko" : x.w === g.w ? "ici" : x.f < jourCle() ? "fui" : "ombre", pr = x.ko && !V.pris.includes(x.w);
     return `<button class="ar-tuile ${etat}${x.boss ? " grand" : ""}${pr ? " pret" : ""}" data-gard="${x.w}" aria-label="${nomEnnemi(M, x)} · ${{ ko: L("vaincu", "defeated"), ici: L("en cours", "current"), fui: L("enfui", "escaped"), ombre: L("à venir", "upcoming") }[etat]}${pr ? " · " + L("coffre à ouvrir", "chest to open") : ""}">
-      ${bossSvg(M, x.boss, x.ko ? "ko" : etat === "ombre" ? "ombre" : "")}<small>${x.boss ? "Boss" : L("Sem. ", "Wk ") + x.w}</small>${pr ? `<i class="ar-tuile-cf" style="--rar:${RARETES[x.rar][3]}">${icoRg("coffre")}</i>` : x.ko ? `<i class="ar-tuile-ok">${icoRg("ok")}</i>` : ""}</button>`; };
+      ${bossSvg(M, x.boss, x.ko ? "ko" : etat === "ombre" ? "ombre" : "")}<small>${x.boss ? "Boss" : L("Sem. ", "Wk ") + x.w}${etat === "fui" ? L(" · enfui", " · escaped") : ""}</small>${pr ? `<i class="ar-tuile-cf" style="--rar:${RARETES[x.rar][3]}">${icoRg("coffre")}</i>` : x.ko ? `<i class="ar-tuile-ok">${icoRg("ok")}</i>` : ""}</button>`; };
   return `<div class="ar-bloc ar-boss${g.boss ? " final" : ""}" style="--c1:${M[5]};--c2:${M[6]}">
       <div class="ar-arene-b"><svg class="ar-fond-b" viewBox="0 0 360 250" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${sceneIle(M)}</svg><div class="ar-bete${V.d[g.w] === undefined ? " arrive" : ""}" id="arBete">${bossSvg(M, g.boss, g.ko && avant >= g.pv ? "ko" : "")}</div><div class="ar-degats" id="arDeg" aria-live="polite"></div></div>
       <div class="ar-pv"><div><small>${g.boss ? L("Boss de l’île · semaines 7 et 8", "Isle boss · weeks 7 and 8") : L(`Gardien · semaine ${w}/6`, `Guardian · week ${w}/6`)}</small><b>${nomEnnemi(M, g)}</b></div><span id="arPvTxt">${Math.round(g.pv - avant)}/${g.pv} ${L("PV", "HP")}</span></div>
