@@ -55,9 +55,11 @@ function ouvrirBilan(l = lundiDe(), retourVers = () => ecran("menu")) {
 function majJeu() {
   const Z = $("jeuCarte"); if (!Z) return; const N = niveauXp(), d = new Date(), j = d.getDay(), E = document.querySelector("#menu .entete");
   const lb = j === 1 ? decaler(lundiDe(), -7) : j === 0 && d.getHours() >= 17 ? lundiDe() : "", aBilan = lb && lire("bilanVu") !== lb && statsSemaine(lb).n;
-  if (!$("nivBadge")) { E.insertAdjacentHTML("beforeend", `<button class="niv-badge" id="nivBadge"></button>`); $("nivBadge").onclick = ouvrirNiveau; }
-  $("nivBadge").setAttribute("aria-label", L("Niveau", "Level") + " " + N.n + " · " + N.nom); $("nivBadge").style.setProperty("--p", N.pct + "%"); $("nivBadge").innerHTML = `<b>${N.n}</b><small>${L("Niv.", "Lvl")}</small>`;
-  Z.innerHTML = aBilan ? `<button class="jeu-bilan" id="jeuBilan">📊 ${L("Ton bilan de la semaine est prêt", "Your weekly summary is ready")} ›</button>` : "";
+  if (!$("nivBadge")) { E.insertAdjacentHTML("beforeend", `<button class="niv-badge" id="nivBadge"></button>`); $("nivBadge").onclick = () => typeof ouvrirArene === "function" ? ouvrirArene("ligue") : ouvrirNiveau(); }
+  $("nivBadge").setAttribute("aria-label", L("Niveau", "Level") + " " + N.n + " · " + N.nom); $("nivBadge").style.setProperty("--p", N.pct + "%"); $("nivBadge").innerHTML = `<b>${N.n}</b><small>${L("Niv.", "Lvl")}</small>` + (typeof miniRang === "function" ? miniRang() : "");
+  Z.innerHTML = (aBilan ? `<button class="jeu-bilan" id="jeuBilan">📊 ${L("Ton bilan de la semaine est prêt", "Your weekly summary is ready")} ›</button>` : "") + (typeof banniereSaison === "function" ? banniereSaison() : "");
+  // nouvelle île ou montée de rang pas encore vue : après la visite des nouveautés, qui démarre plus tôt
+  if (typeof verifierSaison === "function") setTimeout(verifierSaison, 2400);
   if ($("jeuBilan")) $("jeuBilan").onclick = () => ouvrirBilan(lb);
 }
 /* Écran du niveau : avancement, ce que rapporte chaque type de séance, défis en cours, et récompenses offertes tous les 3 niveaux (js/moi.js) */
@@ -84,7 +86,8 @@ function blocGain() {
   if (B.n > A.n) setTimeout(() => { confettis(); [784, 1047, 1319, 1568].forEach((f, i) => bip(f, 200, .14, "triangle", i * .12)); }, 2200);
   return `<div class="nouveau-trophee gain-xp"><svg class="perso-fete" viewBox="0 30 120 200" aria-hidden="true">${persoSvg(lireAvatar(), "feu", "victoire")}</svg><div><small>+${B.xp - A.xp} XP${der && der.bx ? L(` (dont +${der.bx} grâce à ton home gym)`, ` (+${der.bx} from your home gym)`) : ""}${B.n > A.n ? " · " + L("niveau supérieur !", "level up!") : ""}</small><b>${L("Niveau", "Level")} ${B.n} · ${B.nom}</b>${barreXp(B)}</div></div>`
     + ARTICLES.filter(x => -x[4] > A.n && -x[4] <= B.n).map(x => `<div class="nouveau-trophee"><b class="xp-rond ok">🎁</b><div><small>${L("Récompense de palier débloquée", "Milestone reward unlocked")}</small><b>${L(x[2], x[3])}</b><span>${L("À retrouver dans l’onglet Moi", "Find it in the Me tab")}</span></div></div>`).join("")
-    + neufs.map(d => `<div class="nouveau-trophee"><b class="xp-rond ok">✓</b><div><small>${L("Défi de la semaine réussi · +50 XP", "Weekly challenge done · +50 XP")}</small><b>${L(d.fr, d.en)}</b></div></div>`).join("");
+    + neufs.map(d => `<div class="nouveau-trophee"><b class="xp-rond ok">✓</b><div><small>${L("Défi de la semaine réussi · +50 XP", "Weekly challenge done · +50 XP")}</small><b>${L(d.fr, d.en)}</b></div></div>`).join("")
+    + (typeof blocLigue === "function" ? blocLigue(av, h) : "");
 }
 
 /* --- Records personnels : séances, semaines, série, cœur, VMA, plus le meilleur de chaque test et les 3 plus lourdes charges (Mes progrès et Moi) --- */
@@ -156,7 +159,7 @@ function blocsJeu() {
   const sems = Array.from({ length: 8 }, (_, k) => statsSemaine(decaler(l, (k - 7) * 7), h)), mx = Math.max(60, ...sems.map(s => s.charge)), moy = Math.round(sems.slice(0, 7).reduce((t, s) => t + s.charge, 0) / 7);
   const ef = h.filter(x => x.ef !== undefined).slice(-12), pts = ef.map((x, k) => [10 + k * (280 / Math.max(1, ef.length - 1)), 92 - x.ef * 8.4]);
   const rec = recordsPerso(h, sr);
-  return `<div id="jeuBloc" class="carte jeu-carte"><h2>${L("Niveau", "Level")} ${N.n} · ${N.nom}</h2>${barreXp(N)}<p class="sh-aide">${N.dans} / ${N.pour} XP · ${L("encore", "another")} ${N.pour - N.dans} XP ${L("pour le niveau", "to reach level")} ${N.n + 1}. ${L("Chaque séance rapporte 10 XP, plus ses minutes multipliées par son intensité.", "Each workout earns 10 XP, plus its minutes multiplied by its intensity.")}</p>
+  return `${typeof carteLigue === "function" ? carteLigue() : ""}<div id="jeuBloc" class="carte jeu-carte"><h2>${L("Niveau", "Level")} ${N.n} · ${N.nom}</h2>${barreXp(N)}<p class="sh-aide">${N.dans} / ${N.pour} XP · ${L("encore", "another")} ${N.pour - N.dans} XP ${L("pour le niveau", "to reach level")} ${N.n + 1}. ${L("Chaque séance rapporte 10 XP, plus ses minutes multipliées par son intensité.", "Each workout earns 10 XP, plus its minutes multiplied by its intensity.")}</p>
       <p class="joker">🛡️ ${sr.joker ? L("Joker de la semaine utilisé : ta série a survécu à un jour sans séance.", "This week’s joker is used: your streak survived a day without a workout.") : L("Joker de la semaine disponible : un jour sans séance ne cassera pas ta série.", "This week’s joker is available: one day without a workout will not break your streak.")}</p></div>
     ${carteDefis(D, `<button class="toggle contour" id="voirBilan">${L("Voir le bilan de ma semaine", "See my weekly summary")}</button>`)}
     ${carteObjectifs()}
