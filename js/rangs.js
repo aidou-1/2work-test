@@ -51,9 +51,9 @@ function calcSaison(k, h, base, tr) {
   const lundis = Array.from({ length: JOURS_SAISON / 7 }, (_, i) => decaler(I.deb, i * 7)).filter(l => l <= auj), D = lundis.map(l => defisSemaine(l, h)), ok = D.map(d => d.filter(x => x.ok).length);
   const badges = Object.values(tr).filter(d => d >= I.deb && d <= I.fin).length, M = missionsDe(k, s, D), jour = {};
   s.forEach(x => jour[x.j] = (jour[x.j] || 0) + Math.min(PR_SEANCE, xpSeance({ ...x, bx: 0 })));
-  const xp = s.reduce((t, x) => t + xpSeance(x), 0) + ok.reduce((t, n) => t + n * 50 + (n === 3 ? 50 : 0), 0) + badges * 40 + M.filter(m => m.ok).length * 150;
+  const B = combats(I, s, D), xp = s.reduce((t, x) => t + xpSeance(x), 0) + ok.reduce((t, n) => t + n * 50 + (n === 3 ? 50 : 0), 0) + badges * 40 + M.filter(m => m.ok).length * 150 + xpCombats(B);
   const gain = Object.values(jour).reduce((t, v) => t + Math.min(PR_JOUR, v), 0) + ok.reduce((t, n) => t + n * PR_DEFI, 0) + semainesActives(s).filter(n => n >= 3).length * PR_REGULIER;
-  return { k, I, s, xp, etape: Math.floor(xp / ETAPE_XP), base, gain, pr: base + gain, idx: rangDe(base + gain), M, badges };
+  return { k, I, s, xp, etape: Math.floor(xp / ETAPE_XP), base, gain, pr: base + gain, idx: rangDe(base + gain), M, badges, B };
 }
 let RGC = { cle: "", v: null };
 // saisons finies : leur bilan est figé dans « saisonsFinies », pour que l'historique raccourci (3000 séances au plus) ne retire jamais un rang ni une récompense
@@ -64,8 +64,9 @@ function etatJeu(h = histLu()) {
   const T = lireJSON("trophees", {}), F = lireJSON("saisonsFinies", {}), kc = kCourant(), S = []; let base = 0, figer = false;
   for (let k = 1; k <= kc; k++) {
     const c = calcSaison(k, h, base, T), f = F[k];
-    if (f) { c.xp = Math.max(c.xp, f.xp); c.etape = Math.floor(c.xp / ETAPE_XP); c.pr = Math.max(c.pr, f.pr); c.idx = rangDe(c.pr); }
-    if (k < kc && h.length && (!f || f.xp < c.xp || f.pr < c.pr)) { F[k] = { xp: c.xp, pr: c.pr }; figer = true; }
+    if (f) { (f.b || []).forEach(w => { const g = w === 7 ? c.B.F : c.B.G[w - 1]; if (g && !g.ko) Object.assign(g, { ko: true, d: g.pv }); }); c.xp = Math.max(c.xp, f.xp); c.etape = Math.floor(c.xp / ETAPE_XP); c.pr = Math.max(c.pr, f.pr); c.idx = rangDe(c.pr); }
+    const b = vaincus(c.B);
+    if (k < kc && h.length && (!f || f.xp < c.xp || f.pr < c.pr || (f.b || []).length < b.length)) { F[k] = { xp: c.xp, pr: c.pr, b }; figer = true; }
     S.push(c); base = SEUILS_PR[Math.max(0, c.idx - 6)];
   }
   if (figer) stocker("saisonsFinies", JSON.stringify(F));
@@ -75,11 +76,14 @@ function etatJeu(h = histLu()) {
 
 /* --- Récompenses de l'île : article aux étapes clés, coffre toutes les 5 étapes, ◆ sinon ; au-delà de 30, un coffre de 15 ◆ tous les 300 XP --- */
 const ETAPES_ART = { 3: "titre", 7: "aura", 9: "bas", 12: "mur", 14: "chaus", 18: "tee", 21: "sol", 24: "acc", 27: "titre2", 30: "relique" };
-const coffre = (k, e) => 40 + (((k * 73856093) ^ (e * 19349663)) >>> 0) % 5 * 10;
-const recompense = (k, e) => ETAPES_ART[e] ? { t: "art", id: "S" + k + "_" + ETAPES_ART[e] } : e % 5 === 0 ? { t: "coffre", n: coffre(k, e) } : { t: "pieces", n: 5 + e };
+// coffres à rareté : tirage fixé par la saison et l'étape (le même à chaque calcul, impossible à relancer)
+const RARETES = [["commun", "Commun", "Common", "#94A3B8", 30], ["rare", "Rare", "Rare", "#38BDF8", 50], ["epique", "Épique", "Epic", "#A855F7", 80], ["legendaire", "Légendaire", "Legendary", "#F5B301", 140]];
+const rareteDe = (graine, min = 0) => { let v = Math.imul(graine ^ 0x9e3779b9, 0x85ebca6b); v ^= v >>> 13; v = Math.imul(v, 0xc2b2ae35); v ^= v >>> 16; const p = (v >>> 0) % 100; return Math.max(min, p < 50 ? 0 : p < 80 ? 1 : p < 95 ? 2 : 3); };
+const coffreR = (rar, extra = {}) => ({ t: "coffre", rar, n: RARETES[rar][4], ...extra });
+const recompense = (k, e) => ETAPES_ART[e] ? { t: "art", id: "S" + k + "_" + ETAPES_ART[e] } : e % 5 === 0 ? coffreR(rareteDe(k * 97 + e)) : { t: "pieces", n: 5 + e };
 const bonusFin = c => c.xp > NB_ETAPES * ETAPE_XP ? Math.floor((c.xp - NB_ETAPES * ETAPE_XP) / 300) : 0;
 function piecesIle(h = histLu()) {
-  return etatJeu(h).S.reduce((t, c) => { for (let e = 1; e <= Math.min(NB_ETAPES, c.etape); e++) { const r = recompense(c.k, e); if (r.n) t += r.n; } return t + bonusFin(c) * 15; }, 0);
+  return etatJeu(h).S.reduce((t, c) => { for (let e = 1; e <= Math.min(NB_ETAPES, c.etape); e++) { const r = recompense(c.k, e); if (r.n) t += r.n; } return t + bonusFin(c) * 15 + piecesCombats(c.B); }, 0) + (typeof piecesFete === "function" ? piecesFete(h) : 0);
 }
 // les articles de chaque île, créés pour toutes les saisons jusqu'à la saison en cours (ils restent à toi pour toujours)
 function articlesIle(k) {
@@ -88,6 +92,10 @@ function articlesIle(k) {
     [p + "chaus", "chaus", ...nom("Baskets", "trainers"), "x", c1, c2], [p + "tee", "tee", ...nom("Maillot", "jersey"), "x", c1, k % 3, 2], [p + "sol", "sol", ...nom("Sol", "floor"), "x", "dalles", c3, c1],
     [p + "acc", "acc", ...nom("Bandeau", "headband"), "x", "bandeau", c1], [p + "titre2", "titre", "Conquérant " + de + n, en + " conqueror" + n, "x", c2], [p + "relique", "obj", ...nom("Relique", "relic"), "x", 1]];
   A.forEach(x => { x.saison = k; x.etape = +Object.keys(ETAPES_ART).find(e => p + ETAPES_ART[e] === x[0]); EXPLOITS[x[0]] = [I.M[1] + n + " · étape " + x.etape, I.M[2] + n + " · step " + x.etape, h => { const c = etatJeu(h).S[k - 1]; return !!c && c.etape >= x.etape; }]; });
+  const [, , , , tF, tE] = BOSS[I.M[0]], ko = h => { const c = etatJeu(h).S[k - 1]; return !!c && c.B.F.ko; };
+  [[p + "tombeur", "titre", tF + n, tE + n, "x", c1], [p + "trophee", "obj", "Trophée · " + BOSS[I.M[0]][2] + n, BOSS[I.M[0]][3] + " trophy" + n, "x", 0]].forEach(x => { x.saison = k; x.boss = 1; A.push(x); EXPLOITS[x[0]] = ["Vaincre " + BOSS[I.M[0]][2] + n, "Defeat the " + BOSS[I.M[0]][3] + n, ko]; });
+  // trophée de boss : la tête du boss sur un écusson, au mur
+  OBJETS[p + "trophee"] = `<g transform="translate(246 92)"><path d="M6 0h52l-4 44-22 14-22-14z" fill="#5B3A1A" stroke="#3B2410" stroke-width="2"/><svg x="4" y="2" width="56" height="50" viewBox="30 40 180 170">${bossSvg(I.M, 1, "", true)}</svg></g>`;
   // relique : cristal flottant sur un socle, à la couleur de l'île, au premier plan à gauche
   OBJETS[p + "relique"] = `<g transform="translate(8 0)"><ellipse cx="34" cy="290" rx="26" ry="5" fill="#000" opacity=".3"/><path d="M14 262h40l-4 26H18z" fill="${c3}"/><rect x="10" y="256" width="48" height="8" rx="3" fill="${melange(c3, "#FFFFFF", .25)}"/>
     <ellipse cx="34" cy="226" rx="20" ry="20" fill="${c1}" opacity=".25"/><path d="M34 200l12 18-12 26-12-26z" fill="${c1}" stroke="${c2}" stroke-width="1.5" stroke-linejoin="round"/><path d="M34 200v44M22 218h24" stroke="${c2}" stroke-width="1" opacity=".7"/><path d="M28 210l6-8 3 6z" fill="#fff" opacity=".7"/></g>`;
@@ -104,8 +112,8 @@ ARTICLES.push(["P1", "titre", "Pionnier", "Pioneer", "x", "#94A3B8"]); EXPLOITS.
 // articles des îles créés à la demande : si l'appli reste ouverte au changement de saison, la nouvelle île a aussi les siens
 let kCree = 0;
 function assurerIles() { const kc = kCourant(); while (kCree < kc) ARTICLES.push(...articlesIle(++kCree)); }
-assurerIles();
-const articleVisible = (x, B) => (assurerIles(), !x.saison) || x.saison === kCourant() || possede(x[0], B);   // la boutique ne montre que l'île en cours et ce que tu as déjà gagné
+// la boutique ne montre que l'île en cours, la fête qui approche, les maîtrises des sports pratiqués, et tout ce que tu as déjà gagné
+const articleVisible = (x, B) => { assurerIles(); const a = x.saison ? x.saison === kCourant() : x.fete ? x.fete === infoFete().an && feteVisible() : x.maitrise ? maitrises().some(m => m.c === x.maitrise) : true; return a || possede(x[0], B); };
 
 /* --- Badges liés aux ligues et aux îles (js/progres.js) --- */
 TROPHEES.push(["lgOr", "Ligue d’or", "Gold league", "Atteins le rang Or pendant une saison", "Reach Gold rank during a season", 2, "Or", S => etatJeu(S.h).best >= 6],
@@ -113,9 +121,12 @@ TROPHEES.push(["lgOr", "Ligue d’or", "Gold league", "Atteins le rang Or pendan
   ["lgLeg", "Légende vivante", "Living legend", "Atteins le rang Légende", "Reach Legend rank", 3, "♛", S => etatJeu(S.h).best >= 18],
   ["ile10", "Explorateur", "Explorer", "Atteins l’étape 10 d’une île", "Reach step 10 on an isle", 1, "10", S => etatJeu(S.h).etapeMax >= 10],
   ["ile30", "Île conquise", "Isle conquered", "Termine les 30 étapes d’une île", "Complete all 30 steps of an isle", 3, "30", S => etatJeu(S.h).etapeMax >= 30],
+  ["gard6", "Chasseur de gardiens", "Guardian hunter", "Bats les 6 gardiens d’une île", "Defeat all 6 guardians of an isle", 2, "6", S => etatJeu(S.h).S.some(c => c.B.G.every(g => g.ko))],
+  ["boss1", "Tombeur de boss", "Boss slayer", "Bats le boss d’une île", "Defeat an isle boss", 3, "K.O.", S => etatJeu(S.h).S.some(c => c.B.F.ko)],
   ["mis6", "Mission accomplie", "Mission accomplished", "Réussis les 6 missions d’une saison", "Complete all 6 missions of a season", 2, "6/6", S => etatJeu(S.h).S.some(c => c.M.every(m => m.ok))]);
 Object.assign(AVANCE, { lgOr: S => etatJeu(S.h).best / 6, lgDiam: S => etatJeu(S.h).best / 12, lgLeg: S => etatJeu(S.h).best / 18, ile10: S => etatJeu(S.h).etapeMax / 10, ile30: S => etatJeu(S.h).etapeMax / 30,
-  mis6: S => Math.max(...etatJeu(S.h).S.map(c => c.M.filter(m => m.ok).length)) / 6 });
+  mis6: S => Math.max(...etatJeu(S.h).S.map(c => c.M.filter(m => m.ok).length)) / 6, gard6: S => Math.max(...etatJeu(S.h).S.map(c => c.B.G.filter(g => g.ko).length)) / 6,
+  boss1: S => Math.max(...etatJeu(S.h).S.map(c => c.B.F.d / c.B.F.pv)) });
 
 /* --- Couleurs : mélange de deux couleurs hexadécimales (les dessins SVG n'acceptent pas color-mix partout) --- */
 function melange(a, b, t) { const p = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), A = p(a), B = p(b); return "#" + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, "0")).join(""); }
@@ -127,7 +138,8 @@ const ICO_RG = { pieces: '<path d="M12 3l7 9-7 9-7-9z"/><path d="M12 3v18M5 12h1
   sol: '<path d="M3 15l9-5 9 5-9 5z"/><path d="M7.5 12.5l9 5M16.5 12.5l-9 5"/>', acc: '<path d="M4 12c0-4 4-7 8-7s8 3 8 7"/><path d="M3 12h18v3H3z"/>', obj: '<path d="M12 3l5 7-5 9-5-9z"/><path d="M7 21h10"/>',
   ligue: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>', ile: '<path d="M3 18c3-2 6-2 9 0s6 2 9 0"/><path d="M8 15c0-4 2-8 4-9 2 1 4 5 4 9"/><path d="M12 6V3l3 1-3 1"/>',
   mission: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>', vitrine: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/>',
-  missions: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>', verrou: '<path d="M5 11h14v10H5z"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', ok: '<path d="M5 12l5 5L20 7"/>', temps: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>', badge: '<path d="M12 2l8 4.5v9L12 22l-8-6.5v-9z"/>' };
+  missions: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>', boss: '<path d="M5 11a7 7 0 0 1 14 0v4l-2 2v3h-3v-2h-4v2H7v-3l-2-2z"/><circle cx="9.5" cy="11.5" r="1.5"/><circle cx="14.5" cy="11.5" r="1.5"/><path d="M5 7 3 3l5 2M19 7l2-4-5 2"/>',
+  maitrise: '<circle cx="12" cy="9" r="6"/><path d="M12 6l1.2 2.4 2.6.4-1.9 1.8.5 2.6-2.4-1.3-2.4 1.3.5-2.6-1.9-1.8 2.6-.4z"/><path d="M8.5 14 7 22l5-3 5 3-1.5-8"/>', partage: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/>', verrou: '<path d="M5 11h14v10H5z"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', ok: '<path d="M5 12l5 5L20 7"/>', temps: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>', badge: '<path d="M12 2l8 4.5v9L12 22l-8-6.5v-9z"/>' };
 const icoRg = (n, cl = "") => `<svg class="ico-rg ${cl}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO_RG[n] || ICO_RG.pieces}</svg>`;
 
 /* --- Emblèmes de ligue : une forme par ligue, plus riche à chaque palier ; les divisions en chevrons sous l'emblème --- */
@@ -164,17 +176,87 @@ const SON_RG = {
   coffre: () => { glisse(260, 2600, 520, .16); [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => bip(f, 240, .1, "sine", .38 + i * .055)); vibrer([30, 40, 30, 40, 120]); },
   impact: fort => { bip(62, fort ? 600 : 380, .42, "sine", 0, .002); bip(98, 300, .28, "triangle", 0, .002); glisse(2200, 90, fort ? 520 : 360, .24); vibrer(fort ? [120, 40, 60, 40, 220] : [80, 40, 120]); },
   fanfare: t => { const k = 1 + t * .045, A = [392, 494, 587, 784].map(f => f * k); A.forEach((f, i) => bip(f, 210, .13, "triangle", .5 + i * .11)); A.slice(1).forEach(f => [[1, .12], [2, .04]].forEach(([r, v]) => bip(f * r, 1300, v, "sine", .98, .02))); if (t >= 4) [1568, 2093, 2637].forEach((f, i) => bip(f * k, 500, .05, "sine", 1.3 + i * .09)); },
+  // coffre : cliquetis pendant qu'il tremble, puis ouverture d'autant plus riche que la rareté est haute
+  coffreRar: r => { const t0 = 1.1 + r * .25; for (let k = 0; k < 5 + r * 2; k++) bip(180 + (k % 2) * 40, 60, .1, "square", k * t0 / (5 + r * 2), .003);
+    setTimeout(() => { glisse(300, 3000, 500 + r * 150, .18); [523, 659, 784, 1047, 1319, 1568, 2093].slice(0, 3 + r).forEach((f, i) => bip(f, 260, .11, "triangle", i * .06)); if (r >= 2) [1047, 1319, 1568].forEach(f => bip(f, 1400, .05, "sine", .4)); vibrer(r >= 3 ? [150, 50, 80, 50, 250] : [60, 40, 120]); }, t0 * 1000);
+    vibrer(Array.from({ length: 5 + r * 2 }, (_, k) => k % 2 ? 60 : 30)); },
+  coup: fort => { glisse(900, 120, 160, .22); bip(110, 160, .32, "square", 0, .002); bip(70, 260, .3, "sine", .02, .002); vibrer(fort ? [60, 30, 90] : [45]); },
+  rugit: () => { glisse(260, 70, 900, .2); bip(82, 700, .18, "sawtooth", .05, .05); bip(123, 600, .1, "sawtooth", .1, .05); },
+  ko: () => { glisse(1600, 60, 900, .24); [784, 659, 523, 392].forEach((f, i) => bip(f, 160, .1, "triangle", i * .1)); setTimeout(() => SON_RG.fanfare(3), 900); vibrer([200, 60, 120, 60, 300]); },
   saison: () => { glisse(180, 1400, 900, .14); [330, 440, 554, 659, 880].forEach((f, i) => bip(f, 600, .09, "sine", .3 + i * .16)); vibrer([40, 80, 40, 80, 160]); }
 };
 
+/* --- Combats de l'île : un gardien par semaine (semaines 1 à 6), puis le boss (semaines 7 et 8) ---
+   Chaque séance inflige ses XP en dégâts, 150 au plus par jour (comme les PR : le repos ne coûte rien) ; chaque défi réussi, 50.
+   Gardien K.O. : +100 XP de saison et un coffre (rare, épique ou légendaire). Chaque gardien vaincu retire 75 PV au boss. Boss K.O. : +300 XP, un coffre
+   légendaire, un titre et son trophée pour le home gym. */
+const PV_GARDIEN = 250, PV_BOSS = 1000, DEGATS_JOUR = 150;
+// [gardien FR, EN, boss FR, EN, titre FR, EN]
+const BOSS = { givre: ["Loup de givre", "Frost wolf", "Yéti des glaces", "Ice yeti", "Chasseur de yéti", "Yeti hunter"], braise: ["Salamandre", "Salamander", "Titan de lave", "Lava titan", "Briseur de titan", "Titan breaker"],
+  orage: ["Corbeau d’orage", "Storm raven", "Hydre d’orage", "Storm hydra", "Tueur d’hydre", "Hydra slayer"], abysse: ["Méduse des abysses", "Abyss jellyfish", "Kraken", "Kraken", "Dompteur de kraken", "Kraken tamer"],
+  solstice: ["Scarabée d’or", "Golden scarab", "Sphinx solaire", "Sun sphinx", "Vainqueur du sphinx", "Sphinx victor"], eclipse: ["Ombre errante", "Wandering shade", "Spectre d’obsidienne", "Obsidian wraith", "Chasseur d’ombres", "Shadow hunter"] };
+function combats(I, s, D) {
+  const deg = (a, b) => { const j = {}; s.filter(x => x.j >= a && x.j <= b).forEach(x => j[x.j] = (j[x.j] || 0) + xpSeance({ ...x, bx: 0 })); return Object.values(j).reduce((t, v) => t + Math.min(DEGATS_JOUR, v), 0); };
+  const defis = w => D[w] ? D[w].filter(x => x.ok).length * 50 : 0;
+  const G = Array.from({ length: 6 }, (_, w) => { const l = decaler(I.deb, w * 7), d = deg(l, decaler(l, 6)) + defis(w); return { w: w + 1, l, f: decaler(l, 6), pv: PV_GARDIEN, d: Math.min(PV_GARDIEN, d), ko: d >= PV_GARDIEN, rar: Math.min(3, rareteDe(I.k * 7919 + w * 104729 + 1) + 1) }; });
+  const pv = PV_BOSS - G.filter(g => g.ko).length * 75, l = decaler(I.deb, 42), d = deg(l, I.fin) + defis(6) + defis(7);
+  return { G, F: { w: 7, l, f: I.fin, pv, d: Math.min(pv, d), ko: d >= pv, rar: 3, boss: 1 } };
+}
+const xpCombats = B => B.G.filter(g => g.ko).length * 100 + (B.F.ko ? 300 : 0);
+const piecesCombats = B => B.G.reduce((t, g) => t + (g.ko ? RARETES[g.rar][4] : 0), 0) + (B.F.ko ? RARETES[3][4] : 0);
+const vaincus = B => [...B.G.filter(g => g.ko).map(g => g.w), ...(B.F.ko ? [7] : [])];
+const semaineDe = I => Math.min(8, Math.floor((numJ(jourCle()) - numJ(I.deb)) / 7) + 1);
+const ennemi = c => { const w = semaineDe(c.I); return w <= 6 ? c.B.G[w - 1] : c.B.F; };
+const nomEnnemi = (M, g) => g.boss ? L(BOSS[M[0]][2], BOSS[M[0]][3]) : L(BOSS[M[0]][0], BOSS[M[0]][1]);
+
+/* --- Dessin des créatures : une silhouette commune (corps, bras, yeux lumineux, crocs) et des attributs propres à chaque île ;
+   le gardien est plus petit, sans bras ; « ko » : yeux en croix ; « tete » : seulement la tête (trophée) --- */
+let BOSS_N = 0;
+function bossSvg(M, grand, cl = "", tete = false) {
+  const [id, , , , , c1, c2, c3] = M, u = "b" + (++BOSS_N), peau = melange(c3, "#000000", .25), ventre = melange(c3, c1, .35), yeux = cl.includes("ko")
+    ? [96, 144].map(x => `<path d="M${x - 8} 110l16 14M${x + 8} 110l-16 14" stroke="${c2}" stroke-width="4" stroke-linecap="round"/>`).join("")
+    : `<g class="bs-yeux">${[100, 140].map((x, k) => `<ellipse cx="${x}" cy="117" rx="12" ry="8.5" fill="${c1}" style="filter:drop-shadow(0 0 6px ${c1})"/><ellipse cx="${x + (k ? -2 : 2)}" cy="117" rx="3" ry="7" fill="#0B0508"/><path d="M${x - 15} ${k ? 109 : 100}L${x + 15} ${k ? 100 : 109}" stroke="#0B0508" stroke-width="5.5" stroke-linecap="round"/>`).join("")}</g>`;
+  const T = {
+    givre: `<path d="M64 86l8-22 10 16 10-24 12 20 12-26 12 26 12-20 10 24 10-16 8 22z" fill="#F1F5F9"/><path d="M40 112l-16-20 22 4zM200 112l16-20-22 4z" fill="${c1}" stroke="${c2}" stroke-width="1.5"/>${grand ? `<path d="M52 150l-10 8 12 2M188 150l10 8-12 2" stroke="#F1F5F9" stroke-width="5" stroke-linecap="round"/>` : ""}`,
+    braise: `<g class="bs-flamme"><path d="M86 80c-6-20 8-26 6-44 14 12 12 24 18 30 2-16 12-22 10-40 18 18 16 34 14 48 6-8 8-16 6-24 14 14 12 26 6 34z" fill="${c1}"/><path d="M100 80c-2-12 6-16 6-26 8 8 8 16 12 20 2-10 8-12 8-22 10 12 8 20 6 28z" fill="#FACC15"/></g><path d="M76 140l14 10-4 16M164 138l-12 14 6 14M110 176l8 12" stroke="${c1}" stroke-width="3" fill="none" style="filter:drop-shadow(0 0 4px ${c1})"/>`,
+    orage: `${grand ? `<path d="M64 120C20 70 6 104 2 140c18-14 30-10 40 6 4-20 14-22 26-14zM176 120c44-50 58-16 62 20-18-14-30-10-40 6-4-20-14-22-26-14z" fill="${melange(c3, "#000000", .45)}" stroke="${c1}" stroke-width="2"/>` : ""}<path d="M92 82l-10-30 12 8-6-22M148 82l10-30-12 8 6-22" stroke="${c2}" stroke-width="5" fill="none" stroke-linejoin="round" style="filter:drop-shadow(0 0 6px ${c1})"/>`,
+    abysse: `<g class="bs-tentacules">${[54, 82, 110, 138, 166].map((x, k) => `<path d="M${x + 6} 196q${k % 2 ? 14 : -14} 14 ${k % 2 ? -4 : 4} 26" stroke="${peau}" stroke-width="13" fill="none" stroke-linecap="round"/>`).join("")}</g><path d="M104 74l16-30 16 30M68 92l-18-12 8 20M172 92l18-12-8 20" fill="${c1}" opacity=".85"/>`,
+    solstice: `<circle cx="120" cy="96" r="${grand ? 62 : 48}" fill="none" stroke="${c1}" stroke-width="6" opacity=".55" class="bs-disque"/><path d="M78 90l-14 50h24zM162 90l14 50h-24z" fill="#1D4ED8"/><path d="M78 90q42-30 84 0l-6-14q-36-22-72 0z" fill="${c1}"/><path d="M70 104h12M70 116h14M158 104h12M156 116h14" stroke="${c1}" stroke-width="5"/><path d="M114 70l6-12 6 12z" fill="${c1}"/>`,
+    eclipse: `<path d="M50 206C48 120 70 64 120 58c50 6 72 62 70 148" fill="#0B0508" opacity=".85"/><path d="M84 76c-14-6-22-22-18-38 8 14 22 22 36 22M156 76c14-6 22-22 18-38-8 14-22 22-36 22" fill="${c1}" style="filter:drop-shadow(0 0 6px ${c1})"/><g class="bs-volutes" opacity=".6">${[60, 120, 180].map(x => `<path d="M${x} 210q-10-14 0-26t0-26" stroke="${c1}" stroke-width="3" fill="none"/>`).join("")}</g>` }[id];
+  const oreilles = grand ? "" : `<path d="M78 112l-6-40 26 20zM162 112l6-40-26 20z" fill="${peau}" stroke="#000" stroke-opacity=".3" stroke-width="2"/><path d="M80 100l-3-18 12 10zM160 100l3-18-12 10z" fill="${c1}" opacity=".6"/>`;
+  const corps = grand ? "M52 206C40 150 56 78 120 70C184 78 200 150 188 206Z" : "M66 206C56 156 72 92 120 86C168 92 184 156 174 206Z";
+  const bras = grand ? [1, -1].map(s => `<path transform="translate(${s < 0 ? 240 : 0} 0) scale(${s} 1)" d="M58 128C30 136 22 176 34 198c10 6 20-2 24-18z" fill="${peau}" stroke="#000" stroke-opacity=".25" stroke-width="2"/>`).join("") : "";
+  const bouche = `<path d="M94 148q26 18 52 0-26 9-52 0z" fill="#0B0508"/><path d="M100 150l4 9 4-8M132 150l4 8 4-9" fill="#F8FAFC"/>`;
+  return `<svg class="bs ${cl}" viewBox="0 0 240 220" role="img" aria-hidden="true"><defs><linearGradient id="${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${melange(c3, c1, .2)}"/><stop offset="1" stop-color="${peau}"/></linearGradient></defs>
+    ${tete ? "" : `<ellipse cx="120" cy="208" rx="${grand ? 86 : 64}" ry="9" fill="#000" opacity=".35"/>`}<g class="bs-corps">${id === "orage" || id === "solstice" ? T : ""}${oreilles}${bras}<path d="${corps}" fill="url(#${u})" stroke="#000" stroke-opacity=".3" stroke-width="2"/>
+    <ellipse cx="120" cy="${grand ? 168 : 172}" rx="${grand ? 42 : 32}" ry="${grand ? 34 : 26}" fill="${ventre}" opacity=".7"/>${id !== "orage" && id !== "solstice" ? T : ""}${yeux}${bouche}</g></svg>`;
+}
+// coffre dessiné, couleur de la rareté ; il tremble puis s'ouvre (classes de .rg-fete)
+function coffreSvg(rar) {
+  const [, , , c] = RARETES[rar], u = "cf" + (++BOSS_N), clair = melange(c, "#FFFFFF", .45), fonce = melange(c, "#000000", .45);
+  return `<svg class="rg-cof" viewBox="0 0 160 150" aria-hidden="true"><defs><linearGradient id="${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${clair}"/><stop offset=".5" stop-color="${c}"/><stop offset="1" stop-color="${fonce}"/></linearGradient></defs>
+    <g class="cof-lumiere">${[-50, -25, 0, 25, 50].map(a => `<path d="M80 70L${80 + Math.sin(a * Math.PI / 180) * 120 - 10} -40h20z" fill="${clair}" opacity=".55" transform="rotate(${a / 3} 80 70)"/>`).join("")}</g>
+    <ellipse cx="80" cy="132" rx="64" ry="9" fill="${c}" opacity=".45"/><g class="cof-corps"><rect x="22" y="66" width="116" height="62" rx="9" fill="url(#${u})" stroke="${fonce}" stroke-width="3"/><path d="M22 80h116" stroke="${fonce}" stroke-width="6"/>
+      <rect x="38" y="66" width="10" height="62" fill="${fonce}" opacity=".55"/><rect x="112" y="66" width="10" height="62" fill="${fonce}" opacity=".55"/><rect x="70" y="80" width="20" height="22" rx="4" fill="#FCD34D" stroke="#92400E" stroke-width="2"/><path d="M80 88v8" stroke="#78350F" stroke-width="3" stroke-linecap="round"/></g>
+    <g class="cof-couvercle"><path d="M22 70V52Q22 26 80 26T138 52V70Z" fill="url(#${u})" stroke="${fonce}" stroke-width="3"/><path d="M38 70V40M122 70V40" stroke="${fonce}" stroke-width="10" opacity=".55"/><path d="M34 40Q80 22 126 40" stroke="#fff" stroke-opacity=".5" stroke-width="3" fill="none"/></g>
+    <g class="cof-pieces">${Array.from({ length: 8 + rar * 4 }, (_, k) => `<path d="M80 74l5 7-5 7-5-7z" fill="${k % 3 ? "#FDE68A" : clair}" style="--x:${((k * 47) % 140) - 70}px;--y:${-60 - (k * 31) % 70}px;--k:${k}"/>`).join("")}</g></svg>`;
+}
+// ouverture d'un coffre : il tremble (plus la rareté est haute, plus longtemps), s'ouvre dans un éclair, puis montre son contenu
+function ouvrirCoffre({ rar, n, sur, apres }) {
+  const R = RARETES[rar];
+  fete({ visuel: coffreSvg(rar), c: R[3], fort: rar >= 2, sur, titre: L(R[1], R[2]) + " !", texte: L(`+${n} ◆ ajoutés à ton solde de la boutique.`, `+${n} ◆ added to your shop balance.`), choc: 1100 + rar * 250, son: () => SON_RG.coffreRar(rar) });
+  $("rgFete").classList.add("rg-coffre", "rar-" + R[0]); $("rgFete").style.setProperty("--attente", (1.1 + rar * .25) + "s");
+  if (apres) $("rgOk").addEventListener("click", () => setTimeout(apres, 340));
+}
+
 /* --- Grande célébration plein écran : rayons, éclats, emblème qui tombe, secousse --- */
-function fete({ visuel, sur, titre, texte, c = "#F5B301", fort = false, son = () => {} }) {
+function fete({ visuel, sur, titre, texte, c = "#F5B301", fort = false, son = () => {}, choc = 520 }) {
   if ($("rgFete")) $("rgFete").remove();
   const calme = matchMedia("(prefers-reduced-motion: reduce)").matches;
   document.body.insertAdjacentHTML("beforeend", `<div class="rg-fete${fort ? " fort" : ""}" id="rgFete" role="dialog" aria-modal="true" aria-label="${titre}" style="--c:${c}">
     <div class="rg-scene"><div class="rg-rayons" aria-hidden="true"></div><div class="rg-eclats" aria-hidden="true">${Array.from({ length: 28 }, (_, k) => `<i style="--a:${k * 360 / 28 + (k % 3) * 4}deg;--d:${110 + (k * 37) % 90}px;--k:${k % 7}"></i>`).join("")}</div>
       <div class="rg-visuel">${visuel}</div><small>${sur}</small><h2>${titre}</h2><p>${texte}</p><button class="primary" id="rgOk">${L("Continuer", "Continue")}</button></div><div class="rg-flash" aria-hidden="true"></div></div>`);
-  son(); if (!calme) setTimeout(() => $("rgFete") && $("rgFete").classList.add("choc"), 520);
+  son(); setTimeout(() => $("rgFete") && $("rgFete").classList.add("choc"), calme ? 0 : choc);
   const avant = document.activeElement, F = $("rgFete");
   $("rgOk").focus({ preventScroll: true }); $("rgOk").onclick = () => { F.classList.add("sort"); setTimeout(() => { F.remove(); if (avant && avant.focus && document.contains(avant)) avant.focus({ preventScroll: true }); }, 320); };
   // Échap ferme ; Tab reste sur le seul bouton de la célébration
@@ -231,7 +313,7 @@ function carteIle(c, ouverts) {
   const deco = pts.slice(1).map(([x, y], e) => e % 2 ? "" : D[0](x > 180 ? x - 72 : x + 72, y + 22, M)).join("");
   const noeud = e => { const [x, y] = pts[e], r = recompense(c.k, e), ok = e <= fait, pret = ok && !ouverts.includes(e), gros = r.t !== "pieces", A = r.id && article(r.id);
     const ic = r.t === "coffre" ? "coffre" : r.t === "pieces" ? "pieces" : A[1] === "titre" ? "titre" : A[1] === "obj" ? "obj" : A[1];
-    return `<g class="ar-n${ok ? " ok" : ""}${pret ? " pret" : ""}${e === fait + 1 ? " suivant" : ""}${gros ? " gros" : ""}" data-et="${e}" transform="translate(${x} ${y})" role="button" tabindex="0" aria-label="${L("Étape", "Step")} ${e} · ${nomRecomp(c.k, r)} · ${pret ? L("à ouvrir", "to open") : ok ? L("récupérée", "collected") : L("à atteindre", "to reach")}">
+    return `<g class="ar-n${ok ? " ok" : ""}${pret ? " pret" : ""}${e === fait + 1 ? " suivant" : ""}${gros ? " gros" : ""}${r.t === "coffre" ? " cf" : ""}" data-et="${e}" transform="translate(${x} ${y})"${r.t === "coffre" ? ` style="--rar:${RARETES[r.rar][3]}"` : ""} role="button" tabindex="0" aria-label="${L("Étape", "Step")} ${e} · ${nomRecomp(c.k, r)} · ${pret ? L("à ouvrir", "to open") : ok ? L("récupérée", "collected") : L("à atteindre", "to reach")}">
       <circle r="${gros ? 32 : 26}" fill="transparent"/>${pret ? `<circle r="${gros ? 31 : 25}" class="ar-halo"/>` : ""}<circle r="${gros ? 23 : 18}" class="ar-pastille"/><circle r="${gros ? 23 : 18}" class="ar-bord"/>
       <g transform="translate(${gros ? -11 : -9} ${gros ? -11 : -9}) scale(${gros ? .92 : .75})"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICO_RG[ic]}</svg></g>
       <text y="${gros ? 38 : 32}" text-anchor="middle">${e}</text></g>`; };
@@ -253,7 +335,7 @@ function carteIle(c, ouverts) {
 
 /* --- Écran « Ligue et saison » (4 rayons) --- */
 let arVue = "ligue";
-const rayonsAr = () => [["ligue", L("Ligue", "League")], ["ile", L("Île", "Isle")], ["missions", L("Missions", "Missions")], ["vitrine", L("Vitrine", "Showcase")]];
+const rayonsAr = () => [["ligue", L("Ligue", "League")], ["ile", L("Île", "Isle")], ["boss", L("Boss", "Boss")], ["missions", L("Quêtes", "Quests")], ["maitrise", L("Maîtrise", "Mastery")], ["vitrine", L("Vitrine", "Showcase")]];
 const lireOuverts = k => (lireJSON("passVu", {})[k] || []);
 const aOuvrir = c => Array.from({ length: Math.min(NB_ETAPES, c.etape) }, (_, i) => i + 1).filter(e => !lireOuverts(c.k).includes(e));
 function ouvrirArene(vue) {
@@ -265,7 +347,7 @@ function ouvrirArene(vue) {
       <div class="ar-barre" role="progressbar" aria-label="${L("Vers le rang suivant", "Towards the next rank")}" aria-valuenow="${pctR}" aria-valuemin="0" aria-valuemax="100"><i style="width:${Math.max(4, pctR)}%"></i></div>
       <em>${prochain ? L(`${fmt(dans)} PR avant ${nomRang(c.idx + 1)}`, `${fmt(dans)} RP to ${nomRang(c.idx + 1)}`) : L("Sommet atteint : chaque 500 PR ajoute une étoile.", "Peak reached: every 500 RP adds a star.")}</em></div></div>
     <p class="ar-chrono">${icoRg("temps")} ${L(`Fin de la saison dans ${I.reste} jour${I.reste > 1 ? "s" : ""}`, `Season ends in ${I.reste} day${I.reste > 1 ? "s" : ""}`)} · ${new Date(I.fin + "T12:00").toLocaleDateString(L("fr-FR", "en-GB"), { day: "numeric", month: "long" })}</p>`;
-  const onglets = `<div class="ar-onglets" role="tablist">${rayonsAr().map(([k, t]) => `<button role="tab" data-arv="${k}" aria-selected="${arVue === k}" aria-controls="arVue" tabindex="${arVue === k ? 0 : -1}">${icoRg(k)}<span>${t}</span>${k === "ile" && reste ? `<b class="ar-pastille-n">${reste}</b>` : ""}</button>`).join("")}</div>`;
+  const onglets = `<div class="ar-onglets" role="tablist">${rayonsAr().map(([k, t]) => `<button role="tab" data-arv="${k}" aria-selected="${arVue === k}" aria-controls="arVue" tabindex="${arVue === k ? 0 : -1}">${icoRg(k)}<span>${t}</span>${k === "ile" && reste ? `<b class="ar-pastille-n">${reste}</b>` : k === "boss" && bossAVoir(c) ? `<b class="ar-pastille-n">!</b>` : ""}</button>`).join("")}</div>`;
   const vues = {
     ligue: () => `<div class="ar-bloc"><h3>${L("Gagner des points de rang (PR)", "Earning rank points (RP)")}</h3><ul class="ar-regles">
         <li><b>${L("Séance", "Workout")}</b><span>${L(`ses XP, ${PR_SEANCE} PR au plus`, `its XP, ${PR_SEANCE} RP at most`)}</span></li><li><b>${L("Par jour", "Per day")}</b><span>${L(`${PR_JOUR} PR au plus : ton corps a besoin de repos, en faire plus ne rapporte rien`, `${PR_JOUR} RP at most: your body needs rest, doing more earns nothing`)}</span></li>
@@ -275,25 +357,30 @@ function ouvrirArene(vue) {
         return `<li class="${ok ? "ok" : ""}${ici ? " ici" : ""}" style="--g:${G[3]}">${embleme(t === 6 ? 18 : i0 + 2, "rg-xs")}<div><strong>${L(G[1], G[2])}</strong><small>${t === 6 ? fmt(SEUILS_PR[18]) + " PR" : fmt(SEUILS_PR[i0]) + " – " + fmt(SEUILS_PR[i0 + 3] - 1) + " PR"}</small>
           ${R.length ? `<span class="ar-gains">${R.map(([, x]) => `<em class="${ok ? "ok" : ""}">${icoRg(x[1] === "titre" ? "titre" : x[1])}${L(x[2], x[3])}</em>`).join("")}</span>` : ""}</div>${ici ? `<b class="ar-ici">${L("Toi", "You")}</b>` : ok ? icoRg("ok", "ar-v") : icoRg("verrou", "ar-l")}</li>`; }).reverse().join("")}</ol></div>
       <button class="toggle contour ar-large" id="arNiveau">${L("Niveau, XP et récompenses de palier", "Level, XP and milestone rewards")}</button>`,
-    ile: () => `<div class="ar-bloc ar-ile-tete" style="--c1:${M[5]};--c2:${M[6]}"><div><small>${L("Saison", "Season")} ${I.k}</small><h3>${I.nom}</h3><p>${L(M[13], M[14])}</p></div>
+    ile: () => `${typeof carteFete === "function" ? carteFete() : ""}<div class="ar-bloc ar-ile-tete" style="--c1:${M[5]};--c2:${M[6]}"><div><small>${L("Saison", "Season")} ${I.k}</small><h3>${I.nom}</h3><p>${L(M[13], M[14])}</p></div>
         <div class="ar-et"><strong>${etP}<small>/${NB_ETAPES}</small></strong><span>${L("étapes", "steps")}</span></div>
         <div class="ar-barre"><i style="width:${Math.max(4, pctE)}%"></i></div><em>${c.etape >= NB_ETAPES ? L(`Île conquise ! Coffre bonus de 15 ◆ tous les 300 XP de saison (${bonusFin(c)} gagné${bonusFin(c) > 1 ? "s" : ""}).`, `Isle conquered! A 15 ◆ bonus chest every 300 season XP (${bonusFin(c)} earned).`) : L(`${fmt(c.xp)} XP de saison · encore ${ETAPE_XP - xpE} XP pour l’étape ${etP + 1}`, `${fmt(c.xp)} season XP · ${ETAPE_XP - xpE} XP to step ${etP + 1}`)}</em>
         ${reste ? `<button class="primary ar-tout" id="arTout">${icoRg("coffre")} ${L(`Ouvrir ${reste} récompense${reste > 1 ? "s" : ""}`, `Open ${reste} reward${reste > 1 ? "s" : ""}`)}</button>` : ""}</div>
       <div class="ar-cadre" id="arCadre">${carteIle(c, lireOuverts(c.k))}</div>
       <p class="ar-aide">${L("XP de saison : les XP de tes séances et de tes défis de la semaine, + 40 par badge gagné pendant la saison, + 150 par mission réussie. Une étape tous les 100 XP. Touche une étape pour voir sa récompense.", "Season XP: the XP of your workouts and weekly challenges, + 40 per badge earned during the season, + 150 per mission completed. One step every 100 XP. Tap a step to see its reward.")}</p>`,
+    boss: () => vueBoss(c),
+    maitrise: () => typeof vueMaitrise === "function" ? vueMaitrise() : "",
+    fete: () => typeof vueFete === "function" ? vueFete() : "",
     missions: () => `<div class="ar-bloc"><h3>${L("Missions de l’île", "Isle missions")} · ${c.M.filter(m => m.ok).length}/6</h3><ul class="ar-missions">${c.M.map(m => `<li class="${m.ok ? "ok" : ""}"><span>${icoRg(m.ok ? "ok" : "mission")}</span><div><b>${L(m.fr, m.en)}</b><i style="--p:${m.v / m.cible * 100}%"></i></div><small>${m.ok ? "+150 XP" : m.v + "/" + m.cible}</small></li>`).join("")}</ul>
         <p class="ar-aide">${L("Chaque mission réussie donne 150 XP de saison. Les 6 missions réussies débloquent le badge « Mission accomplie ».", "Each mission completed gives 150 season XP. All 6 unlock the “Mission accomplished” badge.")}</p></div>
       <div class="ar-bloc"><h3>${L("Tes défis de la semaine", "Your weekly challenges")}</h3>${listeDefis(defisSemaine())}<p class="ar-aide">${L(`Chaque défi : +50 XP de saison et +${PR_DEFI} PR. Les badges gagnés pendant la saison : +40 XP de saison chacun (${c.badges} cette saison).`, `Each challenge: +50 season XP and +${PR_DEFI} RP. Badges earned during the season: +40 season XP each (${c.badges} this season).`)}</p>
         <button class="toggle contour ar-large" id="arBadges">${icoRg("badge")} ${L("Voir mes badges", "See my badges")}</button></div>`,
-    vitrine: () => `<div class="ar-bloc ar-carriere"><div>${embleme(E.best, "rg-m")}</div><div><small>${L("Meilleur rang de ta carrière", "Best rank of your career")}</small><strong>${nomRang(E.best)}</strong><span>${L(`${E.S.length} saison${E.S.length > 1 ? "s" : ""} · étape ${E.etapeMax} au plus loin`, `${E.S.length} season${E.S.length > 1 ? "s" : ""} · step ${E.etapeMax} at best`)}</span></div></div>
+    vitrine: () => `<button class="primary ar-large ar-carte-j" id="arCarteJ">${icoRg("partage")} ${L("Partager ma carte de joueur", "Share my player card")}</button><div class="ar-bloc ar-carriere"><div>${embleme(E.best, "rg-m")}</div><div><small>${L("Meilleur rang de ta carrière", "Best rank of your career")}</small><strong>${nomRang(E.best)}</strong><span>${L(`${E.S.length} saison${E.S.length > 1 ? "s" : ""} · étape ${E.etapeMax} au plus loin`, `${E.S.length} season${E.S.length > 1 ? "s" : ""} · step ${E.etapeMax} at best`)}</span></div></div>
       <h3 class="ar-sec">${L("Tes îles", "Your isles")}</h3><div class="ar-iles">${[...E.S].reverse().map(s => { const m = s.I.M, fini = s.k < I.k; return `<div class="ar-ilot" style="--c1:${m[5]};--c3:${m[7]};--mer:${m[8]}">
         <svg viewBox="0 0 360 250" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${sceneIle(m)}</svg><div class="ar-ilot-txt"><small>${L("Saison", "Season")} ${s.k} · ${fini ? L("terminée", "finished") : L("en cours", "ongoing")}</small><b>${s.I.nom}</b>
-        <span>${Math.min(NB_ETAPES, s.etape)}/30 ${L("étapes", "steps")} · ${s.M.filter(x => x.ok).length}/6 missions</span></div><div class="ar-ilot-emb">${embleme(s.idx, "rg-xs")}<small>${nomRang(s.idx, s.pr)}</small></div></div>`; }).join("")}
+        <span>${Math.min(NB_ETAPES, s.etape)}/30 ${L("étapes", "steps")} · ${s.M.filter(x => x.ok).length}/6 missions · ${s.B.G.filter(g => g.ko).length}/6 ${L("gardiens", "guardians")}${s.B.F.ko ? " · " + L("boss vaincu", "boss defeated") : ""}</span></div><div class="ar-ilot-emb">${embleme(s.idx, "rg-xs")}<small>${nomRang(s.idx, s.pr)}</small></div></div>`; }).join("")}
         <div class="ar-ilot suivante"><div class="ar-ilot-txt"><small>${L("Prochaine île", "Next isle")} · ${L(`dans ${I.reste} jour${I.reste > 1 ? "s" : ""}`, `in ${I.reste} day${I.reste > 1 ? "s" : ""}`)}</small><b>${infoSaison(I.k + 1).nom}</b><span>${L("Nouveau décor, nouvelles missions, nouvelle tenue à gagner.", "New scenery, new missions, a new outfit to win.")}</span></div><div class="ar-ilot-emb">${icoRg("verrou")}</div></div></div>`
   };
   outil(L("Ligue et saison", "League and season"), L("Monte de rang, explore l’île de la saison et gagne des récompenses pour ton personnage.", "Climb the ranks, explore the season’s isle and win rewards for your character."),
     `<div class="arene" style="--m1:${M[5]};--m2:${M[6]};--m3:${M[7]}">${tete}${onglets}<div class="ar-vue" id="arVue" role="tabpanel">${(vues[arVue] || vues.ligue)()}</div></div>`, () => ecran("menu"));
   brancherArene(c);
+  if (arVue === "boss") animerCombat(c);
+  if (typeof brancherAventure === "function") brancherAventure();
   // la carte s'ouvre centrée sur ton personnage
   if (arVue === "ile") requestAnimationFrame(() => { const C = $("arCadre"); if (C) C.scrollTop = posEt(Math.min(NB_ETAPES, c.etape))[1] / HC * C.scrollHeight - C.clientHeight / 2; });
 }
@@ -308,8 +395,8 @@ function brancherArene(c) {
   // le grand emblème s'incline au doigt, comme les badges
   const em = $("arEmb"); if (em && !matchMedia("(prefers-reduced-motion: reduce)").matches) { em.onpointermove = e => { const r = em.getBoundingClientRect(); em.style.transform = `perspective(500px) rotateX(${((.5 - (e.clientY - r.top) / r.height) * 30).toFixed(1)}deg) rotateY(${(((e.clientX - r.left) / r.width - .5) * 40).toFixed(1)}deg)`; }; em.onpointerleave = () => em.style.transform = ""; }
 }
-const nomRecomp = (k, r) => r.t === "art" ? L(article(r.id)[2], article(r.id)[3]) : r.t === "coffre" ? L(`Coffre de ${r.n} ◆`, `${r.n} ◆ chest`) : `${r.n} ◆`;
-const visuelRecomp = (k, r) => { const A = r.id && article(r.id), c = A ? (typeof A[5] === "string" && A[5][0] === "#" ? A[5] : A[6] && A[6][0] === "#" ? A[6] : infoSaison(k).M[5]) : r.t === "coffre" ? "#F5B301" : "#38BDF8";
+const nomRecomp = (k, r) => r.t === "art" ? L(article(r.id)[2], article(r.id)[3]) : r.t === "coffre" ? L(`Coffre ${RARETES[r.rar][1].toLowerCase()} · ${r.n} ◆`, `${RARETES[r.rar][2]} chest · ${r.n} ◆`) : `${r.n} ◆`;
+const visuelRecomp = (k, r) => { const A = r.id && article(r.id), c = A ? (typeof A[5] === "string" && A[5][0] === "#" ? A[5] : A[6] && A[6][0] === "#" ? A[6] : infoSaison(k).M[5]) : r.t === "coffre" ? RARETES[r.rar][3] : "#38BDF8";
   return `<div class="ar-recomp ${r.t}" style="--c:${c}">${icoRg(r.t === "art" ? (A[1] === "titre" ? "titre" : A[1]) : r.t)}</div>`; };
 function marquerOuvert(k, l) { const P = lireJSON("passVu", {}); P[k] = [...new Set([...(P[k] || []), ...l])].sort((a, b) => a - b); stocker("passVu", JSON.stringify(P)); }
 function equiper(id) { const a = lireAvatar(), B = lireBoutique(); mettre(id, a, B, true); ecrireProfil("avatar", a); stocker("boutique", JSON.stringify(B)); }
@@ -320,7 +407,9 @@ function feuilleEtape(c, e) {
       <small>${A ? L(R[1], R[2]) + " · " + L({ titre: "Titre", aura: "Aura", bas: "Bas", mur: "Mur du home gym", chaus: "Chaussures", tee: "Haut", sol: "Sol du home gym", acc: "Accessoire", obj: "Objet du home gym" }[A[1]], { titre: "Title", aura: "Aura", bas: "Bottoms", mur: "Home gym wall", chaus: "Shoes", tee: "Top", sol: "Home gym floor", acc: "Accessory", obj: "Home gym item" }[A[1]]) : L("À dépenser dans la boutique de l’onglet Moi", "To spend in the Me tab shop")}</small></div>
     <p class="sh-aide">${!ok ? L(`Encore ${fmt(e * ETAPE_XP - c.xp)} XP de saison pour l’atteindre.`, `${fmt(e * ETAPE_XP - c.xp)} more season XP to reach it.`) : ouvert ? L("Récompense récupérée.", "Reward collected.") : L("Étape atteinte : ouvre ta récompense !", "Step reached: open your reward!")}</p>
     ${ok && !ouvert ? `<button class="primary" id="arOuvrir">${L("Ouvrir", "Open")}</button>` : ""}${ok && A ? `<button class="toggle${porte(r.id) ? "" : " contour"}" id="arMettre"${porte(r.id) ? " disabled" : ""}>${porte(r.id) ? "✓ " + L("Équipé", "Equipped") : L("Équiper maintenant", "Equip now")}</button>` : ""}`);
-  if ($("arOuvrir")) $("arOuvrir").onclick = () => { marquerOuvert(c.k, [e]); $("arF").classList.replace("ferme", "ouvre"); (r.t === "pieces" ? SON_RG.etape : SON_RG.coffre)(); $("arOuvrir").remove(); setTimeout(() => ouvrirArene(), 1400); };
+  if ($("arOuvrir")) $("arOuvrir").onclick = () => { marquerOuvert(c.k, [e]);
+    if (r.t === "coffre") { fermerFeuille(); return ouvrirCoffre({ rar: r.rar, n: r.n, sur: L("Étape", "Step") + " " + e + " · " + c.I.nom, apres: () => ouvrirArene() }); }
+    $("arF").classList.replace("ferme", "ouvre"); (r.t === "pieces" ? SON_RG.etape : SON_RG.coffre)(); $("arOuvrir").remove(); setTimeout(() => ouvrirArene(), 1400); };
   if ($("arMettre")) $("arMettre").onclick = () => { equiper(r.id); SON_RG.etape(); fermerFeuille(); if (typeof majVitalite === "function") majVitalite(); ouvrirArene(); };
 }
 // « Tout ouvrir » : les récompenses apparaissent une à une, avec un son qui monte
@@ -334,11 +423,55 @@ function ouvrirButin(c, l) {
   const ok = $("rgOk"); if (ok) ok.addEventListener("click", () => setTimeout(() => ouvrirArene(), 340));
 }
 
+/* --- Écran du combat : l'ennemi de la semaine dans le décor de l'île, sa barre de vie, la route des gardiens jusqu'au boss --- */
+const lireCombats = k => lireJSON("bossVu", {})[k] || { d: {}, pris: [] };
+const bossAVoir = c => { const g = ennemi(c), V = lireCombats(c.k); return V.d[g.w] === undefined || g.d > V.d[g.w] || [...c.B.G, c.B.F].some(x => x.ko && !V.pris.includes(x.w)); };
+function vueBoss(c) {
+  const M = c.I.M, g = ennemi(c), V = lireCombats(c.k), avant = Math.min(V.d[g.w] ?? 0, g.d), w = semaineDe(c.I), jours = Math.max(0, numJ(g.f) - numJ(jourCle()) + 1);
+  const pc = d => Math.max(0, (g.pv - d) / g.pv * 100), tuile = x => { const etat = x.ko ? "ko" : x.w === g.w ? "ici" : x.f < jourCle() ? "fui" : "ombre", pr = x.ko && !V.pris.includes(x.w);
+    return `<button class="ar-tuile ${etat}${x.boss ? " grand" : ""}${pr ? " pret" : ""}" data-gard="${x.w}" aria-label="${nomEnnemi(M, x)} · ${{ ko: L("vaincu", "defeated"), ici: L("en cours", "current"), fui: L("enfui", "escaped"), ombre: L("à venir", "upcoming") }[etat]}${pr ? " · " + L("coffre à ouvrir", "chest to open") : ""}">
+      ${bossSvg(M, x.boss, x.ko ? "ko" : etat === "ombre" ? "ombre" : "")}<small>${x.boss ? "Boss" : L("Sem. ", "Wk ") + x.w}</small>${pr ? `<i class="ar-tuile-cf" style="--rar:${RARETES[x.rar][3]}">${icoRg("coffre")}</i>` : x.ko ? `<i class="ar-tuile-ok">${icoRg("ok")}</i>` : ""}</button>`; };
+  return `<div class="ar-bloc ar-boss${g.boss ? " final" : ""}" style="--c1:${M[5]};--c2:${M[6]}">
+      <div class="ar-arene-b"><svg class="ar-fond-b" viewBox="0 0 360 250" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${sceneIle(M)}</svg><div class="ar-bete${V.d[g.w] === undefined ? " arrive" : ""}" id="arBete">${bossSvg(M, g.boss, g.ko && avant >= g.pv ? "ko" : "")}</div><div class="ar-degats" id="arDeg" aria-live="polite"></div></div>
+      <div class="ar-pv"><div><small>${g.boss ? L("Boss de l’île · semaines 7 et 8", "Isle boss · weeks 7 and 8") : L(`Gardien · semaine ${w}/6`, `Guardian · week ${w}/6`)}</small><b>${nomEnnemi(M, g)}</b></div><span id="arPvTxt">${Math.round(g.pv - avant)}/${g.pv} ${L("PV", "HP")}</span></div>
+      <div class="ar-pvb" role="progressbar" aria-label="${L("Points de vie", "Hit points")}" aria-valuenow="${Math.round(g.pv - g.d)}" aria-valuemin="0" aria-valuemax="${g.pv}"><i class="ar-pv-trace" id="arPvT" style="width:${pc(avant)}%"></i><i class="ar-pv-vie" id="arPv" style="width:${pc(avant)}%"></i></div>
+      <p class="ar-aide">${g.ko ? L(`Vaincu ! +${g.boss ? 300 : 100} XP de saison et un coffre ${RARETES[g.rar][1].toLowerCase()}.`, `Defeated! +${g.boss ? 300 : 100} season XP and a ${RARETES[g.rar][2].toLowerCase()} chest.`) : L(`${fmt(g.d)} dégâts infligés · encore ${jours} jour${jours > 1 ? "s" : ""} pour le vaincre.`, `${fmt(g.d)} damage dealt · ${jours} day${jours > 1 ? "s" : ""} left to defeat it.`)}</p></div>
+    <div class="ar-bloc"><h3>${L("La route du boss", "The road to the boss")} · ${c.B.G.filter(x => x.ko).length}/6</h3><div class="ar-route">${[...c.B.G, c.B.F].map(tuile).join("")}</div>
+      <p class="ar-aide">${L(`Chaque gardien vaincu retire 75 PV au boss (${fmt(c.B.F.pv)} PV pour l’instant).`, `Each guardian defeated removes 75 HP from the boss (${fmt(c.B.F.pv)} HP for now).`)}</p></div>
+    <div class="ar-bloc"><h3>${L("Comment frapper", "How to hit")}</h3><ul class="ar-regles"><li><b>${L("Séance", "Workout")}</b><span>${L("ses XP en dégâts", "its XP as damage")}</span></li><li><b>${L("Par jour", "Per day")}</b><span>${L(`${DEGATS_JOUR} dégâts au plus : le repos ne coûte rien`, `${DEGATS_JOUR} damage at most: rest costs nothing`)}</span></li>
+      <li><b>${L("Défi réussi", "Challenge done")}</b><span>${L("50 dégâts", "50 damage")}</span></li><li><b>${L("Gardien K.O.", "Guardian K.O.")}</b><span>${L("+100 XP de saison, coffre rare à légendaire", "+100 season XP, rare to legendary chest")}</span></li><li><b>${L("Boss K.O.", "Boss K.O.")}</b><span>${L(`+300 XP, coffre légendaire, titre « ${BOSS[M[0]][4]} » et son trophée`, `+300 XP, legendary chest, “${BOSS[M[0]][5]}” title and its trophy`)}</span></li></ul></div>`;
+}
+// à l'ouverture : l'ennemi apparaît (rugissement) ou encaisse les dégâts gagnés depuis la dernière visite, puis K.O. éventuel
+function animerCombat(c) {
+  const g = ennemi(c), P = lireJSON("bossVu", {}), V = P[c.k] = P[c.k] || { d: {}, pris: [] }, avant = Math.min(V.d[g.w] ?? 0, g.d), neuf = V.d[g.w] === undefined, calme = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  V.d[g.w] = g.d; stocker("bossVu", JSON.stringify(P));
+  document.querySelectorAll("[data-gard]").forEach(b => b.onclick = () => { const x = b.dataset.gard === "7" ? c.B.F : c.B.G[b.dataset.gard - 1]; if (x.ko && !V.pris.includes(x.w)) prendreCoffre(c, x); else feuilleGardien(c, x); });
+  if (neuf && !g.ko) setTimeout(SON_RG.rugit, 300);
+  if (g.d <= avant) return;
+  const coups = Math.min(4, Math.ceil((g.d - avant) / 60)), pas = (g.d - avant) / coups;
+  for (let k = 1; k <= coups; k++) setTimeout(() => { const d = Math.round(avant + pas * k), B = $("arBete"); if (!B) return;
+    $("arPv").style.width = Math.max(0, (g.pv - d) / g.pv * 100) + "%"; $("arPvTxt").textContent = `${Math.round(g.pv - d)}/${g.pv} ${L("PV", "HP")}`; setTimeout(() => $("arPvT") && ($("arPvT").style.width = $("arPv").style.width), 450);
+    $("arDeg").insertAdjacentHTML("beforeend", `<b style="--x:${(k * 37) % 60 - 30}px">−${Math.round(pas)}</b>`); B.classList.remove("touche"); void B.offsetWidth; B.classList.add("touche"); SON_RG.coup(k === coups);
+    if (k === coups && g.ko) setTimeout(() => { B.innerHTML = bossSvg(c.I.M, g.boss, "ko"); B.classList.add("tombe"); SON_RG.ko(); setTimeout(() => !$("rgFete") && prendreCoffre(c, g, true), 1300); }, 500);
+  }, (calme ? 100 : 650) + k * (calme ? 100 : 520));
+}
+function prendreCoffre(c, x, ko) {
+  const P = lireJSON("bossVu", {}), V = P[c.k] = P[c.k] || { d: {}, pris: [] }; if (V.pris.includes(x.w)) return;
+  V.pris.push(x.w); stocker("bossVu", JSON.stringify(P));
+  ouvrirCoffre({ rar: x.rar, n: RARETES[x.rar][4], sur: (ko ? "K.O. ! " : "") + nomEnnemi(c.I.M, x), apres: () => ouvrirArene("boss") });
+}
+function feuilleGardien(c, x) {
+  SON_RG.tap();
+  ouvrirFeuilleInfo(nomEnnemi(c.I.M, x), `<div class="ar-fiche-b" style="--c1:${c.I.M[5]}">${bossSvg(c.I.M, x.boss, x.ko ? "ko" : x.l > jourCle() ? "ombre" : "")}</div>
+    <p class="sh-aide">${x.boss ? L(`Boss de l’île, du ${dateCourte(x.l)} au ${dateCourte(x.f)} · ${x.pv} PV`, `Isle boss, ${dateCourte(x.l)} to ${dateCourte(x.f)} · ${x.pv} HP`) : L(`Gardien de la semaine ${x.w}, du ${dateCourte(x.l)} au ${dateCourte(x.f)} · ${x.pv} PV`, `Week ${x.w} guardian, ${dateCourte(x.l)} to ${dateCourte(x.f)} · ${x.pv} HP`)}<br>
+    ${x.ko ? L("Vaincu.", "Defeated.") : x.l > jourCle() ? L("Il n’est pas encore arrivé.", "Not arrived yet.") : x.f < jourCle() ? L(`S’est enfui avec ${x.pv - x.d} PV.`, `Escaped with ${x.pv - x.d} HP.`) : L(`${x.d} dégâts infligés.`, `${x.d} damage dealt.`)} ${L("Coffre :", "Chest:")} ${L(RARETES[x.rar][1], RARETES[x.rar][2]).toLowerCase()}.</p>`);
+}
+
 /* --- Accueil, fin de séance, Moi et Mes progrès --- */
 const miniRang = () => { const c = etatJeu().cur; return `<span class="niv-ligue" aria-hidden="true">${embleme(c.idx, "rg-xs")}</span>`; };
 function banniereSaison() {
-  const c = etatJeu().cur, n = aOuvrir(c).length; if (!n) return "";
-  return `<button class="ar-banniere" id="arBan" style="--c1:${c.I.M[5]};--c3:${c.I.M[7]}">${icoRg("coffre")}<span><b>${L(`${n} récompense${n > 1 ? "s" : ""} t’attend${n > 1 ? "ent" : ""}`, `${n} reward${n > 1 ? "s" : ""} waiting`)}</b><small>${c.I.nom} · ${L("étape", "step")} ${Math.min(NB_ETAPES, c.etape)}/30</small></span>›</button>`;
+  const c = etatJeu().cur, V = lireCombats(c.k), n = aOuvrir(c).length + [...c.B.G, c.B.F].filter(x => x.ko && !V.pris.includes(x.w)).length, f = typeof banniereFete === "function" ? banniereFete() : ""; if (!n) return f;
+  return `<button class="ar-banniere" id="arBan" style="--c1:${c.I.M[5]};--c3:${c.I.M[7]}">${icoRg("coffre")}<span><b>${L(`${n} récompense${n > 1 ? "s" : ""} t’attend${n > 1 ? "ent" : ""}`, `${n} reward${n > 1 ? "s" : ""} waiting`)}</b><small>${c.I.nom} · ${L("étape", "step")} ${Math.min(NB_ETAPES, c.etape)}/30</small></span>›</button>` + f;
 }
 function carteLigue() {
   const c = etatJeu().cur;
@@ -353,7 +486,9 @@ function blocLigue(av, h) {
   const pctR = SEUILS_PR[b.idx + 1] ? Math.round((b.pr - SEUILS_PR[b.idx]) / (SEUILS_PR[b.idx + 1] - SEUILS_PR[b.idx]) * 100) : 100;
   return `<button class="nouveau-trophee rg-gain" data-arene="ligue" style="--c:${G[3]}">${embleme(b.idx, "rg-xs")}<div><small>+${dPr} PR${b.idx > a.idx ? " · " + L("promotion !", "promoted!") : ""}</small><b>${L("Ligue", "League")} ${nomRang(b.idx, b.pr)}</b><span class="ar-barre"><i style="width:${Math.max(4, pctR)}%"></i></span></div></button>`
     + (dEt > 0 ? `<button class="nouveau-trophee rg-gain" data-arene="ile" style="--c:${b.I.M[5]}"><b class="xp-rond ok" style="background:${b.I.M[5]}">${icoRg("ile")}</b><div><small>+${dEt} ${L(dEt > 1 ? "étapes" : "étape", dEt > 1 ? "steps" : "step")} · ${b.I.nom}</small><b>${L("Étape", "Step")} ${Math.min(NB_ETAPES, b.etape)}/30</b><span>${L("Touche pour ouvrir tes récompenses", "Tap to open your rewards")}</span></div></button>` : "")
-    + mis.map(m => `<div class="nouveau-trophee"><b class="xp-rond ok">${icoRg("mission")}</b><div><small>${L("Mission réussie · +150 XP de saison", "Mission complete · +150 season XP")}</small><b>${L(m.fr, m.en)}</b></div></div>`).join("");
+    + ((ga, gb) => gb.w === ga.w && gb.d > ga.d ? `<button class="nouveau-trophee rg-gain" data-arene="boss" style="--c:${gb.ko ? "#34D399" : "#E11D48"}"><b class="xp-rond ok" style="background:${gb.ko ? "#059669" : "#BE123C"}">${icoRg("boss")}</b><div><small>${gb.ko ? L("K.O. ! Coffre à ouvrir", "K.O.! Chest to open") : L(`−${gb.d - ga.d} PV · reste ${gb.pv - gb.d}`, `−${gb.d - ga.d} HP · ${gb.pv - gb.d} left`)}</small><b>${nomEnnemi(b.I.M, gb)}</b><span class="ar-barre ar-pvmini"><i style="width:${Math.max(2, (gb.pv - gb.d) / gb.pv * 100)}%"></i></span></div></button>` : "")(ennemi(a), ennemi(b))
+    + mis.map(m => `<div class="nouveau-trophee"><b class="xp-rond ok">${icoRg("mission")}</b><div><small>${L("Mission réussie · +150 XP de saison", "Mission complete · +150 season XP")}</small><b>${L(m.fr, m.en)}</b></div></div>`).join("")
+    + (typeof blocAventure === "function" ? blocAventure(av, h) : "");
 }
 // à l'arrivée sur l'accueil : présente une nouvelle île (avec le bilan de la précédente), ou fête une montée de rang pas encore vue
 function verifierSaison() {
@@ -376,3 +511,5 @@ function presenterIle(c, prec) {
 }
 // les boutons « data-arene » (fin de séance, Mes progrès, Moi) ouvrent l'écran sur le bon rayon
 document.addEventListener("click", e => { const b = e.target.closest("[data-arene]"); if (b) { e.stopPropagation(); ouvrirArene(b.dataset.arene); } }, true);
+// en dernier : les articles des îles ont besoin des boss et des dessins déclarés plus haut
+assurerIles();
