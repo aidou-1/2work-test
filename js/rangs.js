@@ -56,22 +56,30 @@ function calcSaison(k, h, base, tr) {
   return { k, I, s, xp, etape: Math.floor(xp / ETAPE_XP), base, gain, pr: base + gain, idx: rangDe(base + gain), M, badges };
 }
 let RGC = { cle: "", v: null };
-function etatJeu(h = lireHist()) {
-  const der = h[h.length - 1], tr = lire("trophees") || "", cle = [h.length, der ? der.j + der.s + der.m : "", jourCle(), tr.length].join("|");
+// saisons finies : leur bilan est figé dans « saisonsFinies », pour que l'historique raccourci (3000 séances au plus) ne retire jamais un rang ni une récompense
+function etatJeu(h = histLu()) {
+  assurerIles();
+  const der = h[h.length - 1], tr = lire("trophees") || "", cle = [h.length, der ? der.j + der.s + der.m : "", h.reduce((t, x) => t + (x.s || 0), 0), jourCle(), tr.length, lire("saisonsFinies") || ""].join("|");
   if (RGC.cle === cle) return RGC.v;
-  const T = lireJSON("trophees", {}), S = []; let base = 0;
-  for (let k = 1; k <= kCourant(); k++) { const c = calcSaison(k, h, base, T); S.push(c); base = SEUILS_PR[Math.max(0, c.idx - 6)]; }
+  const T = lireJSON("trophees", {}), F = lireJSON("saisonsFinies", {}), kc = kCourant(), S = []; let base = 0, figer = false;
+  for (let k = 1; k <= kc; k++) {
+    const c = calcSaison(k, h, base, T), f = F[k];
+    if (f) { c.xp = Math.max(c.xp, f.xp); c.etape = Math.floor(c.xp / ETAPE_XP); c.pr = Math.max(c.pr, f.pr); c.idx = rangDe(c.pr); }
+    if (k < kc && h.length && (!f || f.xp < c.xp || f.pr < c.pr)) { F[k] = { xp: c.xp, pr: c.pr }; figer = true; }
+    S.push(c); base = SEUILS_PR[Math.max(0, c.idx - 6)];
+  }
+  if (figer) stocker("saisonsFinies", JSON.stringify(F));
   RGC = { cle, v: { S, cur: S[S.length - 1], best: Math.max(...S.map(c => c.idx)), etapeMax: Math.max(...S.map(c => c.etape)) } };
   return RGC.v;
 }
 
-/* --- Récompenses de l'île : article aux étapes clés, coffre toutes les 5 étapes, ◆ sinon ; au-delà de 30, un coffre de 25 ◆ tous les 300 XP --- */
+/* --- Récompenses de l'île : article aux étapes clés, coffre toutes les 5 étapes, ◆ sinon ; au-delà de 30, un coffre de 15 ◆ tous les 300 XP --- */
 const ETAPES_ART = { 3: "titre", 7: "aura", 9: "bas", 12: "mur", 14: "chaus", 18: "tee", 21: "sol", 24: "acc", 27: "titre2", 30: "relique" };
-const coffre = (k, e) => 80 + (((k * 73856093) ^ (e * 19349663)) >>> 0) % 5 * 20;
-const recompense = (k, e) => ETAPES_ART[e] ? { t: "art", id: "S" + k + "_" + ETAPES_ART[e] } : e % 5 === 0 ? { t: "coffre", n: coffre(k, e) } : { t: "pieces", n: 10 + e * 2 };
+const coffre = (k, e) => 40 + (((k * 73856093) ^ (e * 19349663)) >>> 0) % 5 * 10;
+const recompense = (k, e) => ETAPES_ART[e] ? { t: "art", id: "S" + k + "_" + ETAPES_ART[e] } : e % 5 === 0 ? { t: "coffre", n: coffre(k, e) } : { t: "pieces", n: 5 + e };
 const bonusFin = c => c.xp > NB_ETAPES * ETAPE_XP ? Math.floor((c.xp - NB_ETAPES * ETAPE_XP) / 300) : 0;
-function piecesIle(h = lireHist()) {
-  return etatJeu(h).S.reduce((t, c) => { for (let e = 1; e <= Math.min(NB_ETAPES, c.etape); e++) { const r = recompense(c.k, e); if (r.n) t += r.n; } return t + bonusFin(c) * 25; }, 0);
+function piecesIle(h = histLu()) {
+  return etatJeu(h).S.reduce((t, c) => { for (let e = 1; e <= Math.min(NB_ETAPES, c.etape); e++) { const r = recompense(c.k, e); if (r.n) t += r.n; } return t + bonusFin(c) * 15; }, 0);
 }
 // les articles de chaque île, créés pour toutes les saisons jusqu'à la saison en cours (ils restent à toi pour toujours)
 function articlesIle(k) {
@@ -79,7 +87,7 @@ function articlesIle(k) {
   const A = [[p + "titre", "titre", tf + n, te + n, "x", c1], [p + "aura", "aura", ...nom("Aura", "aura"), "x", c1], [p + "bas", "bas", ...nom("Short", "shorts"), "x", c3, k % 2], [p + "mur", "mur", ...nom("Mur", "wall"), "x", k % 2 ? "neon" : "uni", c3, c1],
     [p + "chaus", "chaus", ...nom("Baskets", "trainers"), "x", c1, c2], [p + "tee", "tee", ...nom("Maillot", "jersey"), "x", c1, k % 3, 2], [p + "sol", "sol", ...nom("Sol", "floor"), "x", "dalles", c3, c1],
     [p + "acc", "acc", ...nom("Bandeau", "headband"), "x", "bandeau", c1], [p + "titre2", "titre", "Conquérant " + de + n, en + " conqueror" + n, "x", c2], [p + "relique", "obj", ...nom("Relique", "relic"), "x", 1]];
-  A.forEach(x => { x.saison = k; x.etape = +Object.keys(ETAPES_ART).find(e => p + ETAPES_ART[e] === x[0]); EXPLOITS[x[0]] = [I.M[1] + " · étape " + x.etape, I.M[2] + " · step " + x.etape, h => { const c = etatJeu(h).S[k - 1]; return !!c && c.etape >= x.etape; }]; });
+  A.forEach(x => { x.saison = k; x.etape = +Object.keys(ETAPES_ART).find(e => p + ETAPES_ART[e] === x[0]); EXPLOITS[x[0]] = [I.M[1] + n + " · étape " + x.etape, I.M[2] + n + " · step " + x.etape, h => { const c = etatJeu(h).S[k - 1]; return !!c && c.etape >= x.etape; }]; });
   // relique : cristal flottant sur un socle, à la couleur de l'île, au premier plan à gauche
   OBJETS[p + "relique"] = `<g transform="translate(8 0)"><ellipse cx="34" cy="290" rx="26" ry="5" fill="#000" opacity=".3"/><path d="M14 262h40l-4 26H18z" fill="${c3}"/><rect x="10" y="256" width="48" height="8" rx="3" fill="${melange(c3, "#FFFFFF", .25)}"/>
     <ellipse cx="34" cy="226" rx="20" ry="20" fill="${c1}" opacity=".25"/><path d="M34 200l12 18-12 26-12-26z" fill="${c1}" stroke="${c2}" stroke-width="1.5" stroke-linejoin="round"/><path d="M34 200v44M22 218h24" stroke="${c2}" stroke-width="1" opacity=".7"/><path d="M28 210l6-8 3 6z" fill="#fff" opacity=".7"/></g>`;
@@ -91,11 +99,13 @@ const RECOMP_LIGUE = [[3, ["L1", "titre", "Argent", "Silver", "x", "#B8C2D0"]], 
   [12, ["L4c", "chaus", "Baskets diamant", "Diamond trainers", "x", "#60A5FA", "#F8FAFC"]], [15, ["L5", "titre", "Titane", "Titanium", "x", "#C9F26B"]], [15, ["L5a", "aura", "Aura de titane", "Titanium aura", "x", "#C9F26B"]],
   [15, ["L5m", "mur", "Hangar titane", "Titanium hangar", "x", "neon", "#141619", "#C9F26B"]], [18, ["L6", "titre", "Légende", "Legend", "x", "#F43F5E"]], [18, ["L6a", "aura", "Aura de légende", "Legend aura", "x", "#F43F5E"]],
   [18, ["L6t", "tee", "Armure de légende", "Legend armour", "x", "#4C0519", 2, 2]], [18, ["L6s", "sol", "Arène de légende", "Legend arena", "x", "dalles", "#111827", "#BE123C"]]];
-RECOMP_LIGUE.forEach(([i, x]) => { x.ligue = i; ARTICLES.push(x); EXPLOITS[x[0]] = ["Rang " + nomRangFR(i), "Reach " + LIGUES[ligueDe(i)][2], h => etatJeu(h).best >= i]; });
-function nomRangFR(i) { return LIGUES[ligueDe(i)][1] + (i >= 18 ? "" : " " + ["III", "II", "I"][i % 3]); }
+RECOMP_LIGUE.forEach(([i, x]) => { x.ligue = i; ARTICLES.push(x); EXPLOITS[x[0]] = ["Atteindre " + LIGUES[ligueDe(i)][1], "Reach " + LIGUES[ligueDe(i)][2], h => etatJeu(h).best >= i]; });
 ARTICLES.push(["P1", "titre", "Pionnier", "Pioneer", "x", "#94A3B8"]); EXPLOITS.P1 = ["Une séance avant la saison 1", "A workout before season 1", h => h.some(x => x.j < SAISON0)];
-for (let k = 1; k <= kCourant(); k++) ARTICLES.push(...articlesIle(k));
-const articleVisible = (x, B) => !x.saison || x.saison === kCourant() || possede(x[0], B);   // la boutique ne montre que l'île en cours et ce que tu as déjà gagné
+// articles des îles créés à la demande : si l'appli reste ouverte au changement de saison, la nouvelle île a aussi les siens
+let kCree = 0;
+function assurerIles() { const kc = kCourant(); while (kCree < kc) ARTICLES.push(...articlesIle(++kCree)); }
+assurerIles();
+const articleVisible = (x, B) => (assurerIles(), !x.saison) || x.saison === kCourant() || possede(x[0], B);   // la boutique ne montre que l'île en cours et ce que tu as déjà gagné
 
 /* --- Badges liés aux ligues et aux îles (js/progres.js) --- */
 TROPHEES.push(["lgOr", "Ligue d’or", "Gold league", "Atteins le rang Or pendant une saison", "Reach Gold rank during a season", 2, "Or", S => etatJeu(S.h).best >= 6],
@@ -165,7 +175,10 @@ function fete({ visuel, sur, titre, texte, c = "#F5B301", fort = false, son = ()
     <div class="rg-scene"><div class="rg-rayons" aria-hidden="true"></div><div class="rg-eclats" aria-hidden="true">${Array.from({ length: 28 }, (_, k) => `<i style="--a:${k * 360 / 28 + (k % 3) * 4}deg;--d:${110 + (k * 37) % 90}px;--k:${k % 7}"></i>`).join("")}</div>
       <div class="rg-visuel">${visuel}</div><small>${sur}</small><h2>${titre}</h2><p>${texte}</p><button class="primary" id="rgOk">${L("Continuer", "Continue")}</button></div><div class="rg-flash" aria-hidden="true"></div></div>`);
   son(); if (!calme) setTimeout(() => $("rgFete") && $("rgFete").classList.add("choc"), 520);
-  $("rgOk").focus({ preventScroll: true }); $("rgOk").onclick = () => { $("rgFete").classList.add("sort"); setTimeout(() => $("rgFete") && $("rgFete").remove(), 320); };
+  const avant = document.activeElement, F = $("rgFete");
+  $("rgOk").focus({ preventScroll: true }); $("rgOk").onclick = () => { F.classList.add("sort"); setTimeout(() => { F.remove(); if (avant && avant.focus && document.contains(avant)) avant.focus({ preventScroll: true }); }, 320); };
+  // Échap ferme ; Tab reste sur le seul bouton de la célébration
+  F.onkeydown = e => { if (e.key === "Escape") $("rgOk").click(); else if (e.key === "Tab") { e.preventDefault(); $("rgOk").focus(); } };
 }
 function feterRang(i, pr, monte) {
   const t = ligueDe(i), nouvelle = monte === "ligue", G = LIGUES[t], R = RECOMP_LIGUE.filter(([j]) => j === i && nouvelle);
@@ -218,8 +231,8 @@ function carteIle(c, ouverts) {
   const deco = pts.slice(1).map(([x, y], e) => e % 2 ? "" : D[0](x > 180 ? x - 72 : x + 72, y + 22, M)).join("");
   const noeud = e => { const [x, y] = pts[e], r = recompense(c.k, e), ok = e <= fait, pret = ok && !ouverts.includes(e), gros = r.t !== "pieces", A = r.id && article(r.id);
     const ic = r.t === "coffre" ? "coffre" : r.t === "pieces" ? "pieces" : A[1] === "titre" ? "titre" : A[1] === "obj" ? "obj" : A[1];
-    return `<g class="ar-n${ok ? " ok" : ""}${pret ? " pret" : ""}${e === fait + 1 ? " suivant" : ""}${gros ? " gros" : ""}" data-et="${e}" transform="translate(${x} ${y})" role="button" tabindex="0" aria-label="${L("Étape", "Step")} ${e}">
-      ${pret ? `<circle r="${gros ? 31 : 25}" class="ar-halo"/>` : ""}<circle r="${gros ? 23 : 18}" class="ar-pastille"/><circle r="${gros ? 23 : 18}" class="ar-bord"/>
+    return `<g class="ar-n${ok ? " ok" : ""}${pret ? " pret" : ""}${e === fait + 1 ? " suivant" : ""}${gros ? " gros" : ""}" data-et="${e}" transform="translate(${x} ${y})" role="button" tabindex="0" aria-label="${L("Étape", "Step")} ${e} · ${nomRecomp(c.k, r)} · ${pret ? L("à ouvrir", "to open") : ok ? L("récupérée", "collected") : L("à atteindre", "to reach")}">
+      <circle r="${gros ? 32 : 26}" fill="transparent"/>${pret ? `<circle r="${gros ? 31 : 25}" class="ar-halo"/>` : ""}<circle r="${gros ? 23 : 18}" class="ar-pastille"/><circle r="${gros ? 23 : 18}" class="ar-bord"/>
       <g transform="translate(${gros ? -11 : -9} ${gros ? -11 : -9}) scale(${gros ? .92 : .75})"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICO_RG[ic]}</svg></g>
       <text y="${gros ? 38 : 32}" text-anchor="middle">${e}</text></g>`; };
   return `<svg class="ar-carte" viewBox="0 0 360 ${HC}" role="group" aria-label="${L("Carte de l’île", "Isle map")} ${c.I.nom}" style="--c1:${c1};--c2:${c2};--c3:${c3}">
@@ -252,7 +265,7 @@ function ouvrirArene(vue) {
       <div class="ar-barre" role="progressbar" aria-label="${L("Vers le rang suivant", "Towards the next rank")}" aria-valuenow="${pctR}" aria-valuemin="0" aria-valuemax="100"><i style="width:${Math.max(4, pctR)}%"></i></div>
       <em>${prochain ? L(`${fmt(dans)} PR avant ${nomRang(c.idx + 1)}`, `${fmt(dans)} RP to ${nomRang(c.idx + 1)}`) : L("Sommet atteint : chaque 500 PR ajoute une étoile.", "Peak reached: every 500 RP adds a star.")}</em></div></div>
     <p class="ar-chrono">${icoRg("temps")} ${L(`Fin de la saison dans ${I.reste} jour${I.reste > 1 ? "s" : ""}`, `Season ends in ${I.reste} day${I.reste > 1 ? "s" : ""}`)} · ${new Date(I.fin + "T12:00").toLocaleDateString(L("fr-FR", "en-GB"), { day: "numeric", month: "long" })}</p>`;
-  const onglets = `<div class="ar-onglets" role="tablist">${rayonsAr().map(([k, t]) => `<button role="tab" data-arv="${k}" aria-selected="${arVue === k}">${icoRg(k)}<span>${t}</span>${k === "ile" && reste ? `<b class="ar-pastille-n">${reste}</b>` : ""}</button>`).join("")}</div>`;
+  const onglets = `<div class="ar-onglets" role="tablist">${rayonsAr().map(([k, t]) => `<button role="tab" data-arv="${k}" aria-selected="${arVue === k}" aria-controls="arVue" tabindex="${arVue === k ? 0 : -1}">${icoRg(k)}<span>${t}</span>${k === "ile" && reste ? `<b class="ar-pastille-n">${reste}</b>` : ""}</button>`).join("")}</div>`;
   const vues = {
     ligue: () => `<div class="ar-bloc"><h3>${L("Gagner des points de rang (PR)", "Earning rank points (RP)")}</h3><ul class="ar-regles">
         <li><b>${L("Séance", "Workout")}</b><span>${L(`ses XP, ${PR_SEANCE} PR au plus`, `its XP, ${PR_SEANCE} RP at most`)}</span></li><li><b>${L("Par jour", "Per day")}</b><span>${L(`${PR_JOUR} PR au plus : ton corps a besoin de repos, en faire plus ne rapporte rien`, `${PR_JOUR} RP at most: your body needs rest, doing more earns nothing`)}</span></li>
@@ -264,7 +277,7 @@ function ouvrirArene(vue) {
       <button class="toggle contour ar-large" id="arNiveau">${L("Niveau, XP et récompenses de palier", "Level, XP and milestone rewards")}</button>`,
     ile: () => `<div class="ar-bloc ar-ile-tete" style="--c1:${M[5]};--c2:${M[6]}"><div><small>${L("Saison", "Season")} ${I.k}</small><h3>${I.nom}</h3><p>${L(M[13], M[14])}</p></div>
         <div class="ar-et"><strong>${etP}<small>/${NB_ETAPES}</small></strong><span>${L("étapes", "steps")}</span></div>
-        <div class="ar-barre"><i style="width:${Math.max(4, pctE)}%"></i></div><em>${c.etape >= NB_ETAPES ? L(`Île conquise ! Coffre bonus de 25 ◆ tous les 300 XP de saison (${bonusFin(c)} gagné${bonusFin(c) > 1 ? "s" : ""}).`, `Isle conquered! A 25 ◆ bonus chest every 300 season XP (${bonusFin(c)} earned).`) : L(`${fmt(c.xp)} XP de saison · encore ${ETAPE_XP - xpE} XP pour l’étape ${etP + 1}`, `${fmt(c.xp)} season XP · ${ETAPE_XP - xpE} XP to step ${etP + 1}`)}</em>
+        <div class="ar-barre"><i style="width:${Math.max(4, pctE)}%"></i></div><em>${c.etape >= NB_ETAPES ? L(`Île conquise ! Coffre bonus de 15 ◆ tous les 300 XP de saison (${bonusFin(c)} gagné${bonusFin(c) > 1 ? "s" : ""}).`, `Isle conquered! A 15 ◆ bonus chest every 300 season XP (${bonusFin(c)} earned).`) : L(`${fmt(c.xp)} XP de saison · encore ${ETAPE_XP - xpE} XP pour l’étape ${etP + 1}`, `${fmt(c.xp)} season XP · ${ETAPE_XP - xpE} XP to step ${etP + 1}`)}</em>
         ${reste ? `<button class="primary ar-tout" id="arTout">${icoRg("coffre")} ${L(`Ouvrir ${reste} récompense${reste > 1 ? "s" : ""}`, `Open ${reste} reward${reste > 1 ? "s" : ""}`)}</button>` : ""}</div>
       <div class="ar-cadre" id="arCadre">${carteIle(c, lireOuverts(c.k))}</div>
       <p class="ar-aide">${L("XP de saison : les XP de tes séances et de tes défis de la semaine, + 40 par badge gagné pendant la saison, + 150 par mission réussie. Une étape tous les 100 XP. Touche une étape pour voir sa récompense.", "Season XP: the XP of your workouts and weekly challenges, + 40 per badge earned during the season, + 150 per mission completed. One step every 100 XP. Tap a step to see its reward.")}</p>`,
@@ -279,20 +292,21 @@ function ouvrirArene(vue) {
         <div class="ar-ilot suivante"><div class="ar-ilot-txt"><small>${L("Prochaine île", "Next isle")} · ${L(`dans ${I.reste} jour${I.reste > 1 ? "s" : ""}`, `in ${I.reste} day${I.reste > 1 ? "s" : ""}`)}</small><b>${infoSaison(I.k + 1).nom}</b><span>${L("Nouveau décor, nouvelles missions, nouvelle tenue à gagner.", "New scenery, new missions, a new outfit to win.")}</span></div><div class="ar-ilot-emb">${icoRg("verrou")}</div></div></div>`
   };
   outil(L("Ligue et saison", "League and season"), L("Monte de rang, explore l’île de la saison et gagne des récompenses pour ton personnage.", "Climb the ranks, explore the season’s isle and win rewards for your character."),
-    `<div class="arene" style="--m1:${M[5]};--m2:${M[6]};--m3:${M[7]}">${tete}${onglets}<div class="ar-vue">${(vues[arVue] || vues.ligue)()}</div></div>`, () => ecran("menu"));
+    `<div class="arene" style="--m1:${M[5]};--m2:${M[6]};--m3:${M[7]}">${tete}${onglets}<div class="ar-vue" id="arVue" role="tabpanel">${(vues[arVue] || vues.ligue)()}</div></div>`, () => ecran("menu"));
   brancherArene(c);
   // la carte s'ouvre centrée sur ton personnage
   if (arVue === "ile") requestAnimationFrame(() => { const C = $("arCadre"); if (C) C.scrollTop = posEt(Math.min(NB_ETAPES, c.etape))[1] / HC * C.scrollHeight - C.clientHeight / 2; });
 }
 function brancherArene(c) {
   const Z = $("oCorps");
-  Z.querySelectorAll("[data-arv]").forEach(b => b.onclick = () => { SON_RG.tap(); arVue = b.dataset.arv; ouvrirArene(); });
+  Z.querySelectorAll("[data-arv]").forEach((b, i, T) => { b.onclick = () => { SON_RG.tap(); arVue = b.dataset.arv; ouvrirArene(); Z.querySelector(`[data-arv="${arVue}"]`).focus(); };
+    b.onkeydown = e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); T[(i + d + T.length) % T.length].click(); } }; });
   if ($("arNiveau")) $("arNiveau").onclick = ouvrirNiveau;
   if ($("arBadges")) $("arBadges").onclick = ouvrirProgres;
   if ($("arTout")) $("arTout").onclick = () => ouvrirButin(c, aOuvrir(c));
   Z.querySelectorAll("[data-et]").forEach(n => { n.onclick = () => feuilleEtape(c, +n.dataset.et); n.onkeydown = e => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), feuilleEtape(c, +n.dataset.et)); });
   // le grand emblème s'incline au doigt, comme les badges
-  const em = $("arEmb"); if (em) { em.onpointermove = e => { const r = em.getBoundingClientRect(); em.style.transform = `perspective(500px) rotateX(${((.5 - (e.clientY - r.top) / r.height) * 30).toFixed(1)}deg) rotateY(${(((e.clientX - r.left) / r.width - .5) * 40).toFixed(1)}deg)`; }; em.onpointerleave = () => em.style.transform = ""; }
+  const em = $("arEmb"); if (em && !matchMedia("(prefers-reduced-motion: reduce)").matches) { em.onpointermove = e => { const r = em.getBoundingClientRect(); em.style.transform = `perspective(500px) rotateX(${((.5 - (e.clientY - r.top) / r.height) * 30).toFixed(1)}deg) rotateY(${(((e.clientX - r.left) / r.width - .5) * 40).toFixed(1)}deg)`; }; em.onpointerleave = () => em.style.transform = ""; }
 }
 const nomRecomp = (k, r) => r.t === "art" ? L(article(r.id)[2], article(r.id)[3]) : r.t === "coffre" ? L(`Coffre de ${r.n} ◆`, `${r.n} ◆ chest`) : `${r.n} ◆`;
 const visuelRecomp = (k, r) => { const A = r.id && article(r.id), c = A ? (typeof A[5] === "string" && A[5][0] === "#" ? A[5] : A[6] && A[6][0] === "#" ? A[6] : infoSaison(k).M[5]) : r.t === "coffre" ? "#F5B301" : "#38BDF8";
@@ -313,9 +327,9 @@ function feuilleEtape(c, e) {
 function ouvrirButin(c, l) {
   if (!l.length) return; marquerOuvert(c.k, l);
   const total = l.reduce((t, e) => t + (recompense(c.k, e).n || 0), 0), arts = l.map(e => recompense(c.k, e)).filter(r => r.t === "art");
-  fete({ visuel: `<div class="ar-butin">${l.slice(0, 24).map((e, k) => { const r = recompense(c.k, e); return `<div style="--k:${k}">${visuelRecomp(c.k, r)}<small>${r.n ? r.n + " ◆" : L("Étape", "Step") + " " + e}</small></div>`; }).join("")}</div>`, c: c.I.M[5],
+  fete({ visuel: `<div class="ar-butin">${l.map((e, k) => { const r = recompense(c.k, e); return `<div style="--k:${k}">${visuelRecomp(c.k, r)}<small>${r.n ? r.n + " ◆" : L("Étape", "Step") + " " + e}</small></div>`; }).join("")}</div>`, c: c.I.M[5],
     sur: c.I.nom, titre: L(`${l.length} récompense${l.length > 1 ? "s" : ""} !`, `${l.length} reward${l.length > 1 ? "s" : ""}!`),
-    texte: (total ? L(`+${fmt(total)} ◆ à dépenser dans la boutique.`, `+${fmt(total)} ◆ to spend in the shop.`) + " " : "") + (arts.length ? L("Nouveau : ", "New: ") + arts.map(r => L(article(r.id)[2], article(r.id)[3])).join(", ") + L(" (onglet Moi).", " (Me tab).") : ""),
+    texte: (total ? L(`+${fmt(total)} ◆ ajoutés à ton solde de la boutique.`, `+${fmt(total)} ◆ added to your shop balance.`) + " " : "") + (arts.length ? L("Nouveau : ", "New: ") + arts.map(r => L(article(r.id)[2], article(r.id)[3])).join(", ") + L(" (onglet Moi).", " (Me tab).") : ""),
     son: () => { SON_RG.coffre(); l.slice(0, 12).forEach((_, k) => bip(880 * Math.pow(1.06, k), 90, .07, "triangle", .9 + k * .08)); } });
   const ok = $("rgOk"); if (ok) ok.addEventListener("click", () => setTimeout(() => ouvrirArene(), 340));
 }

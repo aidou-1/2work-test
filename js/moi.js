@@ -40,7 +40,9 @@ const BONUS = { o1: [10, recupX, "mobilité et récupération", "mobility and re
 const bonusGym = (x, B = lireBoutique()) => Math.round((xpSeance({ ...x, bx: 0 })) * Math.min(25, B.obj.reduce((t, id) => t + (BONUS[id] && BONUS[id][1](x) ? BONUS[id][0] : 0), 0)) / 100);
 const article = id => ARTICLES.find(a => a[0] === id);
 const lireBoutique = () => ({ a: [], mur: "m0", sol: "s0", aura: "u0", titre: "n0", obj: [], pos: {}, ...lireJSON("boutique", {}) });
-const possede = (id, B = lireBoutique()) => { const p = article(id)[4]; return p === "x" ? EXPLOITS[id][2](lireHist()) : p < 0 ? niveauXp().n >= -p : !p || B.a.includes(id); };
+// historique relu seulement s'il a changé : la boutique teste un exploit par article
+const histLu = (() => { let s, h = []; return () => { const t = lire("historique"); if (t !== s) { s = t; try { h = JSON.parse(t) || []; } catch (e) { h = []; } } return h; }; })();
+const possede = (id, B = lireBoutique()) => { const A = article(id); if (!A) return false; const p = A[4]; return p === "x" ? EXPLOITS[id][2](histLu()) : p < 0 ? niveauXp().n >= -p : !p || B.a.includes(id); };
 const solde = (B = lireBoutique()) => xpTotal() + (typeof piecesIle === "function" ? piecesIle() : 0) - B.a.reduce((t, id) => t + (article(id) ? Math.max(0, +article(id)[4] || 0) : 0), 0);
 const COUPES = [["Classique", "Classic"], ["Rasé", "Buzz cut"], ["Crête", "Spiky"], ["Chignon", "Bun"], ["Afro", "Afro"]];
 
