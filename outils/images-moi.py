@@ -5,7 +5,7 @@ Usage : python3 outils/images-moi.py <dossier 04_a_rendre> <image de référence
   découpé en un « patch » WebP et un masque PNG (zone à remplacer, bords adoucis), recadrés à leur rectangle.
 - Murs, sols, objets, badges, emblèmes, aura, plaque : redimensionnés en WebP.
 - Écrit js/images-moi.js (IMAGES_MOI) : chemins, rectangles des calques, cadrage commun. Rien d'autre n'est modifié."""
-import sys, os, json, glob
+import sys, os, json, glob, hashlib
 import numpy as np, cv2
 from PIL import Image
 SRC, REF = sys.argv[1], sys.argv[2]
@@ -120,7 +120,13 @@ for cat in ["chaussures", "bas", "hauts", "accessoires"]:
         patch = im_c[y:y2, x:x2].copy(); patch[..., 3] = (patch[..., 3].astype(np.uint16) * m_c[y:y2, x:x2] // 255).astype(np.uint8)
         masque = np.zeros((y2 - y, x2 - x, 4), np.uint8); masque[..., :3] = 255; masque[..., 3] = m_c[y:y2, x:x2]
         sauve(patch, os.path.join(OUT, "calques", idf + ".webp")); sauve(masque, os.path.join(OUT, "calques", idf + "-m.png"))
-        # vignette de boutique : le vêtement seul, recadré
+        # aperçu de boutique : le personnage qui porte la pièce, cadré sur elle (carré 320 px, transparent hors de l'image)
+        h = {"hauts": (237, 383), "bas": (448, 400), "chaussures": (578, 322), "accessoires": (-21, 692)}[cat]
+        car = np.zeros((h[1], h[1], 4), np.uint8); x0 = W_PERSO // 2 - h[1] // 2
+        sy, sx = slice(max(0, h[0]), min(H_PERSO, h[0] + h[1])), slice(max(0, x0), min(W_PERSO, x0 + h[1]))
+        car[sy.start - h[0]:sy.stop - h[0], sx.start - x0:sx.stop - x0] = im_c[sy, sx]
+        sauve(cv2.resize(car, (320, 320), interpolation=cv2.INTER_AREA), os.path.join(OUT, "apercus", idf + ".webp"))
+        M["images"][f"apercus/{idf}"] = f"img/moi/apercus/{idf}.webp"
         M["calques"][idf] = {"r": [int(x), int(y), int(x2 - x), int(y2 - y)], "p": f"img/moi/calques/{idf}.webp", "m": f"img/moi/calques/{idf}-m.png"}
         print("  calque", idf, M["calques"][idf]["r"])
 TAILLES = {"murs": (1200, None), "sols": (1200, None), "objets": (512, 512), "badges": (360, 360), "emblemes_ligue": (420, 420), "auras": (700, None), "titres": (900, None)}
@@ -134,6 +140,11 @@ for cat, (w, _) in TAILLES.items():
         if im.width > w: im = im.resize((w, round(im.height * w / im.width)), Image.LANCZOS)
         chemin = os.path.join(OUT, cat, idf + ".webp"); os.makedirs(os.path.dirname(chemin), exist_ok=True); im.save(chemin, "WEBP", quality=86, method=6)
         M["images"][f"{cat}/{idf}"] = f"img/moi/{cat}/{idf}.webp"; print("  image", cat, idf)
+# version dans l'adresse (empreinte du fichier) : une image refaite sous le même nom est rechargée, l'ancienne reste servie hors ligne sinon
+ver = lambda c: c + "?v=" + hashlib.md5(open(os.path.join(RACINE, c), "rb").read()).hexdigest()[:8]
+M["perso"]["base"] = ver(M["perso"]["base"])
+for L in M["calques"].values(): L["p"], L["m"] = ver(L["p"]), ver(L["m"])
+M["images"] = {k: ver(v) for k, v in M["images"].items()}
 with open(os.path.join(RACINE, "js", "images-moi.js"), "w", encoding="utf-8") as fh:
     fh.write("/* Généré par outils/images-moi.py : images 3D de l'onglet Moi (personnage, calques de vêtements, décor, badges). Ne pas modifier à la main. */\n")
     fh.write("const IMAGES_MOI = " + json.dumps(M, ensure_ascii=False, separators=(",", ":")) + ";\n")

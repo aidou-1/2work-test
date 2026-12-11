@@ -69,22 +69,25 @@ function posePerso(a = lireAvatar()) {   // « auto » : en garde après une sé
 const IM3 = typeof IMAGES_MOI === "object" ? IMAGES_MOI : { perso: null, calques: {}, images: {} };
 const imageMoi = (cat, id) => IM3.images[cat + "/" + id] || (cat === "calque" && IM3.calques[id] ? IM3.calques[id].p : null);
 const perso3d = a => !!IM3.perso && a.g !== "f" && a.rendu !== "dessin";
-const IMG_CACHE = {}, P3D = {};
-const chargeImg = src => IMG_CACHE[src] || (IMG_CACHE[src] = new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = src; }));
+const IMG_CACHE = {}, P3D = {}, P3P = {}, P3B = {};   // P3B : fichier de chaque tenue assemblée (la page n'a pas le droit de relire une adresse blob: avec fetch)
+// une image qui n'a pas pu se charger (hors ligne) est redemandée la fois suivante
+const chargeImg = src => IMG_CACHE[src] || (IMG_CACHE[src] = new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = e => { delete IMG_CACHE[src]; ko(e); }; i.src = src; }));
 const piecesPortees = a => [a.chaus, a.bas, a.tee, ...(a.acc || [])].filter(id => id && IM3.calques[id]);
-function persoImg3d(a) {
+// tenue assemblée une seule fois (même si l'écran se redessine pendant le chargement), gardée en fichier en mémoire (blob) plutôt qu'en texte
+function persoPret(a) {
   const P = piecesPortees(a), cle = P.join("+") || "base";
-  if (P3D[cle]) return [cle, P3D[cle]];
-  if (!P.length) return [cle, P3D[cle] = IM3.perso.base];
-  // assemblage en arrière-plan ; l'image de base s'affiche en attendant, puis toutes les images de cette tenue sont mises à jour
-  Promise.all([chargeImg(IM3.perso.base), ...P.flatMap(id => [chargeImg(IM3.calques[id].m), chargeImg(IM3.calques[id].p)])]).then(([base, ...l]) => {
+  if (!P.length) return Promise.resolve(IM3.perso.base); if (P3D[cle]) return Promise.resolve(P3D[cle]);
+  return P3P[cle] || (P3P[cle] = Promise.all([chargeImg(IM3.perso.base), ...P.flatMap(id => [chargeImg(IM3.calques[id].m), chargeImg(IM3.calques[id].p)])]).then(([base, ...l]) => new Promise(ok => {
     const c = document.createElement("canvas"); c.width = IM3.perso.w; c.height = IM3.perso.h; const x = c.getContext("2d"); x.drawImage(base, 0, 0);
     P.forEach((id, k) => { const [rx, ry] = IM3.calques[id].r; x.globalCompositeOperation = "destination-out"; x.drawImage(l[2 * k], rx, ry); x.globalCompositeOperation = "lighter"; x.drawImage(l[2 * k + 1], rx, ry); });
-    x.globalCompositeOperation = "source-over"; P3D[cle] = c.toDataURL("image/webp", .92);
-    document.querySelectorAll(`[data-p3="${cle}"]`).forEach(i => i.tagName === "IMG" ? i.src = P3D[cle] : i.setAttribute("href", P3D[cle]));
-  }).catch(() => {});
-  return [cle, IM3.perso.base];
+    c.toBlob(b => { P3D[cle] = URL.createObjectURL(b); P3B[P3D[cle]] = b; delete P3P[cle]; document.querySelectorAll(`image[data-p3="${cle}"]`).forEach(i => i.setAttribute("href", P3D[cle])); ok(P3D[cle]); }, "image/webp", .92);
+  })).catch(() => { delete P3P[cle]; return IM3.perso.base; }));
 }
+// → [clé, image à afficher tout de suite] : l'image de base en attendant l'assemblage, qui remplace ensuite toutes les images de cette tenue
+function persoImg3d(a) { const P = piecesPortees(a), cle = P.join("+") || "base"; if (P3D[cle] || !P.length) return [cle, P3D[cle] || IM3.perso.base]; persoPret(a); return [cle, IM3.perso.base]; }
+// hors ligne juste après une mise à jour : les images de base (personnage, tenue portée, badges, emblèmes, pièce de départ) sont mises en cache tôt
+setTimeout(() => { if (!IM3.perso || !navigator.onLine) return; const a = lireAvatar(), I = IM3.images;
+  [IM3.perso.base, ...piecesPortees(a).flatMap(id => [IM3.calques[id].p, IM3.calques[id].m]), ...Object.keys(I).filter(k => /^(badges|emblemes_ligue|auras|titres)\//.test(k) || /^(murs\/m0|sols\/s0)$/.test(k)).map(k => I[k])].forEach(u => fetch(u).catch(() => {})); }, 6000);
 function persoSvg(a = lireAvatar(), e = etatVita(vitalite())[0], pose = posePerso(a)) {   // personnage en pied, dans un repère 120 × 232
   if (perso3d(a)) { const [cle, src] = persoImg3d(a); return `<image data-p3="${cle}" href="${src}" x="-8" y="2" width="136" height="230" preserveAspectRatio="xMidYMax meet"/>`; }
   const p = PEAUX[a.peau] || PEAUX[1], T = article(a.tee) || article("t0"), B = article(a.bas) || article("b0"), C = article(a.chaus) || article("c0"), acc = (a.acc || []).map(article).filter(Boolean), a2 = t => acc.find(x => x[5] === t);
@@ -149,15 +152,15 @@ function sceneSvg(a = lireAvatar(), B = lireBoutique(), part = "") {   // part :
     : `<pattern id="pSol" width="80" height="24" patternUnits="userSpaceOnUse"><rect width="80" height="24" fill="${S[6]}"/><path d="M0 23h80M30 0v12M62 12v12" stroke="${S[7]}" stroke-width="2"/></pattern>`;
   if (part === "devant") return `<svg class="scene scene-devant" viewBox="0 0 360 300" aria-hidden="true"><g class="detoure">${des(1)}</g></svg>`;
   return `<svg class="scene" viewBox="0 0 360 300" role="img" aria-label="${L("Ton personnage dans son home gym", "Your character in their home gym")}"><defs>${mur}${sol}</defs>
-    ${imMur ? `<image href="${imMur}" width="360" height="205" preserveAspectRatio="xMidYMid slice"/>` : `<rect width="360" height="205" fill="url(#pMur)"/>`}${imSol ? `<image href="${imSol}" y="205" width="360" height="95" preserveAspectRatio="xMidYMid slice"/>` : `<rect y="205" width="360" height="95" fill="url(#pSol)"/>`}<rect y="200" width="360" height="7" fill="#0F172A" opacity=".35"/>
+    <rect width="360" height="205" fill="url(#pMur)"/>${imMur ? `<image href="${imMur}" width="360" height="205" preserveAspectRatio="xMidYMid slice"/>` : ""}<rect y="205" width="360" height="95" fill="url(#pSol)"/>${imSol ? `<image href="${imSol}" y="205" width="360" height="95" preserveAspectRatio="xMidYMid slice"/>` : ""}<rect y="200" width="360" height="7" fill="#0F172A" opacity=".35"/>
     <g class="detoure">${des(0)}</g><ellipse cx="180" cy="270" rx="40" ry="7" fill="#000" opacity=".25"/>${part ? "" : `<g class="detoure"><g transform="translate(114 18) scale(1.1)"><g class="perso">${persoSvg(a)}</g></g></g><g class="detoure">${des(1)}</g>`}</svg>`;
 }
 
 // vignette d'un article : son image 3D, l'aura blanche teintée, la plaque avec le titre, sinon une pastille de sa couleur
 function vignetteArt(x, c) {
   const im = imageMoi({ mur: "murs", sol: "sols", obj: "objets" }[x[1]] || "calque", x[0]), au = imageMoi("auras", "aura-blanche"), pl = imageMoi("titres", "plaque-titre");
-  // vêtement ou accessoire : le personnage qui le porte, cadré sur la pièce (le calque seul serait un morceau découpé)
-  if (IM3.perso && IM3.calques[x[0]] && /^(tee|bas|chaus|acc)$/.test(x[1])) { const [cle, src] = persoImg3d(x[1] === "acc" ? { acc: [x[0]] } : { [x[1]]: x[0] }); return `<img class="p3" data-p3="${cle}" src="${src}" alt="" draggable="false">`; }
+  // vêtement ou accessoire : aperçu du personnage qui le porte, cadré sur la pièce (préparé par outils/images-moi.py)
+  const ap = imageMoi("apercus", x[0]); if (ap) return `<img src="${ap}" alt="" loading="lazy" draggable="false">`;
   if (im) return `<img src="${im}" alt="" loading="lazy" draggable="false">`;
   if (x[1] === "aura" && au) return x[0] === "u0" ? `<i class="vt-pas" style="--c:${c}"></i>` : `<i class="vt-aura" style="--aura:${c};--aura-im:url(${au})"></i>`;
   if (x[1] === "titre" && pl) return `<i class="vt-titre" style="--c:${c};--plaque:url(${pl})">${x[0] === "n0" ? "—" : L(x[2], x[3])}</i>`;
@@ -179,7 +182,7 @@ function ouvrirMoi() {
   const a = lireAvatar(), B = lireBoutique(), N = niveauXp(), pts = solde(B), aE = { ...a, acc: [...(a.acc || [])] }, bE = { ...B, obj: [...B.obj] }, p = lireProfil();
   if (essai) mettre(essai, aE, bE, true);
   const carte = x => { const [id, , fr, en, prix] = x, ok = possede(id, B), mis = porte(id, a, B), R = RARETE(x), couleur = typeof x[5] === "string" && x[5][0] === "#" ? x[5] : x[6] && x[6][0] === "#" ? x[6] : "#EA580C";
-    return `<button class="article f-${x[1]} r-${R[0]}${mis ? " mis" : ""}${essai === id ? " essai" : ""}" data-art="${id}"><span class="vt" style="--c:${couleur}">${vignetteArt(x, couleur)}</span><span class="rar">${L(R[1], R[2])}</span><b>${L(fr, en)}</b><small>${mis ? "✓ " + L(/obj|mur|sol/.test(x[1]) ? "Installé" : "Porté", /obj|mur|sol/.test(x[1]) ? "Installed" : "Worn") : ok ? L("À toi", "Owned") : prix === "x" ? "🏆 " + L(...EXPLOITS[id]) : prix < 0 ? "🔒 " + L("Niveau", "Level") + " " + -prix : essai === id ? (pts >= prix ? L("Acheter", "Buy") + " · " + prix + " XP" : L("Il te manque", "You need") + " " + (prix - pts) + " XP") : "◆ " + prix + " XP"}</small>${BONUS[id] ? `<em>+${BONUS[id][0]} % XP · ${L(BONUS[id][2], BONUS[id][3])}</em>` : ""}</button>`; };
+    return `<button class="article f-${x[1]} r-${R[0]}${mis ? " mis" : ""}${essai === id ? " essai" : ""}" data-art="${id}"><span class="vt" style="--c:${couleur}">${vignetteArt(x, couleur)}</span><span class="rar">${L(R[1], R[2])}</span><b>${L(fr, en)}</b><small>${mis ? "✓ " + L(/obj|mur|sol/.test(x[1]) ? "Installé" : "Porté", /obj|mur|sol/.test(x[1]) ? "Installed" : "Worn") : ok ? L("À toi", "Owned") : prix === "x" ? "🏆 " + L(...EXPLOITS[id]) : prix < 0 ? "🔒 " + L("Niveau", "Level") + " " + -prix : essai === id ? (pts >= prix ? L("Acheter", "Buy") + " · ◆ " + prix + " XP" : L("Il te manque", "You need") + " " + (prix - pts) + " XP") : "◆ " + prix + " XP"}</small>${BONUS[id] ? `<em>+${BONUS[id][0]} % XP · ${L(BONUS[id][2], BONUS[id][3])}</em>` : ""}</button>`; };
   const rond = (attr, l, sel) => l.map((c, i) => `<button class="pastille" data-${attr}="${i}" aria-pressed="${i === sel}" style="--c:${c}" aria-label="${attr} ${i + 1}"></button>`).join(""), choix = (attr, l, sel) => `<div class="stepper niv-choix moi-choix">${l.map(([f, e], i) => `<button class="toggle" data-${attr}="${i}" aria-pressed="${sel === i}">${L(f, e)}</button>`).join("")}</div>`;
   const U = article(bE.aura) || article("u0"), T = article(bE.titre), q = Math.round(N.dans / N.pour * 100), vues = [["apparence", "Apparence", "Looks"], ["tenue", "Tenue", "Outfit"], ["style", "Auras et titres", "Auras & titles"], ["decor", "Home gym", "Home gym"]];
   const pins = lireJSON("epingles", []).map(id => TROPHEES.find(t => t[0] === id)).filter(Boolean), svg = persoSvg(aE), vague = (y, o) => `<path class="vague" d="M0 ${y} q15 -5 30 0 t30 0 t30 0 t30 0 V70 H0z" opacity="${o}"/>`;
@@ -197,7 +200,7 @@ function ouvrirMoi() {
         <span class="champ-titre">${L("Longueur", "Length")}</span>${choix("al", [["Courts", "Short"], ["Mi-longs", "Medium"], ["Longs", "Long"]], +a.lon || 0)}<span class="champ-titre">${L("Coiffure", "Hairstyle")}</span>${choix("ak", COUPES, +a.coupe || 0)}<span class="champ-titre">${L("Pose", "Pose")}</span>${choix("ao", NOMS_POSES.map(n => n.slice(1)), Math.max(0, NOMS_POSES.findIndex(n => n[0] === (a.pose || "auto"))))}<p class="sh-aide">${L("L’apparence est gratuite. L’expression du visage suit ta vitalité : entraîne-toi pour garder le sourire.", "Looks are free. The facial expression follows your vitality: train to keep the smile.")}</p></div>`
       : (vis => (cat => `<div class="moi-cats" role="group" aria-label="${L("Catégories", "Categories")}">${FAMILLES[moiVue].map(([f, fr, en]) => `<button data-cat="${f}" aria-pressed="${f === cat}">${L(fr, en)}<small>${vis(f).filter(x => possede(x[0], B)).length}/${vis(f).length}</small></button>`).join("")}</div>
       <div class="articles">${vis(cat).map(carte).join("")}</div>`)(moiCat[moiVue] || FAMILLES[moiVue][0][0]))(f => ARTICLES.filter(x => x[1] === f && (typeof articleVisible !== "function" || articleVisible(x, B)))) + `<p class="sh-aide">${L("Un appui pour essayer, un second pour acheter. Tes XP dépensés ne font jamais baisser ton niveau. 🔒 = récompense de niveau, 🏆 = exploit, île ou ligue à atteindre. Les ◆ gagnés sur l’île de la saison s’ajoutent à ton solde.", "Tap once to try, again to buy. Spending XP never lowers your level. 🔒 = level reward, 🏆 = feat, isle or league to reach. The ◆ won on the season’s isle add to your balance.")}</p>`}
-    ${essai && article(essai) ? (x => `<div class="moi-barre" role="status"><span>${L("Essayage", "Trying on")}<b>${L(x[2], x[3])}</b></span><button class="toggle contour" data-annule="1">${L("Retirer", "Remove")}</button>${x[4] > 0 ? `<button class="toggle" data-art="${x[0]}"${pts < x[4] ? " disabled" : ""}>${pts < x[4] ? L("Il manque", "Need") + " ◆ " + (x[4] - pts) : L("Acheter", "Buy") + " ◆ " + x[4]}</button>` : `<small>${x[4] === "x" ? "🏆 " + L(...EXPLOITS[x[0]]) : "🔒 " + L("Niveau", "Level") + " " + -x[4]}</small>`}</div>`)(article(essai)) : ""}
+    ${essai && article(essai) ? (x => `<div class="moi-barre"><span aria-live="polite">${L("Essayage", "Trying on")}<b>${L(x[2], x[3])}</b></span><button class="toggle contour" data-annule="1">${L("Retirer", "Remove")}</button>${x[4] > 0 ? `<button class="toggle" data-art="${x[0]}"${pts < x[4] ? " disabled" : ""}>${pts < x[4] ? L("Il manque", "Need") + " ◆ " + (x[4] - pts) : L("Acheter", "Buy") + " ◆ " + x[4]}</button>` : `<small>${x[4] === "x" ? "🏆 " + L(...EXPLOITS[x[0]]) : "🔒 " + L("Niveau", "Level") + " " + -x[4]}</small>`}</div>`)(article(essai)) : ""}
     <button class="toggle contour moi-partage" data-partage="1">📸 ${L("Partager mon personnage", "Share my character")}</button><div id="shAide"></div>
     ${(R => R.length ? `<div class="carte moi-records"><h2>🏆 ${L("Mes records", "My records")}</h2><ul class="carnet ef-liste records">${R.map(([v, t]) => `<li><span>${t}</span><b>${v}</b></li>`).join("")}</ul></div>` : "")(typeof recordsPerso === "function" ? recordsPerso() : [])}
     <button class="toggle moi-retour" id="moiRetour">← ${L("Retour à l’accueil", "Back to home")}</button>`;
@@ -247,12 +250,19 @@ $("moiCorps").addEventListener("click", ev => {
   const lacher = () => { if (!g) return; if (g.dataset.d) { const B = lireBoutique(), v = g.dataset.d.split(",").map(Number); if (spot(g.dataset.obj)) B.p3 = { ...B.p3, [g.dataset.obj]: v }; else B.pos[g.dataset.obj] = v; stocker("boutique", JSON.stringify(B)); } g = null; };
   $("moiCorps").addEventListener("pointerup", lacher); $("moiCorps").addEventListener("pointercancel", lacher); }
 /* Carte à partager : la pièce et le personnage dessinés sur une image 1080 × 1350, avec le niveau */
-function partagerPerso() {
+// une image SVG transformée en image ne charge rien d'extérieur : chaque image de la pièce y est recopiée en données
+async function svgAutonome(s) {
+  for (const u of new Set([...s.matchAll(/href="((?:img\/|blob:)[^"]+)"/g)].map(m => m[1])))
+    try { const b = P3B[u] || await (await fetch(u)).blob(), d = await new Promise(ok => { const f = new FileReader(); f.onload = () => ok(f.result); f.readAsDataURL(b); }); s = s.split(`href="${u}"`).join(`href="${d}"`); } catch (e) {}
+  return s;
+}
+async function partagerPerso() {
   const N = niveauXp(), p = lireProfil(), img = new Image();
   img.onload = () => { const { c, x, T1, T2 } = toileCarte(1350, [[0, "#EA580C"], [1, "#1C1210"]], []);
     x.drawImage(img, 40, 170, 1000, 833); x.font = `800 96px ${T1}`; x.fillText((p.nom ? p.nom + " · " : "") + L("NIVEAU", "LEVEL") + " " + N.n, 540, 1130); x.font = `600 52px ${T2}`; x.fillText(N.nom + " · " + N.xp + " XP", 540, 1205);
     c.toBlob(b => envoyer(b, "2work-personnage.jpg", "image/jpeg", L(`Mon personnage 2 WORK : niveau ${N.n}, ${N.xp} XP gagnés en m’entraînant 🏆 Gratuit et sans pub, essaie : `, `My 2 WORK character: level ${N.n}, ${N.xp} XP earned by training 🏆 Free and ad-free, try it: `) + location.origin + location.pathname).then(r => { if (r === "telecharge" && $("shAide")) $("shAide").innerHTML = `<p class="sh-ok">${L("Image enregistrée dans tes téléchargements.", "Image saved to your downloads.")}</p>`; }), "image/jpeg", .92); };
-  img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(sceneSvg().replace("<svg ", `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="900" `));
+  if (perso3d(lireAvatar())) await persoPret(lireAvatar());
+  img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(await svgAutonome(sceneSvg().replace("<svg ", `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="900" `)));
 }
 $("nMoi").onclick = () => { if (ecranCourant !== "moi") { essai = ""; ouvrirMoi(); } };
 $("moiTitre").textContent = L("Moi", "Me"); $("nMoi").querySelector("span").textContent = L("Moi", "Me");
