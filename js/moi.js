@@ -31,16 +31,19 @@ const EXPLOITS = { t11: ["14 jours d’affilée", "14-day streak", h => series(h
 ARTICLES.push(["u0", "aura", "Sans aura", "No aura", 0, "#475569"], ["u1", "aura", "Braise", "Ember", 60, "#F97316"], ["u2", "aura", "Givre", "Frost", 150, "#38BDF8"], ["u3", "aura", "Éclair violet", "Violet spark", 300, "#A855F7"], ["u4", "aura", "Or", "Gold", -24, "#FACC15"], ["u5", "aura", "Prisme", "Prism", -27, "#F472B6"],
   ["n0", "titre", "Sans titre", "No title", 0, "#475569"], ["n1", "titre", "Sportif", "Athlete", 50, "#EA580C"], ["n2", "titre", "Lève-tôt", "Early bird", "x", "#F59E0B"], ["n3", "titre", "Oiseau de nuit", "Night owl", "x", "#6366F1"], ["n4", "titre", "Maître zen", "Zen master", "x", "#10B981"], ["n5", "titre", "Inarrêtable", "Unstoppable", "x", "#BE123C"], ["n6", "titre", "Centurion", "Centurion", "x", "#CA8A04"]);
 // Rareté affichée sur chaque article : déduite du prix (exploit et palier élevé = les plus rares)
-const RARETE = ({ 4: p }) => p === "x" || p < 0 ? (p <= -15 ? ["mythique", "Mythique", "Mythic"] : ["legende", "Légendaire", "Legendary"]) : p >= 300 ? ["epique", "Épique", "Epic"] : p >= 100 ? ["rare", "Rare", "Rare"] : ["commun", "Commun", "Common"];
+const RARETE = x => x.boss ? ["ligue", "Boss", "Boss"] : x.saison ? ["ile", "Île " + x.saison, "Isle " + x.saison] : x.ligue !== undefined ? ["ligue", "Ligue", "League"] : x.fete ? ["fete", "Fêtes " + x.fete, "Holidays " + x.fete] : x.maitrise ? ["ligue", "Maîtrise", "Mastery"] : RARETE_PRIX(x);
+const RARETE_PRIX = ({ 4: p }) => p === "x" || p < 0 ? (p <= -15 ? ["mythique", "Mythique", "Mythic"] : ["legende", "Légendaire", "Legendary"]) : p >= 300 ? ["epique", "Épique", "Epic"] : p >= 100 ? ["rare", "Rare", "Rare"] : ["commun", "Commun", "Common"];
 // Bonus d'XP des objets installés dans le home gym : [% en plus, séances concernées, libellé FR, EN] ; cumulables jusqu'à 25 %, figés dans la séance au moment où elle se termine (« bx »)
 const renfoX = x => ["seance", "salle"].includes(x.m), recupX = x => ["calme", "souffle", "echauffement"].includes(x.m);
 const BONUS = { o1: [10, recupX, "mobilité et récupération", "mobility and recovery"], o2: [5, recupX, "mobilité et récupération", "mobility and recovery"], o5: [5, renfoX, "renfo et salle", "strength and gym"], o6: [5, renfoX, "renfo et salle", "strength and gym"], o10: [5, x => x.m === "salle", "salle", "gym"],
   o13: [10, x => x.m === "salle", "salle", "gym"], o11: [10, x => x.c === "boxe" || x.k === "combat", "boxe", "boxing"], o7: [5, () => true, "toutes les séances", "every workout"], o15: [5, () => true, "toutes les séances", "every workout"] };
 const bonusGym = (x, B = lireBoutique()) => Math.round((xpSeance({ ...x, bx: 0 })) * Math.min(25, B.obj.reduce((t, id) => t + (BONUS[id] && BONUS[id][1](x) ? BONUS[id][0] : 0), 0)) / 100);
 const article = id => ARTICLES.find(a => a[0] === id);
-const lireBoutique = () => ({ a: [], mur: "m0", sol: "s0", aura: "u0", titre: "n0", obj: [], pos: {}, ...lireJSON("boutique", {}) });
-const possede = (id, B = lireBoutique()) => { const p = article(id)[4]; return p === "x" ? EXPLOITS[id][2](lireHist()) : p < 0 ? niveauXp().n >= -p : !p || B.a.includes(id); };
-const solde = (B = lireBoutique()) => xpTotal() - B.a.reduce((t, id) => t + (article(id) ? Math.max(0, +article(id)[4] || 0) : 0), 0);
+const lireBoutique = () => ({ a: [], mur: "m0", sol: "s0", aura: "u0", titre: "n0", obj: [], pos: {}, p3: {}, ...lireJSON("boutique", {}) });
+// historique relu seulement s'il a changé : la boutique teste un exploit par article
+const histLu = (() => { let s, h = []; return () => { const t = lire("historique"); if (t !== s) { s = t; try { h = JSON.parse(t) || []; } catch (e) { h = []; } } return h; }; })();
+const possede = (id, B = lireBoutique()) => { const A = article(id); if (!A) return false; const p = A[4]; return p === "x" ? EXPLOITS[id][2](histLu()) : p < 0 ? niveauXp().n >= -p : !p || B.a.includes(id); };
+const solde = (B = lireBoutique()) => xpTotal() + (typeof piecesIle === "function" ? piecesIle() : 0) - B.a.reduce((t, id) => t + (article(id) ? Math.max(0, +article(id)[4] || 0) : 0), 0);
 const COUPES = [["Classique", "Classic"], ["Rasé", "Buzz cut"], ["Crête", "Spiky"], ["Chignon", "Bun"], ["Afro", "Afro"]];
 
 /* --- Dessin : la tête (partagée avec la carte de vitalité), le corps et sa tenue, puis la pièce --- */
@@ -59,7 +62,34 @@ function posePerso(a = lireAvatar()) {   // « auto » : en garde après une sé
   if (a.pose && a.pose !== "auto") return a.pose; const h = lireHist(), x = h[h.length - 1];
   return x && (x.c === "boxe" || x.k === "combat") ? "garde" : vitalite() >= 80 ? "flex" : "debout";
 }
+/* ===== Images 3D de l'onglet Moi (js/images-moi.js, produit par outils/images-moi.py) =====
+   Le personnage 3D est assemblé dans un canvas : image de base, puis pour chaque pièce portée (chaussures, bas, haut,
+   accessoires) son masque efface la zone et son calque la remplace (mélange pondéré : destination-out puis lighter).
+   Une pièce sans image 3D garde l'apparence de base ; le dessin reste disponible dans Apparence. */
+const IM3 = typeof IMAGES_MOI === "object" ? IMAGES_MOI : { perso: null, calques: {}, images: {} };
+const imageMoi = (cat, id) => IM3.images[cat + "/" + id] || (cat === "calque" && IM3.calques[id] ? IM3.calques[id].p : null);
+const perso3d = a => !!IM3.perso && a.g !== "f" && a.rendu !== "dessin";
+const IMG_CACHE = {}, P3D = {}, P3P = {}, P3B = {};   // P3B : fichier de chaque tenue assemblée (la page n'a pas le droit de relire une adresse blob: avec fetch)
+// une image qui n'a pas pu se charger (hors ligne) est redemandée la fois suivante
+const chargeImg = src => IMG_CACHE[src] || (IMG_CACHE[src] = new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = e => { delete IMG_CACHE[src]; ko(e); }; i.src = src; }));
+const piecesPortees = a => [a.chaus, a.bas, a.tee, ...(a.acc || [])].filter(id => id && IM3.calques[id]);
+// tenue assemblée une seule fois (même si l'écran se redessine pendant le chargement), gardée en fichier en mémoire (blob) plutôt qu'en texte
+function persoPret(a) {
+  const P = piecesPortees(a), cle = P.join("+") || "base";
+  if (!P.length) return Promise.resolve(IM3.perso.base); if (P3D[cle]) return Promise.resolve(P3D[cle]);
+  return P3P[cle] || (P3P[cle] = Promise.all([chargeImg(IM3.perso.base), ...P.flatMap(id => [chargeImg(IM3.calques[id].m), chargeImg(IM3.calques[id].p)])]).then(([base, ...l]) => new Promise(ok => {
+    const c = document.createElement("canvas"); c.width = IM3.perso.w; c.height = IM3.perso.h; const x = c.getContext("2d"); x.drawImage(base, 0, 0);
+    P.forEach((id, k) => { const [rx, ry] = IM3.calques[id].r; x.globalCompositeOperation = "destination-out"; x.drawImage(l[2 * k], rx, ry); x.globalCompositeOperation = "lighter"; x.drawImage(l[2 * k + 1], rx, ry); });
+    c.toBlob(b => { P3D[cle] = URL.createObjectURL(b); P3B[P3D[cle]] = b; delete P3P[cle]; document.querySelectorAll(`image[data-p3="${cle}"]`).forEach(i => i.setAttribute("href", P3D[cle])); ok(P3D[cle]); }, "image/webp", .92);
+  })).catch(() => { delete P3P[cle]; return IM3.perso.base; }));
+}
+// → [clé, image à afficher tout de suite] : l'image de base en attendant l'assemblage, qui remplace ensuite toutes les images de cette tenue
+function persoImg3d(a) { const P = piecesPortees(a), cle = P.join("+") || "base"; if (P3D[cle] || !P.length) return [cle, P3D[cle] || IM3.perso.base]; persoPret(a); return [cle, IM3.perso.base]; }
+// hors ligne juste après une mise à jour : les images de base (personnage, tenue portée, badges, emblèmes, pièce de départ) sont mises en cache tôt
+setTimeout(() => { if (!IM3.perso || !navigator.onLine) return; const a = lireAvatar(), I = IM3.images;
+  [IM3.perso.base, ...piecesPortees(a).flatMap(id => [IM3.calques[id].p, IM3.calques[id].m]), ...Object.keys(I).filter(k => /^(badges|emblemes_ligue|auras|titres)\//.test(k) || /^(murs\/m0|sols\/s0)$/.test(k)).map(k => I[k])].forEach(u => fetch(u).catch(() => {})); }, 6000);
 function persoSvg(a = lireAvatar(), e = etatVita(vitalite())[0], pose = posePerso(a)) {   // personnage en pied, dans un repère 120 × 232
+  if (perso3d(a)) { const [cle, src] = persoImg3d(a); return `<image data-p3="${cle}" href="${src}" x="-8" y="2" width="136" height="230" preserveAspectRatio="xMidYMax meet"/>`; }
   const p = PEAUX[a.peau] || PEAUX[1], T = article(a.tee) || article("t0"), B = article(a.bas) || article("b0"), C = article(a.chaus) || article("c0"), acc = (a.acc || []).map(article).filter(Boolean), a2 = t => acc.find(x => x[5] === t);
   const [dos, visage] = tetePerso(a, e), [, , , , , tc, tt, tm] = T, sombre = /^#(0|1|2|3)/.test(tc), enc = sombre ? "#F8FAFC" : "#0F172A", g = a2("gants"), manche = tt === 2 ? 60 : tt === 1 ? 0 : 24;
   const [ex, ey, hx, hy] = POSES_PERSO[pose] || POSES_PERSO.debout, trait = (d, c, w) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
@@ -74,7 +104,7 @@ function persoSvg(a = lireAvatar(), e = etatVita(vitalite())[0], pose = posePers
     ${a2("medaille") ? `<path d="M50 100l10 26 10-26" fill="none" stroke="#2563EB" stroke-width="4"/><circle cx="60" cy="130" r="8" fill="${a2("medaille")[6]}" stroke="#B45309" stroke-width="1.500"/>` : ""}${bras(34)}${bras(86)}
     ${a2("ceinture") ? `<rect x="35" y="154" width="50" height="11" rx="3" fill="#7C2D12"/><ellipse cx="60" cy="159.500" rx="11" ry="9" fill="${a2("ceinture")[6]}" stroke="#B45309" stroke-width="1.500"/>` : ""}
     ${a2("serviette") ? `<path d="M40 98q20 14 40 0l5 6v26h-11v-20q-14 8-28 0v20H35v-26z" fill="${a2("serviette")[6]}"/>` : ""}${visage}
-    ${a2("bandeau") ? `<path d="M33 47q27-11 54 0v8q-27-11-54 0z" fill="${a2("bandeau")[6]}"/>` : ""}${a2("lunettes") ? `<g fill="none" stroke="${a2("lunettes")[6]}" stroke-width="2.4"><rect x="42" y="53" width="15" height="12" rx="4"/><rect x="63" y="53" width="15" height="12" rx="4"/><path d="M57 58h6M42 58l-8-2M78 58l8-2"/></g>` : ""}
+    ${a2("bandeau") ? `<path d="M33 47q27-11 54 0v8q-27-11-54 0z" fill="${a2("bandeau")[6]}"/>` : ""}${a2("bonnet") ? `<path d="M33 49C33 22 72 10 92 28l7 12-8 4-6-8C76 30 64 32 87 49z" fill="${a2("bonnet")[6]}"/><path d="M31 47q29-11 58 0v9q-29-11-58 0z" fill="#F8FAFC"/><circle cx="96" cy="43" r="6" fill="#F8FAFC"/>` : ""}${a2("lunettes") ? `<g fill="none" stroke="${a2("lunettes")[6]}" stroke-width="2.4"><rect x="42" y="53" width="15" height="12" rx="4"/><rect x="63" y="53" width="15" height="12" rx="4"/><path d="M57 58h6M42 58l-8-2M78 58l8-2"/></g>` : ""}
     ${a2("casquette") ? `<path d="M32 47C31 18 89 18 88 47z" fill="${a2("casquette")[6]}"/><path d="M84 41h20q4 8-20 8z" fill="${a2("casquette")[6]}"/>` : ""}${a2("couronne") ? `<path d="M40 34l4-18 8 10 8-14 8 14 8-10 4 18z" fill="${a2("couronne")[6]}" stroke="#B45309" stroke-width="1.500" stroke-linejoin="round"/><circle cx="60" cy="27" r="2.500" fill="#DC2626"/>` : ""}${a2("aureole") ? `<ellipse cx="60" cy="14" rx="22" ry="6" fill="none" stroke="${a2("aureole")[6]}" stroke-width="4" style="filter:drop-shadow(0 0 4px ${a2("aureole")[6]})"/>` : ""}${a2("casque") ? `<path d="M30 60C28 14 92 14 90 60" fill="none" stroke="${a2("casque")[6]}" stroke-width="5"/><rect x="25" y="52" width="10" height="20" rx="5" fill="${a2("casque")[6]}"/><rect x="85" y="52" width="10" height="20" rx="5" fill="${a2("casque")[6]}"/>` : ""}`;
 }
 const OBJETS = {   // repère de la pièce (360 × 300, sol à partir de y = 205) ; le personnage occupe x 132 à 228 : aucun objet n'y est placé, sauf le tapis sous ses pieds
@@ -93,8 +123,27 @@ const OBJETS = {   // repère de la pièce (360 × 300, sol à partir de y = 205
   o13: `<path d="M120 62v178M240 62v178M112 240h18M232 240h18" stroke="#475569" stroke-width="7" stroke-linecap="round"/><path d="M110 112h22M228 112h22" stroke="#CBD5E1" stroke-width="5"/><rect x="103" y="97" width="8" height="30" rx="3" fill="#DC2626"/><rect x="249" y="97" width="8" height="30" rx="3" fill="#DC2626"/>`,
   o14: `<text x="60" y="27" text-anchor="middle" font-size="24" font-weight="800" font-family="Barlow Condensed, Arial Narrow, sans-serif" fill="#FDBA74" stroke="#F97316" stroke-width="1.200" style="filter:drop-shadow(0 0 6px #F97316)">2WORK</text>`,
   o15: `<path transform="translate(78 52) scale(.8)" d="M22 236h36v14q0 20-18 20t-18-20zM14 240h8v10q-8 0-8-10zM58 240h8q0 10-8 10zM35 270h10l2 12H33zM26 282h28v8H26z" fill="#F5B301" stroke="#92400E" stroke-width="1.500" stroke-linejoin="round"/>` };
+// emplacement des objets 3D dans la pièce (360 × 300, sol à y = 205 ; le personnage occupe x 120 à 240) : [x, y, largeur, hauteur, devant]
+// les récompenses de saison se rangent par leur nom (S1_trophee → trophee)
+const SPOTS = { o14: [12, 8, 112, 30, 0], o9: [42, 44, 74, 74, 0], o8: [4, 66, 32, 132, 0], o3: [254, 30, 50, 64, 0], o4: [318, 8, 34, 34, 0], o11: [312, 40, 44, 134, 0], o12: [232, 104, 72, 44, 0],
+  o13: [110, 58, 140, 172, 0], trophee: [50, 124, 62, 76, 0], o6: [4, 204, 88, 60, 0], o10: [238, 212, 74, 54, 0], o2: [314, 148, 44, 82, 0], sapin: [86, 138, 50, 90, 0],
+  o1: [58, 264, 82, 30, 1], o15: [6, 230, 48, 64, 1], o5: [238, 262, 30, 32, 1], relique: [268, 234, 36, 60, 1], o7: [306, 244, 46, 52, 1] };
+const spot = id => imageMoi("objets", id) && SPOTS[id in SPOTS ? id : id.split("_").pop()];
+// décalage choisi au doigt : à part pour la pièce en 3D (p3), pour garder intact celui du dessin (pos)
+const posObj = (B, id) => (spot(id) ? (B.p3 || {})[id] : B.pos[id]) || [0, 0];
+// objet du home gym : son image 3D à son emplacement (ou, sans emplacement prévu, à la place du dessin), sinon le dessin
+const BOITES = {};
+function objetSvg(id) {
+  const im = imageMoi("objets", id), S = spot(id); if (!im) return OBJETS[id];
+  if (S) return `<image href="${im}" x="${S[0]}" y="${S[1]}" width="${S[2]}" height="${S[3]}" preserveAspectRatio="xMidYMax meet"/>`;
+  if (!BOITES[id]) { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("style", "position:absolute;width:0;height:0;visibility:hidden"); s.innerHTML = `<g>${OBJETS[id]}</g>`; document.body.appendChild(s);
+    try { const b = s.firstChild.getBBox(); BOITES[id] = [b.x, b.y, b.width, b.height]; } catch (e) { BOITES[id] = [0, 0, 0, 0]; } s.remove(); }
+  const [x, y, w, h] = BOITES[id], k = 1.15;
+  return w ? `<image href="${im}" x="${x - w * (k - 1) / 2}" y="${y - h * (k - 1)}" width="${w * k}" height="${h * k}" preserveAspectRatio="xMidYMax meet"/>` : OBJETS[id];
+}
 function sceneSvg(a = lireAvatar(), B = lireBoutique(), part = "") {   // part : "" = tout (image à partager), "fond" = pièce sans le personnage ni le premier plan, "devant" = premier plan seul
-  const M = article(B.mur) || article("m0"), S = article(B.sol) || article("s0"), o = B.obj.map(article).filter(Boolean), des = d => o.filter(x => x[5] === d).map(x => `<g data-obj="${x[0]}" transform="translate(${(B.pos[x[0]] || [0, 0]).join(" ")})">${OBJETS[x[0]]}</g>`).join("");
+  const M = article(B.mur) || article("m0"), S = article(B.sol) || article("s0"), o = B.obj.map(article).filter(Boolean), des = d => o.filter(x => (spot(x[0]) ? spot(x[0])[4] : x[5]) === d).map(x => `<g data-obj="${x[0]}" transform="translate(${posObj(B, x[0]).join(" ")})">${objetSvg(x[0])}</g>`).join("");
+  const imMur = imageMoi("murs", M[0]), imSol = imageMoi("sols", S[0]);
   const mur = M[5] === "brique" ? `<pattern id="pMur" width="36" height="20" patternUnits="userSpaceOnUse"><rect width="36" height="20" fill="${M[6]}"/><path d="M0 10h36M0 0h36M18 0v10M0 10v10M36 10v10" stroke="${M[7]}" stroke-width="2"/></pattern>`
     : M[5] === "beton" ? `<pattern id="pMur" width="90" height="70" patternUnits="userSpaceOnUse"><rect width="90" height="70" fill="${M[6]}"/><path d="M0 69h90M89 0v70" stroke="${M[7]}" stroke-width="1.500"/><circle cx="12" cy="12" r="2" fill="${M[7]}"/><circle cx="76" cy="12" r="2" fill="${M[7]}"/></pattern>`
     : M[5] === "neon" ? `<pattern id="pMur" width="360" height="205" patternUnits="userSpaceOnUse"><rect width="360" height="205" fill="${M[6]}"/><path d="M0 150h360M0 100h360" stroke="${M[7]}" stroke-width="3" opacity=".9" style="filter:drop-shadow(0 0 5px ${M[7]})"/><path d="M0 125h360" stroke="#22D3EE" stroke-width="2" opacity=".8"/></pattern>`
@@ -103,12 +152,23 @@ function sceneSvg(a = lireAvatar(), B = lireBoutique(), part = "") {   // part :
     : `<pattern id="pSol" width="80" height="24" patternUnits="userSpaceOnUse"><rect width="80" height="24" fill="${S[6]}"/><path d="M0 23h80M30 0v12M62 12v12" stroke="${S[7]}" stroke-width="2"/></pattern>`;
   if (part === "devant") return `<svg class="scene scene-devant" viewBox="0 0 360 300" aria-hidden="true"><g class="detoure">${des(1)}</g></svg>`;
   return `<svg class="scene" viewBox="0 0 360 300" role="img" aria-label="${L("Ton personnage dans son home gym", "Your character in their home gym")}"><defs>${mur}${sol}</defs>
-    <rect width="360" height="205" fill="url(#pMur)"/><rect y="205" width="360" height="95" fill="url(#pSol)"/><rect y="200" width="360" height="7" fill="#0F172A" opacity=".35"/>
+    <rect width="360" height="205" fill="url(#pMur)"/>${imMur ? `<image href="${imMur}" width="360" height="205" preserveAspectRatio="xMidYMid slice"/>` : ""}<rect y="205" width="360" height="95" fill="url(#pSol)"/>${imSol ? `<image href="${imSol}" y="205" width="360" height="95" preserveAspectRatio="xMidYMid slice"/>` : ""}<rect y="200" width="360" height="7" fill="#0F172A" opacity=".35"/>
     <g class="detoure">${des(0)}</g><ellipse cx="180" cy="270" rx="40" ry="7" fill="#000" opacity=".25"/>${part ? "" : `<g class="detoure"><g transform="translate(114 18) scale(1.1)"><g class="perso">${persoSvg(a)}</g></g></g><g class="detoure">${des(1)}</g>`}</svg>`;
 }
 
+// vignette d'un article : son image 3D, l'aura blanche teintée, la plaque avec le titre, sinon une pastille de sa couleur
+function vignetteArt(x, c) {
+  const im = imageMoi({ mur: "murs", sol: "sols", obj: "objets" }[x[1]] || "calque", x[0]), au = imageMoi("auras", "aura-blanche"), pl = imageMoi("titres", "plaque-titre");
+  // vêtement ou accessoire : aperçu du personnage qui le porte, cadré sur la pièce (préparé par outils/images-moi.py)
+  const ap = imageMoi("apercus", x[0]); if (ap) return `<img src="${ap}" alt="" loading="lazy" draggable="false">`;
+  if (im) return `<img src="${im}" alt="" loading="lazy" draggable="false">`;
+  if (x[1] === "aura" && au) return x[0] === "u0" ? `<i class="vt-pas" style="--c:${c}"></i>` : `<i class="vt-aura" style="--aura:${c};--aura-im:url(${au})"></i>`;
+  if (x[1] === "titre" && pl) return `<i class="vt-titre" style="--c:${c};--plaque:url(${pl})">${x[0] === "n0" ? "—" : L(x[2], x[3])}</i>`;
+  return `<i class="vt-pas" style="--c:${c}"></i>`;
+}
 /* --- Écran « Moi » : la scène, le solde, puis trois rayons (Apparence, Tenue, Home gym). Un appui essaie l'article, un second l'achète. --- */
 let moiVue = "tenue", essai = "";
+const moiCat = {};   // catégorie ouverte dans chaque rayon (Hauts, Murs…)
 const PIECE = /^(mur|sol|aura|titre)$/;   // familles rangées dans « boutique » (une seule à la fois)
 const FAMILLES = { tenue: [["tee", "Hauts", "Tops"], ["bas", "Bas", "Bottoms"], ["chaus", "Chaussures", "Shoes"], ["acc", "Accessoires", "Accessories"]], style: [["aura", "Auras", "Auras"], ["titre", "Titres", "Titles"]], decor: [["mur", "Murs", "Walls"], ["sol", "Sols", "Floors"], ["obj", "Équipement et déco", "Equipment and decoration"]] };
 const porte = (id, a = lireAvatar(), B = lireBoutique()) => { const f = article(id)[1]; return f === "acc" ? (a.acc || []).includes(id) : f === "obj" ? B.obj.includes(id) : PIECE.test(f) ? B[f] === id : (a[f] || { tee: "t0", bas: "b0", chaus: "c0" }[f]) === id; };
@@ -122,22 +182,25 @@ function ouvrirMoi() {
   const a = lireAvatar(), B = lireBoutique(), N = niveauXp(), pts = solde(B), aE = { ...a, acc: [...(a.acc || [])] }, bE = { ...B, obj: [...B.obj] }, p = lireProfil();
   if (essai) mettre(essai, aE, bE, true);
   const carte = x => { const [id, , fr, en, prix] = x, ok = possede(id, B), mis = porte(id, a, B), R = RARETE(x), couleur = typeof x[5] === "string" && x[5][0] === "#" ? x[5] : x[6] && x[6][0] === "#" ? x[6] : "#EA580C";
-    return `<button class="article r-${R[0]}${mis ? " mis" : ""}${essai === id ? " essai" : ""}" data-art="${id}"><i style="--c:${couleur}"></i><span class="rar">${L(R[1], R[2])}</span><b>${L(fr, en)}</b><small>${mis ? "✓ " + L(/obj|mur|sol/.test(x[1]) ? "Installé" : "Porté", /obj|mur|sol/.test(x[1]) ? "Installed" : "Worn") : ok ? L("À toi", "Owned") : prix === "x" ? "🏆 " + L(...EXPLOITS[id]) : prix < 0 ? "🔒 " + L("Niveau", "Level") + " " + -prix : essai === id ? (pts >= prix ? L("Acheter", "Buy") + " · " + prix + " XP" : L("Il te manque", "You need") + " " + (prix - pts) + " XP") : "◆ " + prix + " XP"}</small>${BONUS[id] ? `<em>+${BONUS[id][0]} % XP · ${L(BONUS[id][2], BONUS[id][3])}</em>` : ""}</button>`; };
+    return `<button class="article f-${x[1]} r-${R[0]}${mis ? " mis" : ""}${essai === id ? " essai" : ""}" data-art="${id}"><span class="vt" style="--c:${couleur}">${vignetteArt(x, couleur)}</span><span class="rar">${L(R[1], R[2])}</span><b>${L(fr, en)}</b><small>${mis ? "✓ " + L(/obj|mur|sol/.test(x[1]) ? "Installé" : "Porté", /obj|mur|sol/.test(x[1]) ? "Installed" : "Worn") : ok ? L("À toi", "Owned") : prix === "x" ? "🏆 " + L(...EXPLOITS[id]) : prix < 0 ? "🔒 " + L("Niveau", "Level") + " " + -prix : essai === id ? (pts >= prix ? L("Acheter", "Buy") + " · ◆ " + prix + " XP" : L("Il te manque", "You need") + " " + (prix - pts) + " XP") : "◆ " + prix + " XP"}</small>${BONUS[id] ? `<em>+${BONUS[id][0]} % XP · ${L(BONUS[id][2], BONUS[id][3])}</em>` : ""}</button>`; };
   const rond = (attr, l, sel) => l.map((c, i) => `<button class="pastille" data-${attr}="${i}" aria-pressed="${i === sel}" style="--c:${c}" aria-label="${attr} ${i + 1}"></button>`).join(""), choix = (attr, l, sel) => `<div class="stepper niv-choix moi-choix">${l.map(([f, e], i) => `<button class="toggle" data-${attr}="${i}" aria-pressed="${sel === i}">${L(f, e)}</button>`).join("")}</div>`;
   const U = article(bE.aura) || article("u0"), T = article(bE.titre), q = Math.round(N.dans / N.pour * 100), vues = [["apparence", "Apparence", "Looks"], ["tenue", "Tenue", "Outfit"], ["style", "Auras et titres", "Auras & titles"], ["decor", "Home gym", "Home gym"]];
   const pins = lireJSON("epingles", []).map(id => TROPHEES.find(t => t[0] === id)).filter(Boolean), svg = persoSvg(aE), vague = (y, o) => `<path class="vague" d="M0 ${y} q15 -5 30 0 t30 0 t30 0 t30 0 V70 H0z" opacity="${o}"/>`;
   // figurine : le dessin du personnage répété en tranches assombries derrière lui, pour qu'il ait de l'épaisseur quand il s'incline
-  $("moiCorps").innerHTML = `<div class="moi-haut${moiVue === "decor" ? " moi-decor" : ""}"><div class="moi-scene${U[0] === "u0" ? "" : " a-aura"}" style="--aura:${U[5]}">${sceneSvg(aE, bE, "fond")}
+  $("moiCorps").innerHTML = `<div class="moi-vitre${moiVue === "decor" ? " moi-decor" : ""}"><div class="moi-scene${U[0] === "u0" ? "" : " a-aura"}${imageMoi("auras", "aura-blanche") ? " aura-img" : ""}" style="--aura:${U[5]};--aura-im:url(${imageMoi("auras", "aura-blanche")})">${sceneSvg(aE, bE, "fond")}
       <div class="moi-fig" id="moiFig" role="img" aria-label="${L("Ton personnage : glisse pour l’incliner", "Your character: drag to tilt it")}">${[-6, -4.5, -3, -1.5].map((z, k) => `<svg class="couche" style="--z:${z}px;--l:${.3 + k * .06}" viewBox="0 0 120 232" aria-hidden="true">${svg}</svg>`).join("")}<svg class="recto detoure" viewBox="0 0 120 232" aria-hidden="true">${svg}</svg></div>${sceneSvg(aE, bE, "devant")}
-      ${essai ? `<span class="moi-essai">${L("Essayage", "Trying on")}</span>` : ""}${pins.length ? `<div class="moi-pins" role="img" aria-label="${L("Badges épinglés", "Pinned badges")} : ${pins.map(t => L(t[1], t[2])).join(", ")}">${pins.map(t => medaille(t, "m")).join("")}</div>` : ""}</div>
-    <div class="moi-fiche"><div class="moi-orbe" role="img" aria-label="${L("Niveau", "Level")} ${N.n} · ${q} %"><svg viewBox="0 0 66 66" aria-hidden="true"><defs><clipPath id="moiOc"><circle cx="33" cy="33" r="29"/></clipPath></defs><circle cx="33" cy="33" r="29" class="o-fond"/><g clip-path="url(#moiOc)"><g style="transform:translateY(${Math.round((1 - q / 100) * 56) + 5}px)">${vague(0, 1)}${vague(3, .45)}</g></g><circle cx="33" cy="33" r="29" class="o-bord"/><ellipse cx="24" cy="18" rx="10" ry="5" transform="rotate(-30 24 18)" class="o-reflet"/></svg><b>${N.n}</b></div>
-      <div class="moi-nom"><strong>${p.nom ? propre(p.nom) + " · " : ""}${N.nom}</strong>${T && T[0] !== "n0" ? `<span class="moi-titre" style="--c:${T[5]}">${L(T[2], T[3])}</span>` : ""}<small>${N.dans} / ${N.pour} XP</small></div>
+      ${essai ? `<span class="moi-essai">${L("Essayage", "Trying on")}</span>` : ""}${pins.length ? `<div class="moi-pins" role="img" aria-label="${L("Badges épinglés", "Pinned badges")} : ${pins.map(t => L(t[1], t[2])).join(", ")}">${pins.map(t => medaille(t, "m")).join("")}</div>` : ""}</div></div>
+    <div class="moi-haut"><div class="moi-fiche"><div class="moi-orbe" role="img" aria-label="${L("Niveau", "Level")} ${N.n} · ${q} %"><svg viewBox="0 0 66 66" aria-hidden="true"><defs><clipPath id="moiOc"><circle cx="33" cy="33" r="29"/></clipPath></defs><circle cx="33" cy="33" r="29" class="o-fond"/><g clip-path="url(#moiOc)"><g style="transform:translateY(${Math.round((1 - q / 100) * 56) + 5}px)">${vague(0, 1)}${vague(3, .45)}</g></g><circle cx="33" cy="33" r="29" class="o-bord"/><ellipse cx="24" cy="18" rx="10" ry="5" transform="rotate(-30 24 18)" class="o-reflet"/></svg><b>${N.n}</b></div>
+      <div class="moi-nom"><strong>${p.nom ? propre(p.nom) + " · " : ""}${N.nom}</strong>${T && T[0] !== "n0" ? `<span class="moi-titre${imageMoi("titres", "plaque-titre") ? " plaque" : ""}" style="--c:${T[5]};--plaque:url(${imageMoi("titres", "plaque-titre")})">${L(T[2], T[3])}</span>` : ""}<span class="moi-xp" aria-hidden="true"><i style="width:${q}%"></i></span><small>${N.dans} / ${N.pour} XP · ${L("niveau", "level")} ${N.n + 1} ${L("dans", "in")} ${N.pour - N.dans} XP</small></div>
       <p class="moi-solde">${L("à dépenser", "to spend")}<b>◆ ${pts}</b></p></div>
+    ${typeof etatJeu === "function" ? (c => `<button class="moi-ligue" data-arene="ile" style="--c1:${c.I.M[5]}">${embleme(c.idx, "rg-xs")}<span><b>${nomRang(c.idx, c.pr)}</b><small>${L("Saison", "Season")} ${c.k} · ${c.I.nom} · ${L("étape", "step")} ${Math.min(NB_ETAPES, c.etape)}/30</small></span>›</button>`)(etatJeu().cur) : ""}
     ${moiVue === "decor" && B.obj.length ? `<p class="sh-aide moi-glisse">✋ ${L("Fais glisser les objets pour les placer où tu veux.", "Drag the items to place them wherever you like.")} <button class="lien" data-raz="1">${L("Tout remettre en place", "Reset positions")}</button></p>` : ""}</div>
     <div class="moi-onglets" role="group" aria-label="${L("Rayons", "Sections")}" style="--i:${vues.findIndex(v => v[0] === moiVue)}"><span class="goutte" aria-hidden="true"></span>${vues.map(([k, f, e]) => `<button data-vue="${k}" aria-pressed="${moiVue === k}">${L(f, e)}</button>`).join("")}</div>
-    ${moiVue === "apparence" ? `<div class="carnet avatar-choix">${choix("ag", [["Garçon", "Boy"], ["Fille", "Girl"]], a.g === "f" ? 1 : 0)}<span class="champ-titre">${L("Peau", "Skin")}</span><div class="pastilles-choix">${rond("ap", PEAUX, a.peau)}</div><span class="champ-titre">${L("Couleur des cheveux", "Hair colour")}</span><div class="pastilles-choix">${rond("ac", CHEVEUX, a.chev)}</div>
+    ${moiVue === "apparence" ? `<div class="carnet avatar-choix"><span class="champ-titre">${L("Rendu", "Look")}</span>${choix("ar", [["Dessin", "Drawing"], ["3D", "3D"]], a.rendu === "dessin" ? 0 : 1)}${a.rendu !== "dessin" ? `<p class="sh-aide">${a.g === "f" ? L("Le personnage fille en 3D arrive bientôt : le dessin reste affiché en attendant.", "The 3D girl character is coming soon: the drawing stays until then.") : L("Toutes les tenues et tous les accessoires s’affichent en 3D sur le personnage.", "Every outfit and accessory shows in 3D on your character.")}</p>` : ""}${choix("ag", [["Garçon", "Boy"], ["Fille", "Girl"]], a.g === "f" ? 1 : 0)}<span class="champ-titre">${L("Peau", "Skin")}</span><div class="pastilles-choix">${rond("ap", PEAUX, a.peau)}</div><span class="champ-titre">${L("Couleur des cheveux", "Hair colour")}</span><div class="pastilles-choix">${rond("ac", CHEVEUX, a.chev)}</div>
         <span class="champ-titre">${L("Longueur", "Length")}</span>${choix("al", [["Courts", "Short"], ["Mi-longs", "Medium"], ["Longs", "Long"]], +a.lon || 0)}<span class="champ-titre">${L("Coiffure", "Hairstyle")}</span>${choix("ak", COUPES, +a.coupe || 0)}<span class="champ-titre">${L("Pose", "Pose")}</span>${choix("ao", NOMS_POSES.map(n => n.slice(1)), Math.max(0, NOMS_POSES.findIndex(n => n[0] === (a.pose || "auto"))))}<p class="sh-aide">${L("L’apparence est gratuite. L’expression du visage suit ta vitalité : entraîne-toi pour garder le sourire.", "Looks are free. The facial expression follows your vitality: train to keep the smile.")}</p></div>`
-      : FAMILLES[moiVue].map(([f, fr, en]) => `<h2 class="sec">${L(fr, en)}</h2><div class="articles">${ARTICLES.filter(x => x[1] === f).map(carte).join("")}</div>`).join("") + `<p class="sh-aide">${L("Un appui pour essayer, un second pour acheter. Tes XP dépensés ne font jamais baisser ton niveau. 🔒 = récompense de niveau, 🏆 = exploit à réussir.", "Tap once to try, again to buy. Spending XP never lowers your level. 🔒 = level reward, 🏆 = feat to achieve.")}</p>`}
+      : (vis => (cat => `<div class="moi-cats" role="group" aria-label="${L("Catégories", "Categories")}">${FAMILLES[moiVue].map(([f, fr, en]) => `<button data-cat="${f}" aria-pressed="${f === cat}">${L(fr, en)}<small>${vis(f).filter(x => possede(x[0], B)).length}/${vis(f).length}</small></button>`).join("")}</div>
+      <div class="articles">${vis(cat).map(carte).join("")}</div>`)(moiCat[moiVue] || FAMILLES[moiVue][0][0]))(f => ARTICLES.filter(x => x[1] === f && (typeof articleVisible !== "function" || articleVisible(x, B)))) + `<p class="sh-aide">${L("Un appui pour essayer, un second pour acheter. Tes XP dépensés ne font jamais baisser ton niveau. 🔒 = récompense de niveau, 🏆 = exploit, île ou ligue à atteindre. Les ◆ gagnés sur l’île de la saison s’ajoutent à ton solde.", "Tap once to try, again to buy. Spending XP never lowers your level. 🔒 = level reward, 🏆 = feat, isle or league to reach. The ◆ won on the season’s isle add to your balance.")}</p>`}
+    ${essai && article(essai) ? (x => `<div class="moi-barre"><span aria-live="polite">${L("Essayage", "Trying on")}<b>${L(x[2], x[3])}</b></span><button class="toggle contour" data-annule="1">${L("Retirer", "Remove")}</button>${x[4] > 0 ? `<button class="toggle" data-art="${x[0]}"${pts < x[4] ? " disabled" : ""}>${pts < x[4] ? L("Il manque", "Need") + " ◆ " + (x[4] - pts) : L("Acheter", "Buy") + " ◆ " + x[4]}</button>` : `<small>${x[4] === "x" ? "🏆 " + L(...EXPLOITS[x[0]]) : "🔒 " + L("Niveau", "Level") + " " + -x[4]}</small>`}</div>`)(article(essai)) : ""}
     <button class="toggle contour moi-partage" data-partage="1">📸 ${L("Partager mon personnage", "Share my character")}</button><div id="shAide"></div>
     ${(R => R.length ? `<div class="carte moi-records"><h2>🏆 ${L("Mes records", "My records")}</h2><ul class="carnet ef-liste records">${R.map(([v, t]) => `<li><span>${t}</span><b>${v}</b></li>`).join("")}</ul></div>` : "")(typeof recordsPerso === "function" ? recordsPerso() : [])}
     <button class="toggle moi-retour" id="moiRetour">← ${L("Retour à l’accueil", "Back to home")}</button>`;
@@ -165,9 +228,11 @@ $("moiCorps").addEventListener("pointermove", e => { if (!FIG.pris) return; cons
 $("moiCorps").addEventListener("click", ev => {
   const b = ev.target.closest("button"); if (!b) return; const d = b.dataset, a = lireAvatar(), B = lireBoutique(), y = scrollY, fin = () => { ouvrirMoi(); scrollTo(0, y); majVitalite(); };
   if (d.vue) { moiVue = d.vue; essai = ""; ouvrirMoi(); return; }
+  if (d.cat) { moiCat[moiVue] = d.cat; essai = ""; return fin(); }
+  if (d.annule) { essai = ""; return fin(); }
   if (d.partage) return partagerPerso();
-  if (d.raz) { B.pos = {}; stocker("boutique", JSON.stringify(B)); return fin(); }
-  const reg = [["ag", "g", v => +v ? "f" : "g"], ["ap", "peau", Number], ["ac", "chev", Number], ["al", "lon", Number], ["ak", "coupe", Number], ["ao", "pose", v => NOMS_POSES[v][0]]].find(([k]) => d[k] !== undefined);
+  if (d.raz) { B.pos = {}; B.p3 = {}; stocker("boutique", JSON.stringify(B)); return fin(); }
+  const reg = [["ar", "rendu", v => +v ? "3d" : "dessin"], ["ag", "g", v => +v ? "f" : "g"], ["ap", "peau", Number], ["ac", "chev", Number], ["al", "lon", Number], ["ak", "coupe", Number], ["ao", "pose", v => NOMS_POSES[v][0]]].find(([k]) => d[k] !== undefined);
   if (reg) { ecrireProfil("avatar", { ...a, [reg[1]]: reg[2](d[reg[0]]) }); return fin(); }
   if (!d.art) return; const id = d.art, x = article(id);
   if (possede(id, B)) { essai = ""; mettre(id, a, B); ecrireProfil("avatar", a); stocker("boutique", JSON.stringify(B)); return fin(); }
@@ -179,18 +244,25 @@ $("moiCorps").addEventListener("click", ev => {
 /* Home gym : faire glisser un objet pour le déplacer (rayon Home gym seulement) ; le décalage est gardé dans boutique.pos */
 { let g = null, x0 = 0, y0 = 0, d0 = [0, 0], k = 1, bb = null;
   $("moiCorps").addEventListener("pointerdown", e => { const o = moiVue === "decor" && e.target.closest("[data-obj]"); if (!o) return;
-    g = o; k = 360 / g.ownerSVGElement.getBoundingClientRect().width; x0 = e.clientX; y0 = e.clientY; d0 = lireBoutique().pos[g.dataset.obj] || [0, 0]; bb = g.getBBox(); g.setPointerCapture(e.pointerId); e.preventDefault(); });
+    g = o; k = 360 / g.ownerSVGElement.getBoundingClientRect().width; x0 = e.clientX; y0 = e.clientY; d0 = posObj(lireBoutique(), g.dataset.obj); bb = g.getBBox(); g.setPointerCapture(e.pointerId); e.preventDefault(); });
   $("moiCorps").addEventListener("pointermove", e => { if (!g) return; const lim = (v, a, b) => Math.round(Math.min(b, Math.max(a, v)));
     g.dataset.d = [lim(d0[0] + (e.clientX - x0) * k, -bb.x, 360 - bb.x - bb.width), lim(d0[1] + (e.clientY - y0) * k, -bb.y, 300 - bb.y - bb.height)]; g.setAttribute("transform", `translate(${g.dataset.d.replace(",", " ")})`); });
-  const lacher = () => { if (!g) return; if (g.dataset.d) { const B = lireBoutique(); B.pos[g.dataset.obj] = g.dataset.d.split(",").map(Number); stocker("boutique", JSON.stringify(B)); } g = null; };
+  const lacher = () => { if (!g) return; if (g.dataset.d) { const B = lireBoutique(), v = g.dataset.d.split(",").map(Number); if (spot(g.dataset.obj)) B.p3 = { ...B.p3, [g.dataset.obj]: v }; else B.pos[g.dataset.obj] = v; stocker("boutique", JSON.stringify(B)); } g = null; };
   $("moiCorps").addEventListener("pointerup", lacher); $("moiCorps").addEventListener("pointercancel", lacher); }
 /* Carte à partager : la pièce et le personnage dessinés sur une image 1080 × 1350, avec le niveau */
-function partagerPerso() {
+// une image SVG transformée en image ne charge rien d'extérieur : chaque image de la pièce y est recopiée en données
+async function svgAutonome(s) {
+  for (const u of new Set([...s.matchAll(/href="((?:img\/|blob:)[^"]+)"/g)].map(m => m[1])))
+    try { const b = P3B[u] || await (await fetch(u)).blob(), d = await new Promise(ok => { const f = new FileReader(); f.onload = () => ok(f.result); f.readAsDataURL(b); }); s = s.split(`href="${u}"`).join(`href="${d}"`); } catch (e) {}
+  return s;
+}
+async function partagerPerso() {
   const N = niveauXp(), p = lireProfil(), img = new Image();
   img.onload = () => { const { c, x, T1, T2 } = toileCarte(1350, [[0, "#EA580C"], [1, "#1C1210"]], []);
     x.drawImage(img, 40, 170, 1000, 833); x.font = `800 96px ${T1}`; x.fillText((p.nom ? p.nom + " · " : "") + L("NIVEAU", "LEVEL") + " " + N.n, 540, 1130); x.font = `600 52px ${T2}`; x.fillText(N.nom + " · " + N.xp + " XP", 540, 1205);
     c.toBlob(b => envoyer(b, "2work-personnage.jpg", "image/jpeg", L(`Mon personnage 2 WORK : niveau ${N.n}, ${N.xp} XP gagnés en m’entraînant 🏆 Gratuit et sans pub, essaie : `, `My 2 WORK character: level ${N.n}, ${N.xp} XP earned by training 🏆 Free and ad-free, try it: `) + location.origin + location.pathname).then(r => { if (r === "telecharge" && $("shAide")) $("shAide").innerHTML = `<p class="sh-ok">${L("Image enregistrée dans tes téléchargements.", "Image saved to your downloads.")}</p>`; }), "image/jpeg", .92); };
-  img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(sceneSvg().replace("<svg ", `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="900" `));
+  if (perso3d(lireAvatar())) await persoPret(lireAvatar());
+  img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(await svgAutonome(sceneSvg().replace("<svg ", `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="900" `)));
 }
 $("nMoi").onclick = () => { if (ecranCourant !== "moi") { essai = ""; ouvrirMoi(); } };
 $("moiTitre").textContent = L("Moi", "Me"); $("nMoi").querySelector("span").textContent = L("Moi", "Me");
