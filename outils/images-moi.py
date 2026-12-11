@@ -127,6 +127,10 @@ TAILLES = {"murs": (1200, None), "sols": (1200, None), "objets": (512, 512), "ba
 for cat, (w, _) in TAILLES.items():
     for f in sorted(glob.glob(os.path.join(SRC, cat, "*.png"))):
         idf = os.path.splitext(os.path.basename(f))[0]; im = Image.open(f).convert("RGBA" if cat not in ("murs", "sols") else "RGB")
+        # marges transparentes retirées (objets, badges, emblèmes, plaque) : l'appli les cadre elle-même ; l'aura garde son format
+        if im.mode == "RGBA" and cat != "auras":
+            bb = Image.fromarray((np.array(im)[..., 3] > 12).astype(np.uint8) * 255).getbbox()
+            if bb: m = round(max(bb[2] - bb[0], bb[3] - bb[1]) * .03); im = im.crop((max(0, bb[0] - m), max(0, bb[1] - m), min(im.width, bb[2] + m), min(im.height, bb[3] + m)))
         if im.width > w: im = im.resize((w, round(im.height * w / im.width)), Image.LANCZOS)
         chemin = os.path.join(OUT, cat, idf + ".webp"); os.makedirs(os.path.dirname(chemin), exist_ok=True); im.save(chemin, "WEBP", quality=86, method=6)
         M["images"][f"{cat}/{idf}"] = f"img/moi/{cat}/{idf}.webp"; print("  image", cat, idf)
