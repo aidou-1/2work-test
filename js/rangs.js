@@ -43,7 +43,9 @@ const MISSIONS = [   // [FR, EN, cible, mesure(séances de la saison, défis de 
   ["3 séances avant 9 h", "3 workouts before 9 am", 3, s => s.filter(x => x.hr < 9).length], ["4 séances de cardio ou de Tabata", "4 cardio or Tabata sessions", 4, s => s.filter(estCardio).length],
   ["6 séances de renfo ou de salle", "6 strength or gym sessions", 6, s => s.filter(x => ["seance", "salle"].includes(x.m)).length],
   ["6 échauffements", "6 warm-ups", 6, s => s.filter(x => x.m === "echauffement").length], ["20 jours actifs", "20 active days", 20, s => new Set(s.map(x => x.j)).size]];
-const missionsDe = (k, s, D) => Array.from({ length: 6 }, (_, i) => { const [fr, en, cible, mes] = MISSIONS[(k * 5 + i * 2) % MISSIONS.length], v = Math.min(cible, mes(s, D)); return { fr, en, cible, v, ok: v >= cible }; });
+const missionsDe = (k, s, D) => Array.from({ length: 6 }, (_, i) => { const n = (k * 5 + i * 2) % MISSIONS.length, [fr, en, cible, mes] = MISSIONS[n], v = Math.min(cible, mes(s, D)); return { fr, en, cible, v, ok: v >= cible, n }; });
+// image 3D du jeu (js/images-moi.js) si elle existe déjà : sinon le dessin reste
+const imJeu = (cat, id) => typeof imageMoi === "function" && imageMoi(cat, id);
 
 /* --- Calcul d'une saison et de toute la carrière (mis en cache : la boutique le demande pour chaque article) --- */
 function calcSaison(k, h, base, tr) {
@@ -214,6 +216,8 @@ const nomEnnemi = (M, g) => g.boss ? L(BOSS[M[0]][2], BOSS[M[0]][3]) : L(BOSS[M[
    le gardien est plus petit, sans bras ; « ko » : yeux en croix ; « tete » : seulement la tête (trophée) --- */
 let BOSS_N = 0;
 function bossSvg(M, grand, cl = "", tete = false) {
+  const im = !tete && imJeu("creatures", (grand ? "boss-" : "gardien-") + M[0]);
+  if (im) return `<svg class="bs bs-img ${cl}" viewBox="0 0 240 220" aria-hidden="true"><ellipse cx="120" cy="208" rx="${grand ? 86 : 64}" ry="9" fill="#000" opacity=".35"/><g class="bs-corps"><image href="${im}" x="6" y="0" width="228" height="214" preserveAspectRatio="xMidYMax meet"/></g></svg>`;
   const [id, , , , , c1, c2, c3] = M, u = "b" + (++BOSS_N), peau = melange(c3, "#000000", .25), ventre = melange(c3, c1, .35), yeux = cl.includes("ko")
     ? [96, 144].map(x => `<path d="M${x - 8} 110l16 14M${x + 8} 110l-16 14" stroke="${c2}" stroke-width="4" stroke-linecap="round"/>`).join("")
     : `<g class="bs-yeux">${[100, 140].map((x, k) => `<ellipse cx="${x}" cy="117" rx="12" ry="8.5" fill="${c1}" style="filter:drop-shadow(0 0 6px ${c1})"/><ellipse cx="${x + (k ? -2 : 2)}" cy="117" rx="3" ry="7" fill="#0B0508"/><path d="M${x - 15} ${k ? 109 : 100}L${x + 15} ${k ? 100 : 109}" stroke="#0B0508" stroke-width="5.5" stroke-linecap="round"/>`).join("")}</g>`;
@@ -234,6 +238,8 @@ function bossSvg(M, grand, cl = "", tete = false) {
 }
 // coffre dessiné, couleur de la rareté ; il tremble puis s'ouvre (classes de .rg-fete)
 function coffreSvg(rar) {
+  const im = imJeu("coffres", RARETES[rar][0]);
+  if (im) { const cl = melange(RARETES[rar][3], "#FFFFFF", .45); return `<svg class="rg-cof cof-img" viewBox="0 0 160 150" aria-hidden="true"><g class="cof-lumiere">${[-50, -25, 0, 25, 50].map(a => `<path d="M80 70L${80 + Math.sin(a * Math.PI / 180) * 120 - 10} -40h20z" fill="${cl}" opacity=".55" transform="rotate(${a / 3} 80 70)"/>`).join("")}</g><g class="cof-corps"><image href="${im}" x="8" y="6" width="144" height="138" preserveAspectRatio="xMidYMax meet"/></g></svg>`; }
   const [, , , c] = RARETES[rar], u = "cf" + (++BOSS_N), clair = melange(c, "#FFFFFF", .45), fonce = melange(c, "#000000", .45);
   return `<svg class="rg-cof" viewBox="0 0 160 150" aria-hidden="true"><defs><linearGradient id="${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${clair}"/><stop offset=".5" stop-color="${c}"/><stop offset="1" stop-color="${fonce}"/></linearGradient></defs>
     <g class="cof-lumiere">${[-50, -25, 0, 25, 50].map(a => `<path d="M80 70L${80 + Math.sin(a * Math.PI / 180) * 120 - 10} -40h20z" fill="${clair}" opacity=".55" transform="rotate(${a / 3} 80 70)"/>`).join("")}</g>
@@ -298,7 +304,8 @@ const DECORS = {   // [élément semé au bord du chemin, sommet]
       <ellipse cx="180" cy="212" rx="120" ry="30" fill="#1A0A10" stroke="${M[5]}" stroke-width="2.5" stroke-opacity=".8" style="filter:drop-shadow(0 0 10px ${M[5]})"/><ellipse cx="180" cy="210" rx="86" ry="18" fill="${M[5]}" opacity=".35" class="ar-lueur"/>`]};
 // tableau d'une île (présentation de saison, vitrine) : ciel étoilé, sommet propre à l'île, rivage et reflets au premier plan
 function sceneIle(M) {
-  const [id, , , , , c1, , , mer, terre, rivage] = M;
+  const [id, , , , , c1, , , mer, terre, rivage] = M, im = imJeu("iles", id);
+  if (im) return `<rect width="360" height="250" fill="${mer}"/><image href="${im}" width="360" height="250" preserveAspectRatio="xMidYMid slice"/>`;
   return `<defs><linearGradient id="ciel-${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${melange(mer, "#000000", .55)}"/><stop offset=".72" stop-color="${mer}"/><stop offset="1" stop-color="${melange(mer, c1, .35)}"/></linearGradient></defs>
     <rect width="360" height="250" fill="url(#ciel-${id})"/>${Array.from({ length: 34 }, (_, k) => `<circle cx="${(k * 97) % 360}" cy="${(k * 41) % 150}" r="${k % 5 ? .8 : 1.6}" fill="#fff" opacity="${.3 + (k % 4) * .15}"/>`).join("")}${DECORS[id][1](M)}
     <path d="M0 222Q90 206 180 218T360 212V250H0z" fill="${melange(mer, "#000000", .25)}"/><ellipse cx="180" cy="246" rx="190" ry="26" fill="${rivage}"/><ellipse cx="180" cy="252" rx="176" ry="22" fill="${terre}"/>
@@ -367,7 +374,7 @@ function ouvrirArene(vue) {
     boss: () => vueBoss(c),
     maitrise: () => typeof vueMaitrise === "function" ? vueMaitrise() : "",
     fete: () => typeof vueFete === "function" ? vueFete() : "",
-    missions: () => `<div class="ar-bloc"><h3>${L("Missions de l’île", "Isle missions")} · ${c.M.filter(m => m.ok).length}/6</h3><ul class="ar-missions">${c.M.map(m => `<li class="${m.ok ? "ok" : ""}"><span>${icoRg(m.ok ? "ok" : "mission")}</span><div><b>${L(m.fr, m.en)}</b><i style="--p:${m.v / m.cible * 100}%"></i></div><small>${m.ok ? "+150 XP" : m.v + "/" + m.cible}</small></li>`).join("")}</ul>
+    missions: () => `<div class="ar-bloc"><h3>${L("Missions de l’île", "Isle missions")} · ${c.M.filter(m => m.ok).length}/6</h3><ul class="ar-missions">${c.M.map(m => `<li class="${m.ok ? "ok" : ""}">${(q => q ? `<span class="ar-q"><img src="${q}" alt="">${m.ok ? icoRg("ok") : ""}</span>` : `<span>${icoRg(m.ok ? "ok" : "mission")}</span>`)(imJeu("quetes", "q" + String(m.n + 1).padStart(2, "0")))}<div><b>${L(m.fr, m.en)}</b><i style="--p:${m.v / m.cible * 100}%"></i></div><small>${m.ok ? "+150 XP" : m.v + "/" + m.cible}</small></li>`).join("")}</ul>
         <p class="ar-aide">${L("Chaque mission réussie donne 150 XP de saison. Les 6 missions réussies débloquent le badge « Mission accomplie ».", "Each mission completed gives 150 season XP. All 6 unlock the “Mission accomplished” badge.")}</p></div>
       <div class="ar-bloc"><h3>${L("Tes défis de la semaine", "Your weekly challenges")}</h3>${listeDefis(defisSemaine())}<p class="ar-aide">${L(`Chaque défi : +50 XP de saison et +${PR_DEFI} PR. Les badges gagnés pendant la saison : +40 XP de saison chacun (${c.badges} cette saison).`, `Each challenge: +50 season XP and +${PR_DEFI} RP. Badges earned during the season: +40 season XP each (${c.badges} this season).`)}</p>
         <button class="toggle contour ar-large" id="arBadges">${icoRg("badge")} ${L("Voir mes badges", "See my badges")}</button></div>`,
@@ -476,7 +483,8 @@ function banniereSaison() {
 }
 function carteLigue() {
   const c = etatJeu().cur;
-  return `<button class="carte ar-resume" data-arene="ligue">${embleme(c.idx, "rg-m")}<span><small>${L("Saison", "Season")} ${c.I.k} · ${c.I.nom}</small><strong>${nomRang(c.idx, c.pr)}</strong><em>${fmt(c.pr)} PR · ${L("étape", "step")} ${Math.min(NB_ETAPES, c.etape)}/30 · ${c.M.filter(m => m.ok).length}/6 missions</em></span>›</button>`;
+  const ban = imJeu("ligues", "banniere-" + LIGUES[ligueDe(c.idx)][0]);
+  return `<button class="carte ar-resume${ban ? " ar-ban" : ""}" data-arene="ligue"${ban ? ` style="--ban:url(${ban})"` : ""}>${embleme(c.idx, "rg-m")}<span><small>${L("Saison", "Season")} ${c.I.k} · ${c.I.nom}</small><strong>${nomRang(c.idx, c.pr)}</strong><em>${fmt(c.pr)} PR · ${L("étape", "step")} ${Math.min(NB_ETAPES, c.etape)}/30 · ${c.M.filter(m => m.ok).length}/6 missions</em></span>›</button>`;
 }
 // bloc de fin de séance : PR gagnés, étapes franchies, missions réussies ; la montée de rang est fêtée après les confettis du niveau
 function blocLigue(av, h) {
