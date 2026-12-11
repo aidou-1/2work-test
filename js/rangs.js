@@ -166,7 +166,8 @@ function embleme(i, cl = "") {
      <circle cx="60" cy="61" r="13" fill="${c2}" opacity=".95"/><circle cx="60" cy="61" r="7" fill="${c1}"/><path d="M6.7 79.3A56 15 -18 0 0 113.3 44.7" fill="none" stroke="${c2}" stroke-width="4" stroke-linecap="round"/><circle cx="113" cy="45" r="4.5" fill="${c2}"/><path d="M60 16L98 38L60 50L22 38Z" fill="${sh}" opacity=".55"/>`,
     `${Array.from({ length: 12 }, (_, k) => `<path d="M60 62L${(60 + Math.cos(k * Math.PI / 6) * (k % 2 ? 40 : 56)).toFixed(1)} ${(62 + Math.sin(k * Math.PI / 6) * (k % 2 ? 40 : 56)).toFixed(1)}L${(60 + Math.cos(k * Math.PI / 6 + .18) * 20).toFixed(1)} ${(62 + Math.sin(k * Math.PI / 6 + .18) * 20).toFixed(1)}Z" fill="url(#${u}p)" opacity=".85"/>`).join("")}
      <path d="M42 26l6 9 12-16 12 16 6-9 3 16H39z" fill="#FDE047" stroke="${c3}" stroke-width="1.5" stroke-linejoin="round"/><path d="${bouclier}" fill="url(#${u}p)" stroke="${c3}" stroke-width="3" transform="translate(0 8) scale(1 .92)"/><path d="M60 38c8 8 14 16 8 27-2 4-6 6-8 6 4-6 0-11-3-14 0 5-4 8-6 6-3-8 6-15 9-25z" fill="#fff" opacity=".9"/>${reflet}`][t];
-  return `<svg class="rg-emb t-${LIGUES[t][0]} ${cl}" viewBox="0 0 120 130" role="img" aria-label="${nomRang(i)}">${defs}${corps}${div}</svg>`;
+  const im = typeof imageMoi === "function" && imageMoi("emblemes_ligue", LIGUES[t][0]);
+  return `<svg class="rg-emb t-${LIGUES[t][0]} ${cl}" viewBox="0 0 120 130" role="img" aria-label="${nomRang(i)}">${defs}${im ? `<image href="${im}" x="-4" y="-2" width="128" height="112"/>` : corps}${div}</svg>`;
 }
 
 /* --- Sons et vibrations du jeu (respectent le volume, le mode muet et le réglage des vibrations) --- */

@@ -58,6 +58,8 @@ const AVANCE = { s10: S => S.n / 10, s50: S => S.n / 50, s100: S => S.n / 100, j
   sports: S => S.sports / 5, souple: S => S.compte("calme") / 5, muscles: S => S.muscles / 10, prog: S => S.progSeances / 7 };
 function medaille(t, k = "p", ok = true, p = 0) {
   if (!ok) { const v = Math.round(Math.min(.99, p) * 100); return `<div class="bd3 bk-${k} verrou"><svg viewBox="0 0 62 62" aria-hidden="true"><circle cx="31" cy="31" r="27" pathLength="100"/>${v ? `<circle cx="31" cy="31" r="27" pathLength="100" style="stroke-dasharray:${v} 100"/>` : ""}</svg><span>${t[6]}</span></div>`; }
+  const im = typeof imageMoi === "function" && imageMoi("badges", "badge-" + TIERS[t[5]]);
+  if (im) return `<div class="bd3 bk-${k} t-${TIERS[t[5]]} bd-img"><img src="${im}" alt="" draggable="false"><span>${t[6]}</span></div>`;
   return `<div class="bd3 bk-${k} t-${TIERS[t[5]]}"><div class="bd3-p">${"<i></i>".repeat(5)}<b class="bd3-f"><span>${t[6]}</span></b><b class="bd3-f bd3-d"><span>${t[6]}</span></b></div></div>`;
 }
 // fiche d'un badge : grand cristal qu'on fait tourner au doigt, condition, date, et « épingler » (3 au plus, affichés sur la scène de l'onglet Moi)
