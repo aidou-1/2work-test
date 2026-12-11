@@ -13,7 +13,9 @@ RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); OUT = os.p
 H_PERSO, MARGE = 900, 12
 ref = np.array(Image.open(REF).convert("RGBA"))
 a = ref[..., 3] > 40; ys, xs = np.where(a)
-X0, Y0, X1, Y1 = max(0, xs.min() - MARGE), max(0, ys.min() - MARGE), min(ref.shape[1], xs.max() + MARGE), min(ref.shape[0], ys.max() + MARGE)
+X0, YP, X1, Y1 = max(0, xs.min() - MARGE), max(0, ys.min() - MARGE), min(ref.shape[1], xs.max() + MARGE), min(ref.shape[0], ys.max() + MARGE)
+# cadre plus haut que la tête : couronne, auréole ou casquette dépassent ; les zones de découpage restent calées sur le corps (YP)
+Y0 = max(0, YP - 48)
 K = H_PERSO / (Y1 - Y0); W_PERSO = round((X1 - X0) * K)
 cadre = lambda img: cv2.resize(img[Y0:Y1, X0:X1], (W_PERSO, H_PERSO), interpolation=cv2.INTER_AREA)
 sauve = lambda arr, chemin, q=86: (os.makedirs(os.path.dirname(chemin), exist_ok=True), Image.fromarray(arr).save(chemin, "WEBP" if chemin.endswith(".webp") else "PNG", **({"quality": q, "method": 6} if chemin.endswith(".webp") else {})))
@@ -26,7 +28,7 @@ ZONES = {"hauts": (.33, .66), "bas": (.56, .92), "chaussures": (.80, 1.0), "acce
 # pixel à pixel aux frontières jambe / chaussure
 BANDES = {"bas": (.68, .84), "chaussures": (.84, 1.0)}
 def masqueVetement(im, cat):
-    z0, z1 = ZONES[cat]; h = Y1 - Y0; hors = np.zeros(ref.shape[:2], bool); hors[:int(Y0 + z0 * h)] = True; hors[int(Y0 + z1 * h):] = True
+    z0, z1 = ZONES[cat]; h = Y1 - YP; hors = np.zeros(ref.shape[:2], bool); hors[:int(YP + z0 * h) if z0 else 0] = True; hors[int(YP + z1 * h):] = True
     # accessoire : GPT retouche souvent un peu le reste de la tenue ; seul un vrai changement de couleur compte
     seuil = 90 if cat == "accessoires" else 25
     d = (np.abs(im[..., :3].astype(np.int16) - ref[..., :3]).sum(-1) > seuil) | (np.abs(im[..., 3].astype(np.int16) - ref[..., 3]) > 40)
@@ -39,6 +41,12 @@ def masqueVetement(im, cat):
         grand = st[1:, cv2.CC_STAT_AREA].max(); garde = [i for i in range(1, n) if st[i, cv2.CC_STAT_AREA] >= max(1500, grand * .04)]
         d = np.isin(lab, garde).astype(np.uint8) * 255
     if cat == "accessoires":
+        # ce que GPT a seulement redessiné un peu plus loin (texte, pli) existe déjà à quelques pixels près : ignoré
+        pres = np.full(ref.shape[:2], 999, np.int16); ri = ref[..., :3].astype(np.int16); ii = im[..., :3].astype(np.int16)
+        for dy in range(-6, 7, 2):
+            for dx in range(-6, 7, 2):
+                pres = np.minimum(pres, np.abs(ii - np.roll(ri, (dy, dx), (0, 1))).sum(-1))
+        d[(pres < 45) & (im[..., 3] > 200)] = 0
         # on ne garde que ce qui entoure un changement franc (gant sur la peau ou le fond), pas l'éclairage retouché
         cr = ((np.abs(im[..., :3].astype(np.int16) - ref[..., :3]).sum(-1) > 200) | (np.abs(im[..., 3].astype(np.int16) - ref[..., 3]) > 100)) & ~hors
         cr = cv2.morphologyEx(cr.astype(np.uint8) * 255, cv2.MORPH_OPEN, np.ones((7, 7), np.uint8))
@@ -46,7 +54,11 @@ def masqueVetement(im, cat):
         cr = np.isin(lab, [i for i in range(1, n) if st[i, cv2.CC_STAT_AREA] >= 800]).astype(np.uint8) * 255
         zone = cv2.dilate(cr, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (71, 71))); d &= zone
     # trous bouchés (couleur du vêtement proche de celle d'origine) pour qu'aucun calque dessous ne transparaisse
-    plein = cv2.copyMakeBorder(d, 1, 1, 1, 1, cv2.BORDER_CONSTANT, 0); cv2.floodFill(plein, None, (0, 0), 128); d[plein[1:-1, 1:-1] == 0] = 255
+    plein = cv2.copyMakeBorder(d, 1, 1, 1, 1, cv2.BORDER_CONSTANT, 0); cv2.floodFill(plein, None, (0, 0), 128); trou = (plein[1:-1, 1:-1] == 0).astype(np.uint8)
+    if cat == "accessoires":
+        # un accessoire peut entourer une zone intacte (serviette autour du cou) : seuls les petits trous sont bouchés
+        n, lab, st, _ = cv2.connectedComponentsWithStats(trou, 8); trou = np.isin(lab, [i for i in range(1, n) if st[i, cv2.CC_STAT_AREA] < 2500]).astype(np.uint8)
+    d[trou > 0] = 255
     # les traits fins qui touchent le vêtement (bord de l'ancienne chaussure, liseré) : ajoutés de proche en proche
     brut = ((np.abs(im[..., :3].astype(np.int16) - ref[..., :3]).sum(-1) > (60 if cat == "accessoires" else 25)) & ~hors).astype(np.uint8) * 255
     for _ in range(2 if cat == "accessoires" else 4): d = np.maximum(d, cv2.dilate(d, np.ones((5, 5), np.uint8)) & brut)
@@ -54,9 +66,13 @@ def masqueVetement(im, cat):
     efface = (ref[..., 3] > 100) & (im[..., 3] < 60) & ~hors
     if cat == "accessoires": efface &= zone > 0
     d[cv2.dilate(efface.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0] = 255
+    if cat == "accessoires":
+        # dernier tri : les petits morceaux isolés (lettres redessinées) ne font pas partie de l'accessoire
+        n, lab, st, _ = cv2.connectedComponentsWithStats((d > 0).astype(np.uint8), 8)
+        d = np.isin(lab, [i for i in range(1, n) if st[i, cv2.CC_STAT_AREA] >= 2500]).astype(np.uint8) * 255
     sil = (ref[..., 3] > 0) | (im[..., 3] > 0)
     if cat in BANDES:
-        b0, b1 = BANDES[cat]; ya, yb = int(Y0 + b0 * h), int(Y0 + b1 * h)
+        b0, b1 = BANDES[cat]; ya, yb = int(YP + b0 * h), int(YP + b1 * h)
         d[ya:yb][sil[ya:yb]] = 255
         # sous la bande du bas (vers la chaussure) : seulement ce qui change vraiment, au pixel (le bas du jogging)
         if cat == "bas":
@@ -65,7 +81,7 @@ def masqueVetement(im, cat):
     d = cv2.dilate(d, np.ones((3, 3), np.uint8)); m = cv2.GaussianBlur(d, (0, 0), 1.2)
     # fondu de 24 px au-dessus de chaque bande : la peau retouchée par GPT se mêle à celle d'origine, sans trait
     if cat in BANDES:
-        ya = int(Y0 + BANDES[cat][0] * h)
+        ya = int(YP + BANDES[cat][0] * h)
         for k in range(24):
             r = ya - 24 + k; m[r][sil[r]] = np.maximum(m[r][sil[r]], int(255 * (k + 1) / 25))
     return m
