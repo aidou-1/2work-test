@@ -82,15 +82,25 @@ const chargeImg = src => IMG_CACHE[src] || (IMG_CACHE[src] = new Promise((ok, ko
 // couleur des yeux (nouveau réglage ; marron = celle des images)
 const YEUX = ["#6B3F1D", "#9A6B2F", "#3E8E5A", "#3B82C4", "#7C8A99"];
 // coiffure 3D d'après les réglages du dessin (longueur et coupe) ; chaque personnage a sa coiffure de référence, déjà dans son image
-const coiffure3d = a => [, "rase", "crete", "chignon", "afro"][+a.coupe || 0] || ["courts", "milongs", "longs"][+a.lon || 0];
+// crête, chignon et afro existent en trois longueurs (la longueur moyenne du chignon et de l'afro, et la crête courte, sont les images d'origine)
+const coiffure3d = a => { const lon = +a.lon || 0, c = [, "rase", "crete", "chignon", "afro"][+a.coupe || 0];
+  if (!c) return ["courts", "milongs", "longs"][lon]; if (c === "rase") return c;
+  const v = c + ({ crete: ["", "-milongs", "-longs"], chignon: ["-courts", "", "-longs"], afro: ["-courts", "", "-longs"] }[c][lon]);
+  return IM3.calques[`h_${a.g === "f" ? "fille" : "garcon"}_${v}`] ? v : c; };
 // fille : même corps que le garçon, sa tête (« _fille » + teinte) passe sur les vêtements ; un accessoire de tête n'est porté que dans sa version fille (f_…)
 const TETE3D = /^(a1|a3|a4|a5|a8|a9|L2b|N\d+_bonnet|S\d+_acc|[a-z]+_acc)$/;
 const pk = a => Math.min(4, Math.max(0, +a.peau || 0));
+// pose 3D (a._p) : le haut du corps de la pose remplace le haut debout ; gants, serviette et cape existent dans chaque pose
+const ACC_POSE = ["a6", "a2", "a10"];
 function piecesPortees(a) {
-  const f = a.g === "f", acc = a.acc || [], c = coiffure3d(a), tf = [pk(a), 1, 2, 0, 3, 4].map(k => "_fille" + k).find(i => IM3.calques[i]);
-  const h = c !== (f ? "milongs" : "courts") && `h_${f ? "fille" : "garcon"}_${c}`;
-  // ordre : vêtements et accessoires du corps, tête (fille), coiffure, puis accessoires de tête par-dessus les cheveux
-  return [...[a.chaus, a.bas, a.tee, ...acc.filter(id => !TETE3D.test(id))].map(calque3d), f && tf, h,
+  const f = a.g === "f", acc = a.acc || [], c = coiffure3d(a), tf = [pk(a), 1, 2, 0, 3, 4].map(k => "_fille" + k).find(i => IM3.calques[i]), g = f ? "fille" : "garcon";
+  const h = c !== (f ? "milongs" : "courts") && `h_${g}_${c}`, p = a._p && IM3.calques["P_" + a._p] ? a._p : null, tee = calque3d(a.tee);
+  const haut = p ? (tee && IM3.calques[`P_${p}_${tee}`] ? `P_${p}_${tee}` : "P_" + p) : tee;
+  const corps = acc.filter(id => !TETE3D.test(id)).map(id => p && ACC_POSE.includes(id) ? (IM3.calques[`P_${p}_${id}`] ? `P_${p}_${id}` : null) : calque3d(id));
+  // expression du visage selon la vitalité (« plein d'énergie » = l'image d'origine)
+  const x = a._e && a._e !== "forme" && IM3.calques[`x_${g}_${a._e}`] ? `x_${g}_${a._e}` : null;
+  // ordre : vêtements et accessoires du corps, tête (fille), visage, coiffure, puis accessoires de tête par-dessus les cheveux
+  return [calque3d(a.chaus), calque3d(a.bas), haut, ...corps, f && tf, x, h,
     ...acc.filter(id => TETE3D.test(id)).map(id => f ? alias3d(id).map(i => "f_" + i).find(i => IM3.calques[i]) : calque3d(id))].filter(id => id && IM3.calques[id]);
 }
 // réglages qui changent les couleurs : teinte de peau (des calques peints à la teinte de référence), cheveux, yeux
@@ -138,7 +148,7 @@ function persoImg3d(a) { const cle = cle3d(a), o = reglages3d(a); if (P3D[cle]) 
 setTimeout(() => { if (!IM3.perso || !navigator.onLine) return; const a = lireAvatar(), I = IM3.images;
   [reglages3d(a).base, IM3.perso.f, ...piecesPortees(a).flatMap(id => [IM3.calques[id].p, IM3.calques[id].m]), ...Object.keys(I).filter(k => /^(badges|emblemes_ligue|auras|titres)\//.test(k) || /^(murs\/m0|sols\/s0)$/.test(k)).map(k => I[k])].forEach(u => fetch(u).catch(() => {})); }, 6000);
 function persoSvg(a = lireAvatar(), e = etatVita(vitalite())[0], pose = posePerso(a)) {   // personnage en pied, dans un repère 120 × 232
-  if (perso3d(a)) { const [cle, src] = persoImg3d(a); return `<image data-p3="${cle}" href="${src}" x="-8" y="2" width="136" height="230" preserveAspectRatio="xMidYMax meet"/>`; }
+  if (perso3d(a)) { const [cle, src] = persoImg3d({ ...a, _p: pose !== "debout" ? pose : null, _e: e }); return `<image data-p3="${cle}" href="${src}" x="-8" y="2" width="136" height="230" preserveAspectRatio="xMidYMax meet"/>`; }
   const p = PEAUX[a.peau] || PEAUX[1], T = article(a.tee) || article("t0"), B = article(a.bas) || article("b0"), C = article(a.chaus) || article("c0"), acc = (a.acc || []).map(article).filter(Boolean), a2 = t => acc.find(x => x[5] === t);
   const [dos, visage] = tetePerso(a, e), [, , , , , tc, tt, tm] = T, sombre = /^#(0|1|2|3)/.test(tc), enc = sombre ? "#F8FAFC" : "#0F172A", g = a2("gants"), manche = tt === 2 ? 60 : tt === 1 ? 0 : 24;
   const [ex, ey, hx, hy] = POSES_PERSO[pose] || POSES_PERSO.debout, trait = (d, c, w) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
@@ -247,7 +257,7 @@ function ouvrirMoi() {
     ${moiVue === "decor" && B.obj.length ? `<p class="sh-aide moi-glisse">✋ ${L("Fais glisser les objets pour les placer où tu veux.", "Drag the items to place them wherever you like.")} <button class="lien" data-raz="1">${L("Tout remettre en place", "Reset positions")}</button></p>` : ""}</div>
     <div class="moi-onglets" role="group" aria-label="${L("Rayons", "Sections")}" style="--i:${vues.findIndex(v => v[0] === moiVue)}"><span class="goutte" aria-hidden="true"></span>${vues.map(([k, f, e]) => `<button data-vue="${k}" aria-pressed="${moiVue === k}">${L(f, e)}</button>`).join("")}</div>
     ${moiVue === "apparence" ? `<div class="carnet avatar-choix">${choix("ag", [["Garçon", "Boy"], ["Fille", "Girl"]], a.g === "f" ? 1 : 0)}<span class="champ-titre">${L("Peau", "Skin")}</span><div class="pastilles-choix">${rond("ap", PEAUX, a.peau)}</div><span class="champ-titre">${L("Couleur des cheveux", "Hair colour")}</span><div class="pastilles-choix">${rond("ac", CHEVEUX, a.chev)}</div>${perso3d(a) ? `<span class="champ-titre">${L("Couleur des yeux", "Eye colour")}</span><div class="pastilles-choix">${rond("ay", YEUX, +a.yeux || 0)}</div>` : ""}
-        <span class="champ-titre">${L("Longueur", "Length")}</span>${choix("al", [["Courts", "Short"], ["Mi-longs", "Medium"], ["Longs", "Long"]], +a.lon || 0)}<span class="champ-titre">${L("Coiffure", "Hairstyle")}</span>${choix("ak", COUPES, +a.coupe || 0)}${!perso3d(a) || Object.keys(IM3.calques).some(k => k.startsWith("P_")) ? a : ""}<p class="sh-aide">${L("L’apparence est gratuite. L’expression du visage suit ta vitalité : entraîne-toi pour garder le sourire.", "Looks are free. The facial expression follows your vitality: train to keep the smile.")}</p></div>`
+        <span class="champ-titre">${L("Longueur", "Length")}</span>${choix("al", [["Courts", "Short"], ["Mi-longs", "Medium"], ["Longs", "Long"]], +a.lon || 0)}<span class="champ-titre">${L("Coiffure", "Hairstyle")}</span>${choix("ak", COUPES, +a.coupe || 0)}${!perso3d(a) || Object.keys(IM3.calques).some(k => k.startsWith("P_")) ? `<span class="champ-titre">${L("Pose", "Pose")}</span>${choix("ao", NOMS_POSES.map(n => n.slice(1)), Math.max(0, NOMS_POSES.findIndex(n => n[0] === (a.pose || "auto"))))}` : ""}<p class="sh-aide">${L("L’apparence est gratuite. L’expression du visage suit ta vitalité : entraîne-toi pour garder le sourire.", "Looks are free. The facial expression follows your vitality: train to keep the smile.")}</p></div>`
       : (vis => (cat => `<div class="moi-cats" role="group" aria-label="${L("Catégories", "Categories")}">${FAMILLES[moiVue].map(([f, fr, en]) => `<button data-cat="${f}" aria-pressed="${f === cat}">${L(fr, en)}<small>${vis(f).filter(x => possede(x[0], B)).length}/${vis(f).length}</small></button>`).join("")}</div>
       <div class="articles">${vis(cat).map(carte).join("")}</div>`)(moiCat[moiVue] || FAMILLES[moiVue][0][0]))(f => ARTICLES.filter(x => x[1] === f && (typeof articleVisible !== "function" || articleVisible(x, B)))) + `<p class="sh-aide">${L("Un appui pour essayer, un second pour acheter. Tes XP dépensés ne font jamais baisser ton niveau. 🔒 = récompense de niveau, 🏆 = exploit, île ou ligue à atteindre. Les ◆ gagnés sur l’île de la saison s’ajoutent à ton solde.", "Tap once to try, again to buy. Spending XP never lowers your level. 🔒 = level reward, 🏆 = feat, isle or league to reach. The ◆ won on the season’s isle add to your balance.")}</p>`}
     ${essai && article(essai) ? (x => `<div class="moi-barre"><span aria-live="polite">${L("Essayage", "Trying on")}<b>${L(x[2], x[3])}</b></span><button class="toggle contour" data-annule="1">${L("Retirer", "Remove")}</button>${x[4] > 0 ? `<button class="toggle" data-art="${x[0]}"${pts < x[4] ? " disabled" : ""}>${pts < x[4] ? L("Il manque", "Need") + " ◆ " + (x[4] - pts) : L("Acheter", "Buy") + " ◆ " + x[4]}</button>` : `<small>${x[4] === "x" ? "🏆 " + L(...EXPLOITS[x[0]]) : "🔒 " + L("Niveau", "Level") + " " + -x[4]}</small>`}</div>`)(article(essai)) : ""}

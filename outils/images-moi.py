@@ -140,13 +140,14 @@ def cheveuxIris(im, iris=True):
     n, lab, st, _ = cv2.connectedComponentsWithStats(ch, 8); garde = [i for i in range(1, n) if st[i, cv2.CC_STAT_TOP] < COU and st[i, 4] > 60]
     ch = np.isin(lab, garde).astype(np.uint8); ch = cv2.morphologyEx(ch, cv2.MORPH_CLOSE, np.ones((7, 7), np.uint8)) > 0
     return ch & op, ir
-def peauDe(im, ch, ir):
+def peauDe(im, ch, ir, pres=True):
     """Peau visible dans une image à la teinte de référence : couleurs sûres de la peau (sans les semelles ni les petits îlots), étendues aux ombres
     et reflets qui les touchent ; dans la tête, tout ce qui a une couleur chair et n'est ni cheveux ni iris (visage, oreilles, cou)."""
     if GAMME is None: return np.zeros(im.shape[:2], bool)
     op = im[..., 3] > 100; bas = YP + int(.9 * (Y1 - YP)); q = qc(im)
     hsv = cv2.cvtColor(im[..., :3], cv2.COLOR_RGB2HSV_FULL).astype(int); Hh, S, V = hsv[..., 0] * 360 // 256, hsv[..., 1] / 255, hsv[..., 2] / 255
-    p = GAMME[q] & op & ~ch & PRES & (S > .25); p[bas:] = False
+    # dans une pose, les bras ont bougé : la peau sûre n'est plus cherchée seulement près de celle de la référence
+    p = GAMME[q] & op & ~ch & (PRES if pres else True) & (S > .25); p[bas:] = False
     p = cv2.morphologyEx(p.astype(np.uint8), cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
     n, lab, st, _ = cv2.connectedComponentsWithStats(p, 8); sur = np.isin(lab, [i for i in range(1, n) if st[i, 4] >= 150])
     # ombres et reflets de peau : teinte orangée peu saturée (pas le rouge d'un short, ni l'or d'une couronne, ni un t-shirt orange vif)
@@ -167,8 +168,8 @@ def ecrireCalque(idf, im, m, drap=None):
     sauve(patch, os.path.join(OUT, "calques", idf + ".webp")); sauve(masque, os.path.join(OUT, "calques", idf + "-m.png"))
     M["calques"][idf] = {"r": [int(x), int(y), int(x2 - x), int(y2 - y)], "p": f"img/moi/calques/{idf}.webp", "m": f"img/moi/calques/{idf}-m.png"}
     print("  calque", idf, M["calques"][idf]["r"]); return im_c
-def drapeaux(im):
-    ch, ir = cheveuxIris(im); return [peauDe(im, ch, ir), ir, ch]
+def drapeaux(im, pres=True):
+    ch, ir = cheveuxIris(im); return [peauDe(im, ch, ir, pres), ir, ch]
 # ordre de superposition : chaussures, bas, haut, accessoires
 for cat in ["chaussures", "bas", "hauts", "accessoires"]:
     for f in sorted(glob.glob(os.path.join(SRC, cat, "*.png"))):
@@ -230,6 +231,39 @@ for g, R0 in [("garcon", ref), ("fille", FIL)]:
         n, lab, st, _ = cv2.connectedComponentsWithStats(d, 8); d = np.isin(lab, [i for i in range(1, n) if st[i, 4] >= 1500]).astype(np.uint8) * 255
         d = np.maximum(d, (cv2.dilate(chR.astype(np.uint8) * 255, np.ones((7, 7), np.uint8)) & ((im[..., 3] < 60) * 255).astype(np.uint8)))
         ecrireCalque(f"h_{g}_{c}", im, cv2.GaussianBlur(d, (0, 0), 1.5), drapeaux(im))
+# expressions du visage (vitalité) : seul le visage change, au-dessus du cou
+for f in sorted(glob.glob(os.path.join(SRC, "expressions", "*.png"))):
+    g, e = os.path.splitext(os.path.basename(f))[0].split("-", 1); R0 = FIL if g == "fille" else ref
+    im = np.array(Image.open(f).convert("RGBA"))
+    if R0 is None or im.shape != ref.shape: continue
+    d = ((np.abs(im[..., :3].astype(np.int16) - R0[..., :3]).sum(-1) > 20)).astype(np.uint8) * 255; d[COU:] = 0
+    d = cv2.morphologyEx(cv2.morphologyEx(d, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)), cv2.MORPH_CLOSE, np.ones((25, 25), np.uint8))
+    n, lab, st, _ = cv2.connectedComponentsWithStats(d, 8); d = np.isin(lab, [i for i in range(1, n) if st[i, 4] >= 300]).astype(np.uint8) * 255
+    ecrireCalque(f"x_{g}_{e}", im, cv2.GaussianBlur(cv2.dilate(d, np.ones((9, 9), np.uint8)), (0, 0), 3), drapeaux(im))
+# poses : le haut du corps (bras et haut porté) dans chaque pose ; tête et jambes restent celles de la référence
+def masquePose(im, dessous):
+    d = ((np.abs(im[..., :3].astype(np.int16) - dessous[..., :3]).sum(-1) > 25) | (np.abs(im[..., 3].astype(np.int16) - dessous[..., 3]) > 40)).astype(np.uint8) * 255
+    d[YP + int(.66 * (Y1 - YP)):] = 0
+    d = cv2.morphologyEx(cv2.morphologyEx(d, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8)), cv2.MORPH_CLOSE, np.ones((15, 15), np.uint8))
+    n, lab, st, _ = cv2.connectedComponentsWithStats(d, 8); d = np.isin(lab, [i for i in range(1, n) if st[i, 4] >= 1500]).astype(np.uint8) * 255
+    plein = cv2.copyMakeBorder(d, 1, 1, 1, 1, cv2.BORDER_CONSTANT, 0); cv2.floodFill(plein, None, (0, 0), 128); trou = (plein[1:-1, 1:-1] == 0).astype(np.uint8)
+    n, lab, st, _ = cv2.connectedComponentsWithStats(trou, 8); d[np.isin(lab, [i for i in range(1, n) if st[i, 4] < 6000])] = 255
+    return cv2.GaussianBlur(d, (0, 0), 1.2)
+for pd in sorted(glob.glob(os.path.join(SRC, "poses", "*", "base.png"))):
+    p = os.path.basename(os.path.dirname(pd)); PB = np.array(Image.open(pd).convert("RGBA"))
+    if PB.shape != ref.shape: continue
+    ecrireCalque(f"P_{p}", PB, masquePose(PB, ref), drapeaux(PB, False))
+    for f in sorted(glob.glob(os.path.join(os.path.dirname(pd), "hauts", "*.png"))):
+        im = np.array(Image.open(f).convert("RGBA"))
+        if im.shape == ref.shape: ecrireCalque(f"P_{p}_" + os.path.splitext(os.path.basename(f))[0], im, np.maximum(masquePose(im, ref), masquePose(PB, ref)), drapeaux(im, False))
+    # accessoires du corps dans la pose : découpés par rapport à la base de la pose
+    ref_g, ref = ref, PB
+    for f in sorted(glob.glob(os.path.join(os.path.dirname(pd), "accessoires", "*.png"))):
+        im = np.array(Image.open(f).convert("RGBA"))
+        if im.shape != ref.shape: continue
+        semi = (im[..., 3] > 0) & (im[..., 3] < 200); opaque = cv2.dilate((im[..., 3] >= 200).astype(np.uint8), np.ones((5, 5), np.uint8)) > 0; im[semi & ~opaque, 3] = 0
+        im = sansCouture(im); ecrireCalque(f"P_{p}_" + os.path.splitext(os.path.basename(f))[0], im, masqueVetement(im, "accessoires"), drapeaux(im, False))
+    ref = ref_g
 if FIL is not None:
     # accessoires de tête de la fille : même découpage que ceux du garçon, mais par rapport à la fille de référence
     ref_g, ref = ref, FIL
