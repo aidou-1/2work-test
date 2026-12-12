@@ -127,7 +127,7 @@ TEINTES = [np.array(Image.open(f).convert("RGBA")) for f in sorted(glob.glob(os.
 GAMME = None; AFF = []
 # teintes réalistes : clarté régulière du très clair au très foncé, saturation de vraie peau (les images générées sortaient rose,
 # orange, et deux teintes presque pareilles) ; cible = médiane de la peau en Lab : clarté, saturation (chroma), angle de teinte
-CIBLES = [(76, 25, 56), (65, 30, 58), (54, 32, 57), (42, 31, 54), (29, 24, 50)]
+CIBLES = [(72, 31, 60), (63, 37, 63), (53, 39, 61), (42, 36, 57), (30, 28, 53)]
 def versLab(px): return cv2.cvtColor(px.reshape(-1, 1, 3).astype(np.float32) / 255, cv2.COLOR_RGB2LAB).reshape(-1, 3)
 def corrigePeau(T, mask, cible):
     """déplace la peau de T (masque doux 0..1) vers la cible : clarté mise à l'échelle, teinte tournée, saturation mise à l'échelle,
