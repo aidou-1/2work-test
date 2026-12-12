@@ -70,11 +70,11 @@ const IM3 = typeof IMAGES_MOI === "object" ? IMAGES_MOI : { perso: null, calques
 // récompenses de saison : S7_tee prend l'image de son île (givre_tee) ou de sa première saison (S1_tee) ; fêtes : N2027_pull prend celle de N2026
 function alias3d(id) {
   const s = /^S(\d+)_(.+)$/.exec(id), n = /^N\d+_(.+)$/.exec(id); if (n) return [id, "N2026_" + n[1]]; if (!s) return [id];
-  const k = (+s[1] - 1) % 6; return [id, (typeof MONDES !== "undefined" ? MONDES[k][0] : "") + "_" + s[2], "S" + (k + 1) + "_" + s[2]];
+  const k = ((+s[1] - 1) % 6 + 6) % 6; return [id, (typeof MONDES !== "undefined" ? MONDES[k][0] : "") + "_" + s[2], "S" + (k + 1) + "_" + s[2]];
 }
 const calque3d = id => id && alias3d(id).find(i => IM3.calques[i]);
 const imageMoi = (cat, id) => { const i = alias3d(id).find(i => IM3.images[cat + "/" + i] || (cat === "calque" && IM3.calques[i])); return i ? IM3.images[cat + "/" + i] || IM3.calques[i].p : null; };
-const perso3d = a => !!IM3.perso && (a.g !== "f" || !!(IM3.calques._fille1 || IM3.calques._fille)) && a.rendu !== "dessin";
+const perso3d = a => !!IM3.perso && (a.g !== "f" || [0, 1, 2, 3, 4].some(k => IM3.calques["_fille" + k])) && a.rendu !== "dessin";
 const IMG_CACHE = {}, P3D = {}, P3P = {}, P3B = {};   // P3B : fichier de chaque tenue assemblée (la page n'a pas le droit de relire une adresse blob: avec fetch)
 // une image qui n'a pas pu se charger (hors ligne) est redemandée la fois suivante
 const chargeImg = src => IMG_CACHE[src] || (IMG_CACHE[src] = new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = e => { delete IMG_CACHE[src]; ko(e); }; i.src = src; }));
@@ -86,13 +86,17 @@ const coiffure3d = a => [, "rase", "crete", "chignon", "afro"][+a.coupe || 0] ||
 const TETE3D = /^(a1|a3|a4|a5|a8|a9|L2b|N\d+_bonnet|S\d+_acc|[a-z]+_acc)$/;
 const pk = a => Math.min(4, Math.max(0, +a.peau || 0));
 function piecesPortees(a) {
-  const f = a.g === "f", acc = a.acc || [], c = coiffure3d(a), tf = IM3.calques["_fille" + pk(a)] ? "_fille" + pk(a) : "_fille";
+  const f = a.g === "f", acc = a.acc || [], c = coiffure3d(a), tf = [pk(a), 1, 2, 0, 3, 4].map(k => "_fille" + k).find(i => IM3.calques[i]);
   const h = c !== (f ? "milongs" : "courts") && `h_${f ? "fille" : "garcon"}_${c}`;
-  return [...[a.chaus, a.bas, a.tee, ...acc.filter(id => !f || !TETE3D.test(id))].map(calque3d), f && tf, h, ...(f ? acc.filter(id => TETE3D.test(id)).map(id => alias3d(id).map(i => "f_" + i).find(i => IM3.calques[i])) : [])].filter(id => id && IM3.calques[id]);
+  // ordre : vêtements et accessoires du corps, tête (fille), coiffure, puis accessoires de tête par-dessus les cheveux
+  return [...[a.chaus, a.bas, a.tee, ...acc.filter(id => !TETE3D.test(id))].map(calque3d), f && tf, h,
+    ...acc.filter(id => TETE3D.test(id)).map(id => f ? alias3d(id).map(i => "f_" + i).find(i => IM3.calques[i]) : calque3d(id))].filter(id => id && IM3.calques[id]);
 }
 // réglages qui changent les couleurs : teinte de peau (des calques peints à la teinte de référence), cheveux, yeux
-const reglages3d = a => { const B = IM3.perso.bases; return { base: B ? B[pk(a)] : IM3.perso.base, A: B && IM3.perso.aff[pk(a)], ch: (+a.chev || 1) !== 1 && CHEVEUX[+a.chev || 0], ye: +a.yeux ? YEUX[+a.yeux] : null }; };
-const cle3d = a => { const r = reglages3d(a); return [IM3.perso.bases ? pk(a) : "", +a.chev || 1, +a.yeux || 0, ...piecesPortees(a)].join("+"); };
+// couleur des cheveux : 1 (châtain) est celle des images ; 0 (noir) est une vraie couleur
+const hc = a => CHEVEUX[+a.chev] ? +a.chev : 1, ye = a => YEUX[+a.yeux] ? +a.yeux : 0;
+const reglages3d = a => { const B = IM3.perso.bases; return { base: B ? B[pk(a)] : IM3.perso.base, A: B && IM3.perso.aff[pk(a)], ch: hc(a) !== 1 && CHEVEUX[hc(a)], ye: ye(a) ? YEUX[ye(a)] : null }; };
+const cle3d = a => [IM3.perso.bases ? pk(a) : "", hc(a), ye(a), ...piecesPortees(a)].join("+");
 // recolore une couleur d'après sa luminosité (cheveux, iris) : la couleur cible garde les ombres et les reflets de l'image
 const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 // ombres : la couleur cible assombrie ; reflets : elle s'éclaircit vers le blanc (sans virer au vert ni saturer)
@@ -112,18 +116,20 @@ function retouche(src, fl, o, peau) {
   }
   x.putImageData(I, 0, 0); return c;
 }
+// au plus 24 tenues assemblées gardées en mémoire (essayages) : les plus anciennes, plus affichées, sont libérées
+function oublie3d(garde) { const l = Object.keys(P3D); for (const k of l.slice(0, Math.max(0, l.length - 24))) if (k !== garde && !document.querySelector(`image[data-p3="${k}"]`)) { URL.revokeObjectURL(P3D[k]); delete P3B[P3D[k]]; delete P3D[k]; } }
 // tenue assemblée une seule fois (même si l'écran se redessine pendant le chargement), gardée en fichier en mémoire (blob) plutôt qu'en texte
 function persoPret(a) {
   const P = piecesPortees(a), cle = cle3d(a), o = reglages3d(a), fb = IM3.perso.f;
-  if (P3D[cle]) return Promise.resolve(P3D[cle]); if (!P.length && !o.ch && !o.ye && o.base === IM3.perso.base) return Promise.resolve(o.base);
+  if (P3D[cle]) return Promise.resolve(P3D[cle]); if (!P.length && !o.ch && !o.ye) return Promise.resolve(o.base);
   return P3P[cle] || (P3P[cle] = Promise.all([chargeImg(o.base), fb ? chargeImg(fb) : null, ...P.flatMap(id => [chargeImg(IM3.calques[id].m), chargeImg(IM3.calques[id].p)])]).then(([base, fbi, ...l]) => new Promise(ok => {
     const c = document.createElement("canvas"); c.width = IM3.perso.w; c.height = IM3.perso.h; const x = c.getContext("2d");
     x.drawImage(fbi && (o.ch || o.ye) ? retouche(base, fbi, o, false) : base, 0, 0);
     // un calque est recoloré seulement si un réglage le touche (peau d'un calque peint à la teinte de référence, cheveux, yeux) ; la tête de la fille est déjà à la bonne teinte
     P.forEach((id, k) => { const [rx, ry] = IM3.calques[id].r, peau = !id.startsWith("_fille"), re = (peau && o.A) || o.ch || o.ye;
       x.globalCompositeOperation = "destination-out"; x.drawImage(l[2 * k], rx, ry); x.globalCompositeOperation = "lighter"; x.drawImage(re ? retouche(l[2 * k + 1], l[2 * k], o, peau) : l[2 * k + 1], rx, ry); });
-    c.toBlob(b => { P3D[cle] = URL.createObjectURL(b); P3B[P3D[cle]] = b; delete P3P[cle]; document.querySelectorAll(`image[data-p3="${cle}"]`).forEach(i => i.setAttribute("href", P3D[cle])); ok(P3D[cle]); }, "image/webp", .92);
-  })).catch(() => { delete P3P[cle]; return IM3.perso.base; }));
+    c.toBlob(b => { P3D[cle] = URL.createObjectURL(b); P3B[P3D[cle]] = b; delete P3P[cle]; oublie3d(cle); document.querySelectorAll(`image[data-p3="${cle}"]`).forEach(i => i.setAttribute("href", P3D[cle])); ok(P3D[cle]); }, "image/webp", .92);
+  })).catch(() => { delete P3P[cle]; return o.base; }));
 }
 // → [clé, image à afficher tout de suite] : l'image de base en attendant l'assemblage, qui remplace ensuite toutes les images de cette tenue
 function persoImg3d(a) { const cle = cle3d(a), o = reglages3d(a); if (P3D[cle]) return [cle, P3D[cle]]; persoPret(a); return [cle, o.base]; }
@@ -225,7 +231,8 @@ function ouvrirMoi() {
   if (essai) mettre(essai, aE, bE, true);
   const carte = x => { const [id, , fr, en, prix] = x, ok = possede(id, B), mis = porte(id, a, B), R = RARETE(x), couleur = typeof x[5] === "string" && x[5][0] === "#" ? x[5] : x[6] && x[6][0] === "#" ? x[6] : "#EA580C";
     return `<button class="article f-${x[1]} r-${R[0]}${mis ? " mis" : ""}${essai === id ? " essai" : ""}" data-art="${id}"><span class="vt" style="--c:${couleur}">${vignetteArt(x, couleur)}</span><span class="rar">${L(R[1], R[2])}</span><b>${L(fr, en)}</b><small>${mis ? "✓ " + L(/obj|mur|sol/.test(x[1]) ? "Installé" : "Porté", /obj|mur|sol/.test(x[1]) ? "Installed" : "Worn") : ok ? L("À toi", "Owned") : prix === "x" ? "🏆 " + L(...EXPLOITS[id]) : prix < 0 ? "🔒 " + L("Niveau", "Level") + " " + -prix : essai === id ? (pts >= prix ? L("Acheter", "Buy") + " · ◆ " + prix + " XP" : L("Il te manque", "You need") + " " + (prix - pts) + " XP") : "◆ " + prix + " XP"}</small>${BONUS[id] ? `<em>+${BONUS[id][0]} % XP · ${L(BONUS[id][2], BONUS[id][3])}</em>` : ""}</button>`; };
-  const rond = (attr, l, sel) => l.map((c, i) => `<button class="pastille" data-${attr}="${i}" aria-pressed="${i === sel}" style="--c:${c}" aria-label="${attr} ${i + 1}"></button>`).join(""), choix = (attr, l, sel) => `<div class="stepper niv-choix moi-choix">${l.map(([f, e], i) => `<button class="toggle" data-${attr}="${i}" aria-pressed="${sel === i}">${L(f, e)}</button>`).join("")}</div>`;
+  const NOMS_RONDS = { ap: [L("Peau", "Skin"), [L("très claire", "very light"), L("claire", "light"), L("mate", "medium"), L("brune", "tan"), L("foncée", "dark")]], ac: [L("Cheveux", "Hair"), [L("noirs", "black"), L("châtains", "brown"), L("auburn", "auburn"), L("blonds", "blond"), L("roux", "red"), L("gris", "grey")]], ay: [L("Yeux", "Eyes"), [L("marron", "brown"), L("noisette", "hazel"), L("verts", "green"), L("bleus", "blue"), L("gris", "grey")]] };
+  const rond = (attr, l, sel) => l.map((c, i) => `<button class="pastille" data-${attr}="${i}" aria-pressed="${i === sel}" style="--c:${c}" aria-label="${NOMS_RONDS[attr] ? NOMS_RONDS[attr][0] + " " + NOMS_RONDS[attr][1][i] : attr + " " + (i + 1)}"></button>`).join(""), choix = (attr, l, sel) => `<div class="stepper niv-choix moi-choix">${l.map(([f, e], i) => `<button class="toggle" data-${attr}="${i}" aria-pressed="${sel === i}">${L(f, e)}</button>`).join("")}</div>`;
   const U = article(bE.aura) || article("u0"), T = article(bE.titre), q = Math.round(N.dans / N.pour * 100), vues = [["apparence", "Apparence", "Looks"], ["tenue", "Tenue", "Outfit"], ["style", "Auras et titres", "Auras & titles"], ["decor", "Home gym", "Home gym"]];
   const pins = lireJSON("epingles", []).map(id => TROPHEES.find(t => t[0] === id)).filter(Boolean), svg = persoSvg(aE), vague = (y, o) => `<path class="vague" d="M0 ${y} q15 -5 30 0 t30 0 t30 0 t30 0 V70 H0z" opacity="${o}"/>`;
   // figurine : le dessin du personnage répété en tranches assombries derrière lui, pour qu'il ait de l'épaisseur quand il s'incline
