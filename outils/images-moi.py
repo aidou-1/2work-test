@@ -21,7 +21,7 @@ cadre = lambda img: cv2.resize(img[Y0:Y1, X0:X1], (W_PERSO, H_PERSO), interpolat
 sauve = lambda arr, chemin, q=86: (os.makedirs(os.path.dirname(chemin), exist_ok=True), Image.fromarray(arr).save(chemin, "WEBP" if chemin.endswith(".webp") else "PNG", **({"quality": q, "method": 6} if chemin.endswith(".webp") else {})))
 M = {"perso": {"base": "img/moi/perso/base.webp", "w": W_PERSO, "h": H_PERSO}, "calques": {}, "images": {}}
 sauve(cadre(ref), os.path.join(OUT, "perso", "base.webp"))
-# zone où chaque catégorie a le droit de changer l'image (en fraction de la hauteur du personnage) : GPT laisse de petites
+# zone où chaque catégorie a le droit de changer l'image (en fraction de la hauteur du personnage) : le générateur d'images laisse de petites
 # différences de rendu ailleurs, qui feraient des taches une fois les calques superposés
 ZONES = {"hauts": (.33, .66), "bas": (.56, .92), "chaussures": (.80, 1.0), "accessoires": (0, 1.0)}
 # bandes remplacées entièrement (sous les mains et la taille, seuls les jambes et les pieds y sont) : plus sûr qu'une comparaison
@@ -29,7 +29,7 @@ ZONES = {"hauts": (.33, .66), "bas": (.56, .92), "chaussures": (.80, 1.0), "acce
 BANDES = {"bas": (.68, .84), "chaussures": (.84, 1.0)}
 def masqueVetement(im, cat):
     z0, z1 = ZONES[cat]; h = Y1 - YP; hors = np.zeros(ref.shape[:2], bool); hors[:int(YP + z0 * h) if z0 else 0] = True; hors[int(YP + z1 * h):] = True
-    # accessoire : GPT retouche souvent un peu le reste de la tenue ; seul un vrai changement de couleur compte
+    # accessoire : le générateur d'images retouche souvent un peu le reste de la tenue ; seul un vrai changement de couleur compte
     seuil = 90 if cat == "accessoires" else 25
     d = (np.abs(im[..., :3].astype(np.int16) - ref[..., :3]).sum(-1) > seuil) | (np.abs(im[..., 3].astype(np.int16) - ref[..., 3]) > 40)
     d[hors] = False
@@ -41,7 +41,7 @@ def masqueVetement(im, cat):
         grand = st[1:, cv2.CC_STAT_AREA].max(); garde = [i for i in range(1, n) if st[i, cv2.CC_STAT_AREA] >= max(1500, grand * .04)]
         d = np.isin(lab, garde).astype(np.uint8) * 255
     if cat == "accessoires":
-        # ce que GPT a seulement redessiné un peu plus loin (texte, pli) existe déjà à quelques pixels près : ignoré
+        # ce que le générateur d'images a seulement redessiné un peu plus loin (texte, pli) existe déjà à quelques pixels près : ignoré
         pres = np.full(ref.shape[:2], 999, np.int16); ri = ref[..., :3].astype(np.int16); ii = im[..., :3].astype(np.int16)
         for dy in range(-6, 7, 2):
             for dx in range(-6, 7, 2):
@@ -79,14 +79,14 @@ def masqueVetement(im, cat):
             fort = ((np.abs(im[yb:, :, :3].astype(np.int16) - ref[yb:, :, :3]).sum(-1) > 70) & ~hors[yb:]).astype(np.uint8) * 255
             d[yb:] = cv2.dilate(cv2.morphologyEx(fort, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)), np.ones((2, 2), np.uint8))
     d = cv2.dilate(d, np.ones((3, 3), np.uint8)); m = cv2.GaussianBlur(d, (0, 0), 1.2)
-    # fondu de 24 px au-dessus de chaque bande : la peau retouchée par GPT se mêle à celle d'origine, sans trait
+    # fondu de 24 px au-dessus de chaque bande : la peau retouchée par le générateur d'images se mêle à celle d'origine, sans trait
     if cat in BANDES:
         ya = int(YP + BANDES[cat][0] * h)
         for k in range(24):
             r = ya - 24 + k; m[r][sil[r]] = np.maximum(m[r][sil[r]], int(255 * (k + 1) / 25))
     return m
 def sansCouture(im):
-    # GPT laisse parfois un trait fin et sombre au bord de sa retouche (ex. au mollet) : remplacé par l'image d'origine
+    # le générateur d'images laisse parfois un trait fin et sombre au bord de sa retouche (ex. au mollet) : remplacé par l'image d'origine
     lum = lambda x: cv2.cvtColor(x[..., :3], cv2.COLOR_RGB2GRAY)
     l1, l0 = lum(im), lum(ref)
     for k in [(1, 9), (9, 1)]:
@@ -216,7 +216,7 @@ def tete(im, dessous, ch):
     sil = cv2.dilate(((im[..., 3] > 40) | (dessous[..., 3] > 0)).astype(np.uint8) * 255, np.ones((5, 5), np.uint8)); m = np.zeros(ref.shape[:2], np.uint8); m[:COU] = sil[:COU]
     dif = ((np.abs(im[..., :3].astype(np.int16) - dessous[..., :3]).sum(-1) > 40) | (np.abs(im[..., 3].astype(np.int16) - dessous[..., 3]) > 40)).astype(np.uint8) * 255
     dif[:COU] = 0; dif[YP + int(.62 * (Y1 - YP)):] = 0
-    # sous le cou, seuls les cheveux comptent (GPT redessine un peu les mains et les bras d'une image à l'autre)
+    # sous le cou, seuls les cheveux comptent (le générateur d'images redessine un peu les mains et les bras d'une image à l'autre)
     dif &= cv2.dilate(ch.astype(np.uint8) * 255, np.ones((9, 9), np.uint8))
     dif = cv2.morphologyEx(cv2.morphologyEx(dif, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8)), cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
     return cv2.GaussianBlur(np.maximum(m, dif), (0, 0), 1.2)
