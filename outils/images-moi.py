@@ -102,25 +102,6 @@ def sansCouture(im):
             if lg >= 25 and st[i, cv2.CC_STAT_AREA] <= 6 * lg:
                 im[lab == i] = ref[lab == i]
     return im
-# --- couleurs de la peau de référence (pour repérer la peau dans un calque et la passer à la teinte choisie) ---
-qc = lambda im: (im[..., 0].astype(np.int32) >> 3) * 1024 + (im[..., 1].astype(np.int32) >> 3) * 32 + (im[..., 2].astype(np.int32) >> 3)
-TEINTES = [np.array(Image.open(f).convert("RGBA")) for f in sorted(glob.glob(os.path.join(SRC, "peaux", "garcon-peau-*.png")))]
-GAMME = None; AFF = []
-if len(TEINTES) == 5:
-    # la peau = ce qui change dans les 4 teintes éloignées de la référence ; la teinte k = une transformation affine des couleurs de la référence
-    pe = ref[..., 3] > 220
-    for k in (0, 1, 3, 4): pe &= np.abs(TEINTES[k][..., :3].astype(np.int16) - ref[..., :3]).sum(-1) > 30
-    pe = cv2.morphologyEx(pe.astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)) > 0
-    X = np.c_[ref[pe][:, :3] / 255., np.ones(pe.sum())]
-    AFF = [np.linalg.lstsq(X, T[pe][:, :3] / 255., rcond=None)[0].T.round(4).tolist() for T in TEINTES]
-    c = np.bincount(qc(ref)[pe], minlength=32768); hors = (ref[..., 3] > 200) & ~(cv2.dilate(pe.astype(np.uint8), np.ones((9, 9), np.uint8)) > 0)
-    cn = np.bincount(qc(ref)[hors], minlength=32768); g = (c >= 3) & ~((cn > c) & (cn > 4))
-    from scipy.ndimage import binary_dilation
-    GAMME = binary_dilation(g.reshape(32, 32, 32), iterations=1).reshape(-1)
-    # gamme élargie (ombres et reflets de la peau) : n'est retenue que reliée à une zone de peau sûre
-    GAMME3 = binary_dilation(g.reshape(32, 32, 32), iterations=3).reshape(-1)
-    # la peau sûre d'un calque est près de la peau de la référence (jambes, bras, mains, cou) : pas sur un short ou un poignet de gant
-    PRES = cv2.dilate(pe.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (91, 91))) > 0
 COU = YP + int(.335 * (Y1 - YP))
 def cheveuxIris(im, iris=True):
     """Cheveux (et sourcils) : brun foncé saturé dans la tête et les mèches qui en descendent ; iris : couleur dans le disque de chaque œil."""
@@ -140,6 +121,49 @@ def cheveuxIris(im, iris=True):
     n, lab, st, _ = cv2.connectedComponentsWithStats(ch, 8); garde = [i for i in range(1, n) if st[i, cv2.CC_STAT_TOP] < COU and st[i, 4] > 60]
     ch = np.isin(lab, garde).astype(np.uint8); ch = cv2.morphologyEx(ch, cv2.MORPH_CLOSE, np.ones((7, 7), np.uint8)) > 0
     return ch & op, ir
+# --- couleurs de la peau de référence (pour repérer la peau dans un calque et la passer à la teinte choisie) ---
+qc = lambda im: (im[..., 0].astype(np.int32) >> 3) * 1024 + (im[..., 1].astype(np.int32) >> 3) * 32 + (im[..., 2].astype(np.int32) >> 3)
+TEINTES = [np.array(Image.open(f).convert("RGBA")) for f in sorted(glob.glob(os.path.join(SRC, "peaux", "garcon-peau-*.png")))]
+GAMME = None; AFF = []
+# teintes réalistes : clarté régulière du très clair au très foncé, saturation de vraie peau (les images générées sortaient rose,
+# orange, et deux teintes presque pareilles) ; cible = médiane de la peau en Lab : clarté, saturation (chroma), angle de teinte
+CIBLES = [(76, 25, 56), (65, 30, 58), (54, 32, 57), (42, 31, 54), (29, 24, 50)]
+def versLab(px): return cv2.cvtColor(px.reshape(-1, 1, 3).astype(np.float32) / 255, cv2.COLOR_RGB2LAB).reshape(-1, 3)
+def corrigePeau(T, mask, cible):
+    """déplace la peau de T (masque doux 0..1) vers la cible : clarté mise à l'échelle, teinte tournée, saturation mise à l'échelle,
+    pour garder ombres et reflets"""
+    lab = versLab(T[..., :3][mask > .5]); L0 = np.median(lab[:, 0]); a0, b0 = np.median(lab[:, 1]), np.median(lab[:, 2])
+    C0, h0 = np.hypot(a0, b0), np.arctan2(b0, a0); Lc, Cc, hc = cible
+    full = versLab(T[..., :3]); L, A, B = full[:, 0] * (Lc / L0), full[:, 1], full[:, 2]
+    # le blanc des yeux, les dents et les contours presque noirs ne sont pas de la peau : ils gardent leur couleur
+    mask = mask * np.clip((np.hypot(A, B) - 6) / 8, 0, 1).reshape(mask.shape) * np.clip((full[:, 0] - 12) / 10, 0, 1).reshape(mask.shape)
+    r, ang = np.hypot(A, B) * (Cc / C0), np.arctan2(B, A) + (np.radians(hc) - h0)
+    rgb = cv2.cvtColor(np.c_[np.clip(L, 0, 100), r * np.cos(ang), r * np.sin(ang)].reshape(T.shape[0], T.shape[1], 3).astype(np.float32), cv2.COLOR_LAB2RGB)
+    out = T.copy(); w = mask[..., None]; out[..., :3] = np.clip(T[..., :3] * (1 - w) + rgb * 255 * w, 0, 255).astype(np.uint8); return out
+def peauCommune(L5, R):
+    """peau = ce qui change beaucoup entre la teinte la plus claire et la plus foncée (habits et cheveux restent pareils), en masque doux"""
+    pe = ((np.abs(L5[0][..., :3].astype(np.int16) - L5[4][..., :3]).sum(-1) > 80) & (R[..., 3] > 200)).astype(np.uint8)
+    pe = cv2.morphologyEx(pe, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+    # zones de peau pleines : trous bouchés (reflets, sourcils, yeux : la clarté et la saturation les protègent ensuite)
+    pe = cv2.morphologyEx(pe, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (15, 15)))
+    cs, _ = cv2.findContours(pe, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE); pe = cv2.drawContours(np.zeros_like(pe), [c for c in cs if cv2.contourArea(c) > 300], -1, 1, -1) & (R[..., 3] > 200)
+    return cv2.GaussianBlur(cv2.dilate(pe, np.ones((3, 3), np.uint8)).astype(np.float32), (0, 0), 1.5)
+if len(TEINTES) == 5:
+    mp = peauCommune(TEINTES, ref); TEINTES = [corrigePeau(T, mp, CIBLES[k]) for k, T in enumerate(TEINTES)]
+    # la peau = ce qui change dans les 4 teintes éloignées de la référence ; la teinte k = une transformation affine des couleurs de la référence
+    pe = ref[..., 3] > 220
+    for k in (0, 1, 3, 4): pe &= np.abs(TEINTES[k][..., :3].astype(np.int16) - ref[..., :3]).sum(-1) > 30
+    pe = cv2.morphologyEx(pe.astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)) > 0
+    X = np.c_[ref[pe][:, :3] / 255., np.ones(pe.sum())]
+    AFF = [np.linalg.lstsq(X, T[pe][:, :3] / 255., rcond=None)[0].T.round(4).tolist() for T in TEINTES]
+    c = np.bincount(qc(ref)[pe], minlength=32768); hors = (ref[..., 3] > 200) & ~(cv2.dilate(pe.astype(np.uint8), np.ones((9, 9), np.uint8)) > 0)
+    cn = np.bincount(qc(ref)[hors], minlength=32768); g = (c >= 3) & ~((cn > c) & (cn > 4))
+    from scipy.ndimage import binary_dilation
+    GAMME = binary_dilation(g.reshape(32, 32, 32), iterations=1).reshape(-1)
+    # gamme élargie (ombres et reflets de la peau) : n'est retenue que reliée à une zone de peau sûre
+    GAMME3 = binary_dilation(g.reshape(32, 32, 32), iterations=3).reshape(-1)
+    # la peau sûre d'un calque est près de la peau de la référence (jambes, bras, mains, cou) : pas sur un short ou un poignet de gant
+    PRES = cv2.dilate(pe.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (91, 91))) > 0
 def peauDe(im, ch, ir, pres=True):
     """Peau visible dans une image à la teinte de référence : couleurs sûres de la peau (sans les semelles ni les petits îlots), étendues aux ombres
     et reflets qui les touchent ; dans la tête, tout ce qui a une couleur chair et n'est ni cheveux ni iris (visage, oreilles, cou)."""
@@ -231,6 +255,7 @@ if len(TEINTES) == 5:
     if FIL is not None:
         chF, irF = cheveuxIris(FIL); vide = np.zeros(chF.shape, bool)
         TF = [np.array(Image.open(f).convert("RGBA")) for f in sorted(glob.glob(os.path.join(SRC, "peaux", "fille-peau-*.png")))]
+        if len(TF) == 5: mf = peauCommune(TF, TF[2]) * (np.arange(ref.shape[0]) < COU + 40)[:, None]; TF = [corrigePeau(T, mf, CIBLES[k]) for k, T in enumerate(TF)]
         for k, T in enumerate(TF if len(TF) == 5 else []):
             ecrireCalque(f"_fille{k}", T, tete(T, TEINTES[k], chF), [vide, irF, chF])
 for g, R0 in [("garcon", ref), ("fille", FIL)]:
