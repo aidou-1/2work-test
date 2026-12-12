@@ -146,8 +146,13 @@ function persoPret(a) {
 // → [clé, image à afficher tout de suite] : l'image de base en attendant l'assemblage, qui remplace ensuite toutes les images de cette tenue
 function persoImg3d(a) { const cle = cle3d(a), o = reglages3d(a); if (P3D[cle]) return [cle, P3D[cle]]; persoPret(a); return [cle, o.base]; }
 // hors ligne juste après une mise à jour : les images de base (personnage, tenue portée, badges, emblèmes, pièce de départ) sont mises en cache tôt
-setTimeout(() => { if (!IM3.perso || !navigator.onLine) return; const a = lireAvatar(), I = IM3.images;
+// (rien d'avance si l'économiseur de données est activé)
+setTimeout(() => { if (!IM3.perso || !navigator.onLine || navigator.connection?.saveData) return; const a = lireAvatar(), I = IM3.images;
   [reglages3d(a).base, IM3.perso.f, ...piecesPortees(a).flatMap(id => [IM3.calques[id].p, IM3.calques[id].m]), ...Object.keys(I).filter(k => /^(badges|emblemes_ligue|auras|titres)\//.test(k) || /^(murs\/m0|sols\/s0)$/.test(k)).map(k => I[k])].forEach(u => fetch(u).catch(() => {})); }, 6000);
+// les images régénérées changent de ?v= : les anciennes versions sortent du cache « 2work-moi » (sinon il grossirait à chaque mise à jour)
+setTimeout(async () => { try { if (!IM3.perso || !self.caches) return; const c = await caches.open("2work-moi"), o = IM3.perso;
+  const vues = new Set([o.base, o.f, ...(o.bases || []), ...Object.values(IM3.images), ...Object.values(IM3.calques).flatMap(k => [k.p, k.m])].filter(Boolean).map(u => new URL(u, location.href).href));
+  for (const r of await c.keys()) if (!vues.has(r.url)) c.delete(r); } catch (e) {} }, 15000);
 function persoSvg(a = lireAvatar(), e = etatVita(vitalite())[0], pose = posePerso(a)) {   // personnage en pied, dans un repère 120 × 232
   if (perso3d(a)) { const [cle, src] = persoImg3d({ ...a, _p: pose !== "debout" ? pose : null, _e: e }); return `<image data-p3="${cle}" href="${src}" x="-8" y="2" width="136" height="230" preserveAspectRatio="xMidYMax meet"/>`; }
   const p = PEAUX[a.peau] || PEAUX[1], T = article(a.tee) || article("t0"), B = article(a.bas) || article("b0"), C = article(a.chaus) || article("c0"), acc = (a.acc || []).map(article).filter(Boolean), a2 = t => acc.find(x => x[5] === t);
