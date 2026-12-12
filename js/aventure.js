@@ -34,6 +34,8 @@ const lireCases = an => lireJSON("feteVu", {})[an] || [];
 
 // décor du village : ciel de nuit, aurore, montagnes, maisons aux fenêtres allumées, grand sapin et neige
 function villageSvg() {
+  const im = imJeu("village", "village");
+  if (im) return `<svg class="ar-village" viewBox="0 0 360 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><image href="${im}" width="360" height="220" preserveAspectRatio="xMidYMid slice"/></svg>`;
   return `<svg class="ar-village" viewBox="0 0 360 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="vCiel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#050A1F"/><stop offset="1" stop-color="#1E3A5F"/></linearGradient></defs>
     <rect width="360" height="220" fill="url(#vCiel)"/>${Array.from({ length: 30 }, (_, k) => `<circle cx="${(k * 89) % 360}" cy="${(k * 37) % 110}" r="${k % 6 ? .8 : 1.5}" fill="#fff" opacity=".7"/>`).join("")}
     <g class="ar-aurore"><path d="M-10 70Q100 20 200 60T370 40" stroke="#4ADE80" stroke-width="22" fill="none" opacity=".25"/><path d="M-10 95Q110 50 210 85T370 70" stroke="#38BDF8" stroke-width="12" fill="none" opacity=".25"/></g>
@@ -57,10 +59,11 @@ function vueFete() {
   const caseH = i => { const r = caseFete(an, i), ok = i <= n, ouvert = vu.includes(i);
     return `<button class="ar-case${ok ? " ok" : ""}${ok && !ouvert ? " pret" : ""}${ouvert ? " ouvert" : ""}" data-case="${i}" data-an="${an}" style="--k:${i}" aria-label="${L("Case", "Box")} ${i} · ${ouvert ? nomRecomp(0, r) : ok ? L("à ouvrir", "to open") : L("verrouillée", "locked")}">
       ${ouvert ? visuelRecomp(0, r) : `<b>${i}</b>`}${ok && !ouvert ? `<i class="ar-noeud" aria-hidden="true"></i>` : ""}</button>`; };
+  const cf = imJeu("village", "case-fermee"), co = imJeu("village", "case-ouverte");
   return `<div class="ar-bloc ar-fete">${villageSvg()}<div class="ar-neige" aria-hidden="true">${Array.from({ length: 26 }, (_, k) => `<i style="--x:${(k * 37) % 100}%;--d:${4 + k % 5}s;--k:${k}"></i>`).join("")}</div>
       <div class="ar-fete-txt"><small>${F.ouvert ? L(`Encore ${F.reste} jour${F.reste > 1 ? "s" : ""}`, `${F.reste} day${F.reste > 1 ? "s" : ""} left`) : fini ? L("Terminé : ouvre tes dernières cases", "Over: open your last boxes") : L(`Ouvre le 20 décembre, dans ${F.dans} jour${F.dans > 1 ? "s" : ""}`, `Opens on 20 December, in ${F.dans} day${F.dans > 1 ? "s" : ""}`)}</small><h3>${L("Village d’hiver", "Winter village")} ${an}</h3>
       <p>${L("Du 20 décembre au 3 janvier, chaque jour où tu bouges ouvre une case. Une séance courte suffit, même un retour au calme : profite des fêtes, garde le rythme.", "From 20 December to 3 January, every day you move opens a box. A short session is enough, even a cool-down: enjoy the holidays, keep the rhythm.")}</p></div></div>
-    <div class="ar-bloc"><h3>${L("Calendrier", "Calendar")} · ${n}/${NB_CASES}</h3><div class="ar-avent">${Array.from({ length: NB_CASES }, (_, i) => caseH(i + 1)).join("")}</div>
+    <div class="ar-bloc${cf ? " ar-cases-img" : ""}"${cf ? ` style="--case-f:url(${cf});--case-o:url(${co || cf})"` : ""}><h3>${L("Calendrier", "Calendar")} · ${n}/${NB_CASES}</h3><div class="ar-avent">${Array.from({ length: NB_CASES }, (_, i) => caseH(i + 1)).join("")}</div>
       <p class="ar-aide">${L("À gagner : bonnet, pull, aura de neige, mur à guirlandes, baskets, sol enneigé, sapin pour le home gym, le titre « Esprit des fêtes », des ◆ et 3 coffres.", "To win: hat, sweater, snow aura, fairy-light wall, trainers, snowy floor, a tree for the home gym, the “Holiday spirit” title, ◆ and 3 chests.")}</p></div>
     <button class="toggle contour ar-large" data-arv="ile">${L("Retour à l’île", "Back to the isle")}</button>`;
 }
@@ -93,6 +96,10 @@ Object.keys(CATS).forEach(c => [10, 20].forEach(n => { const t = TITRES_M.find(x
   A.maitrise = c; ARTICLES.push(A); EXPLOITS[A[0]] = [`Maîtrise ${nomSport(c)} niveau ${n}`, `${nomSport(c)} mastery level ${n}`, h => nivSport(c, h) >= n]; }));
 function medailleM(c, n, pct) {
   const col = (CATS[c] && CATS[c].couleur) || "#38BDF8", t = TITRES_M.filter(x => n >= x[0]).length, u = "m" + (++BOSS_N);
+  // médaille 3D du palier (base, initié, spécialiste, maître, grand maître) : l'appli y écrit le niveau et trace l'anneau de progression du sport
+  const im = imJeu("maitrise", ["base", "initie", "specialiste", "maitre", "grand-maitre"][Math.min(4, t)]);
+  if (im) return `<svg class="ar-med" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="6"/><circle cx="50" cy="50" r="46" fill="none" stroke="${col}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${(pct * 289).toFixed(0)} 289" transform="rotate(-90 50 50)"/>
+    <image href="${im}" x="14" y="12" width="72" height="76" preserveAspectRatio="xMidYMid meet"/><circle cx="50" cy="50" r="15" fill="${melange(col, "#000000", .35)}" opacity=".85"/><text x="50" y="56" text-anchor="middle" font-size="17" font-weight="800" fill="#fff">${n}</text></svg>`;
   return `<svg class="ar-med" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${melange(col, "#FFFFFF", .35)}"/><stop offset="1" stop-color="${melange(col, "#000000", .4)}"/></linearGradient></defs>
     <circle cx="50" cy="50" r="46" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="6"/><circle cx="50" cy="50" r="46" fill="none" stroke="${col}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${(pct * 289).toFixed(0)} 289" transform="rotate(-90 50 50)" style="filter:drop-shadow(0 0 4px ${col})"/>
     <path d="M50 14l31 18v36L50 86 19 68V32z" fill="url(#${u})" stroke="${melange(col, "#000000", .5)}" stroke-width="2"/><path d="M50 14l31 18L50 44 19 32z" fill="#fff" opacity=".18"/>
