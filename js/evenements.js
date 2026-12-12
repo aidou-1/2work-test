@@ -94,8 +94,21 @@ function vueMode(grp) {
 const vueK = (cat, titre, sous) => sousListe("choicesK", cat, "kcat", titre, sous);
 
 function ouvrirListe(type) { type === "seance" ? vuePlan() : vueCats(); }
-/* Écran de démarrage : le logo s'anime, la barre se remplit, puis l'appli s'ouvre seule (un toucher l'ouvre tout de suite) */
-const entrer = () => { if ($("accueil").classList.contains("hidden") || document.readyState === "loading") return;   // jamais avant que tous les scripts soient chargés (réseau lent)
+/* Écran de démarrage : le logo s'anime, la barre se remplit, puis l'appli s'ouvre seule (un toucher passe à l'étape suivante) */
+/* Puis le splash : l'écran passe sur le fond du style choisi (salut, série, niveau) et s'ouvre seul sur l'accueil ; un toucher le passe */
+let phaseDemarrage = 0;
+function montrerSplash() {
+  const a = $("accueil"), h = new Date().getHours();
+  let ligne = L("Échauffe-toi, entraîne-toi, puis récupère.", "Warm up, train, then recover.");
+  try { const S = statsGlobales(), N = typeof niveauXp === "function" ? niveauXp() : null;
+    if (S.n) ligne = [S.serie > 1 && L(`🔥 ${S.serie} jours d’affilée`, `🔥 ${S.serie}-day streak`), N && L(`niveau ${N.n}`, `level ${N.n}`), L(`${S.n} séances`, `${S.n} workouts`)].filter(Boolean).slice(0, 2).join(" · ").replace(/^./, c => c.toUpperCase());
+    else ligne = L("Ta première séance t’attend.", "Your first workout is waiting."); } catch (e) {}
+  a.insertAdjacentHTML("beforeend", `<div class="splash-txt" aria-live="polite"><b>${h < 5 || h >= 18 ? L("Bonsoir !", "Good evening!") : h < 12 ? L("Bonjour !", "Good morning!") : L("Bon après-midi !", "Good afternoon!")}</b><span>${ligne}</span></div>`);
+  a.classList.add("splash");
+}
+const entrer = () => { if ($("accueil").classList.contains("hidden") || document.readyState === "loading" || phaseDemarrage === 2) return;   // jamais avant que tous les scripts soient chargés (réseau lent)
+  if (!phaseDemarrage) { phaseDemarrage = 1; try { montrerSplash(); setTimeout(entrer, 1600); return; } catch (e) {} }
+  phaseDemarrage = 2;
   try { typeof rejoindreEnAttente === "function" && rejoindreEnAttente() ? ouvrirClubs() : !besoinBienvenue() && besoinInstallGuide() ? ecran("bienvenue", guideInstall) : suiteBienvenue(); }
   catch (e) { try { ecran("menu"); } catch (x) {} } };   // un souci dans l'accueil ou le guide ne doit jamais bloquer l'écran de démarrage
 const suiteBienvenue = () => besoinBienvenue() ? ecran("bienvenue", () => bienvenue(1)) : ecran("menu");

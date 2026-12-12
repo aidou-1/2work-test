@@ -100,7 +100,8 @@ function piecesPortees(a) {
   // expression du visage selon la vitalité (« plein d'énergie » = l'image d'origine)
   const x = a._e && a._e !== "forme" && IM3.calques[`x_${g}_${a._e}`] ? `x_${g}_${a._e}` : null;
   // ordre : vêtements et accessoires du corps, tête (fille), visage, coiffure, puis accessoires de tête par-dessus les cheveux
-  return [calque3d(a.chaus), calque3d(a.bas), haut, ...corps, f && tf, x, h,
+  const bras = p ? [haut, ...corps].filter(Boolean).map(id => id + "_b") : [];   // bras levés redessinés devant la coiffure
+  return [calque3d(a.chaus), calque3d(a.bas), haut, ...corps, f && tf, x, h, ...bras,
     ...acc.filter(id => TETE3D.test(id)).map(id => f ? alias3d(id).map(i => "f_" + i).find(i => IM3.calques[i]) : calque3d(id))].filter(id => id && IM3.calques[id]);
 }
 // réglages qui changent les couleurs : teinte de peau (des calques peints à la teinte de référence), cheveux, yeux
@@ -215,11 +216,33 @@ function sceneSvg(a = lireAvatar(), B = lireBoutique(), part = "") {   // part :
     <g class="detoure">${des(0)}</g><ellipse cx="180" cy="270" rx="40" ry="7" fill="#000" opacity=".25"/>${part ? "" : `<g class="detoure"><g transform="translate(114 18) scale(1.1)"><g class="perso">${persoSvg(a)}</g></g></g><g class="detoure">${des(1)}</g>`}</svg>`;
 }
 
+// aperçu à l'image du joueur (fille, teinte, coiffure, yeux) : son personnage qui porte la pièce, cadré comme l'aperçu préparé ;
+// l'aperçu générique s'affiche d'abord, puis chaque vignette est remplacée à la suite, une fois par tenue
+const CADRE_AP = { tee: [237, 383], bas: [448, 400], chaus: [578, 322], acc: [-21, 692] }, VIGN = {}, VIGN_FILE = [];
+let vignEnCours = false;
+function apercuJoueur(x) {
+  const a = lireAvatar(), f = CADRE_AP[x[1]]; if (!f || !perso3d(a) || !calque3d(x[0])) return null;
+  const b = { ...a, tee: undefined, bas: undefined, chaus: undefined, acc: [], [x[1]]: x[1] === "acc" ? [x[0]] : x[0] }, cle = "v" + cle3d(b);
+  if (!VIGN[cle] && !VIGN_FILE.some(v => v[0] === cle)) { VIGN_FILE.push([cle, b, f]); filerVign(); }
+  return cle;
+}
+async function filerVign() {
+  if (vignEnCours) return; vignEnCours = true;
+  try { while (VIGN_FILE.length) { const [cle, b, [y, s]] = VIGN_FILE.shift();
+    try { const u = await persoPret(b); if (u === reglages3d(b).base) continue;   // calque introuvable (hors ligne) : l'aperçu générique reste
+      // image chargée hors du cache commun (sinon chaque assemblage resterait en mémoire), dessinée entière avec un décalage (anciens Safari)
+      const im = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = u; }), c = document.createElement("canvas"), k = 320 / s, { w, h } = IM3.perso;
+      c.width = c.height = 320; c.getContext("2d").drawImage(im, -(w / 2 - s / 2) * k, -y * k, w * k, h * k);
+      VIGN[cle] = await new Promise((ok, ko) => c.toBlob(bl => bl ? ok(URL.createObjectURL(bl)) : ko(), "image/webp", .9));
+      document.querySelectorAll(`img[data-vign="${CSS.escape(cle)}"]`).forEach(i => { i.src = VIGN[cle]; i.removeAttribute("data-vign"); }); } catch (e) {}
+    await new Promise(r => setTimeout(r, 30)); } }   // rend la main entre deux vignettes (téléphones modestes)
+  finally { vignEnCours = false; }
+}
 // vignette d'un article : son image 3D, l'aura blanche teintée, la plaque avec le titre, sinon une pastille de sa couleur
 function vignetteArt(x, c) {
   const im = imageMoi({ mur: "murs", sol: "sols", obj: "objets" }[x[1]] || "calque", x[0]), au = imageMoi("auras", "aura-blanche"), pl = imageMoi("titres", "plaque-titre");
   // vêtement ou accessoire : aperçu du personnage qui le porte, cadré sur la pièce (préparé par outils/images-moi.py)
-  const ap = imageMoi("apercus", x[0]); if (ap) return `<img src="${ap}" alt="" loading="lazy" draggable="false">`;
+  const ap = imageMoi("apercus", x[0]); if (ap) { const v = apercuJoueur(x); return `<img src="${v && VIGN[v] || ap}"${v && !VIGN[v] ? ` data-vign="${v}"` : ""} alt="" loading="lazy" draggable="false">`; }
   if (im) return `<img src="${im}" alt="" loading="lazy" draggable="false">`;
   if (x[1] === "aura" && au) return x[0] === "u0" ? `<i class="vt-pas" style="--c:${c}"></i>` : `<i class="vt-aura" style="--aura:${c};--aura-im:url(${au})"></i>`;
   if (x[1] === "titre" && pl) return `<i class="vt-titre" style="--c:${c};--plaque:url(${pl})">${x[0] === "n0" ? "—" : L(x[2], x[3])}</i>`;

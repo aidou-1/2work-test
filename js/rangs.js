@@ -319,6 +319,12 @@ function sceneIle(M) {
     <path d="M0 222Q90 206 180 218T360 212V250H0z" fill="${melange(mer, "#000000", .25)}"/><ellipse cx="180" cy="246" rx="190" ry="26" fill="${rivage}"/><ellipse cx="180" cy="252" rx="176" ry="22" fill="${terre}"/>
     <g stroke="${melange(mer, "#FFFFFF", .3)}" stroke-width="1.5" stroke-linecap="round" opacity=".6"><path d="M40 228h26M250 226h40M120 232h18M300 233h14"/></g>`;
 }
+/* tête du personnage 3D (cadrée sur le visage, dans le cercle de la carte) ; null si le personnage n'est pas en 3D */
+function tete3dCarte(a) {
+  if (typeof perso3d !== "function" || !perso3d(a)) return null;
+  const [cle, src] = persoImg3d({ ...a, _e: etatVita(vitalite())[0] }), { w, h } = IM3.perso, s = .62 * w;
+  return `<clipPath id="arTeteClip"><circle r="19"/></clipPath><g clip-path="url(#arTeteClip)"><svg x="-19" y="-19" width="38" height="38" viewBox="${.19 * w} ${.015 * h} ${s} ${s}"><image data-p3="${cle}" href="${src}" width="${w}" height="${h}"/></svg></g>`;
+}
 function carteIle(c, ouverts) {
   const M = c.I.M, [, , , , , c1, c2, c3, mer, terre, rivage] = M, pts = Array.from({ length: NB_ETAPES + 1 }, (_, e) => posEt(e)), ligne = pts.map(p => p.join(",")).join(" ");
   const fait = Math.min(NB_ETAPES, c.etape), D = DECORS[M[0]], a = lireAvatar(), [dos, visage] = tetePerso(a, etatVita(vitalite())[0]), [ax, ay] = posEt(fait);
@@ -347,7 +353,7 @@ function carteIle(c, ouverts) {
     <polyline points="${pts.slice(0, fait + 1).map(p => p.join(",")).join(" ")}" fill="none" stroke="${c1}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" class="ar-trace"/>
     <g transform="translate(${pts[0][0]} ${pts[0][1] + 10})"><path d="M-30 8h60l-8 12h-44z" fill="#7C5A2E"/><path d="M0 8v-34l20 12-20 8" fill="${c1}" stroke="#fff" stroke-width="1.5"/><text y="36" text-anchor="middle" class="ar-dep">${L("Départ", "Start")}</text></g>
     ${Array.from({ length: NB_ETAPES }, (_, k) => noeud(NB_ETAPES - k)).join("")}
-    <g class="ar-moi" transform="translate(${ax} ${ay - (fait ? 44 : 30)})"><circle r="21" fill="${c3}" stroke="${c1}" stroke-width="3"/><svg x="-19" y="-19" width="38" height="38" viewBox="26 12 68 68">${dos}${visage}</svg><path d="M-6 20l6 9 6-9" fill="${c1}"/></g></svg>`;
+    <g class="ar-moi" transform="translate(${ax} ${ay - (fait ? 44 : 30)})"><circle r="21" fill="${c3}" stroke="${c1}" stroke-width="3"/>${tete3dCarte(a) || `<svg x="-19" y="-19" width="38" height="38" viewBox="26 12 68 68">${dos}${visage}</svg>`}<path d="M-6 20l6 9 6-9" fill="${c1}"/></g></svg>`;
 }
 
 /* --- Écran « Ligue et saison » (4 rayons) --- */
@@ -421,7 +427,9 @@ function brancherArene(c) {
 }
 const nomRecomp = (k, r) => r.t === "art" ? L(article(r.id)[2], article(r.id)[3]) : r.t === "coffre" ? L(`Coffre ${RARETES[r.rar][1].toLowerCase()} · ${r.n} ◆`, `${RARETES[r.rar][2]} chest · ${r.n} ◆`) : `${r.n} ◆`;
 const visuelRecomp = (k, r) => { const A = r.id && article(r.id), c = A ? (typeof A[5] === "string" && A[5][0] === "#" ? A[5] : A[6] && A[6][0] === "#" ? A[6] : infoSaison(k).M[5]) : r.t === "coffre" ? RARETES[r.rar][3] : "#38BDF8";
-  return `<div class="ar-recomp ${r.t}" style="--c:${c}">${icoRg(r.t === "art" ? (A[1] === "titre" ? "titre" : A[1]) : r.t)}</div>`; };
+  // image 3D quand elle existe (aperçu de l'article, coffre, gemme), sinon l'icône dessinée
+  const v = A ? (typeof vignetteArt === "function" && A[1] !== "titre" ? vignetteArt(A, c) : "") : r.t === "coffre" ? (imJeu("coffres", RARETES[r.rar][0]) ? `<img src="${imJeu("coffres", RARETES[r.rar][0])}" alt="" draggable="false">` : "") : imageMoi("fonds", "gemme") ? `<img src="${imageMoi("fonds", "gemme")}" alt="" draggable="false">` : "";
+  return `<div class="ar-recomp ${r.t}${/<img/.test(v) ? " ar-recomp-img" : ""}" style="--c:${c}">${/<img/.test(v) ? v : icoRg(r.t === "art" ? (A[1] === "titre" ? "titre" : A[1]) : r.t)}</div>`; };
 function marquerOuvert(k, l) { const P = lireJSON("passVu", {}); P[k] = [...new Set([...(P[k] || []), ...l])].sort((a, b) => a - b); stocker("passVu", JSON.stringify(P)); }
 function equiper(id) { const a = lireAvatar(), B = lireBoutique(); mettre(id, a, B, true); ecrireProfil("avatar", a); stocker("boutique", JSON.stringify(B)); }
 function feuilleEtape(c, e) {

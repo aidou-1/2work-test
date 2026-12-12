@@ -5,7 +5,7 @@ Usage : python3 outils/images-moi.py <dossier 04_a_rendre> <image de référence
   découpé en un « patch » WebP et un masque PNG (zone à remplacer, bords adoucis), recadrés à leur rectangle.
 - Murs, sols, objets, badges, emblèmes, aura, plaque : redimensionnés en WebP.
 - Écrit js/images-moi.js (IMAGES_MOI) : chemins, rectangles des calques, cadrage commun. Rien d'autre n'est modifié."""
-import sys, os, json, glob, hashlib
+import sys, os, re, json, glob, hashlib
 import numpy as np, cv2
 from PIL import Image
 SRC, REF = sys.argv[1], sys.argv[2]
@@ -170,6 +170,23 @@ def ecrireCalque(idf, im, m, drap=None):
     print("  calque", idf, M["calques"][idf]["r"]); return im_c
 def drapeaux(im, pres=True):
     ch, ir = cheveuxIris(im); return [peauDe(im, ch, ir, pres), ir, ch]
+DEBARDEURS = {"t2", "t4"}   # hauts sans manches : épaules nues
+TETE = re.compile(r"^(a1|a3|a4|a5|a8|a9|L2b|N\d+_bonnet|S\d+_acc|[a-z]+_acc)$")   # même liste que TETE3D (js/moi.js)
+VISAGES = {}
+def visage(dessous, nom):
+    """zone du visage du personnage de dessous (enveloppe de sa peau au-dessus du cou) : sourcils et cils y restent"""
+    k = nom
+    if k not in VISAGES:
+        p = peauDe(dessous, *cheveuxIris(dessous)).astype(np.uint8); p[COU:] = 0; z = np.zeros_like(p); pts = cv2.findNonZero(p)
+        if pts is not None: cv2.fillConvexPoly(z, cv2.convexHull(pts), 1)
+        VISAGES[k] = cv2.erode(z, np.ones((9, 9), np.uint8)) > 0
+    return VISAGES[k]
+def sansCheveux(idf, im, m, dessous, nom):
+    """accessoire de tête : les mèches de la coiffure par défaut restées autour sortent du calque,
+    pour que la coiffure choisie reste visible sous le chapeau ou la couronne"""
+    if not TETE.match(idf): return m
+    ch = cheveuxIris(im)[0]
+    m = m.copy(); m[(cv2.dilate(ch.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0) & ~visage(dessous, nom)] = 0; return cv2.GaussianBlur(m, (3, 3), 0)
 # ordre de superposition : chaussures, bas, haut, accessoires
 for cat in ["chaussures", "bas", "hauts", "accessoires"]:
     for f in sorted(glob.glob(os.path.join(SRC, cat, "*.png"))):
@@ -181,7 +198,8 @@ for cat in ["chaussures", "bas", "hauts", "accessoires"]:
         im[semi & ~opaque, 3] = 0
         im = sansCouture(im)
         m = masqueVetement(im, cat)
-        im_c = ecrireCalque(idf, im, m, drapeaux(im))
+        if cat == "accessoires": m = sansCheveux(idf, im, m, ref, "garcon")
+        im_c = ecrireCalque(idf, im, m, drapeaux(im, idf not in DEBARDEURS))
         if im_c is None: continue
         # aperçu de boutique : le personnage qui porte la pièce, cadré sur elle (carré 320 px, transparent hors de l'image)
         h = {"hauts": (237, 383), "bas": (448, 400), "chaussures": (578, 322), "accessoires": (-21, 692)}[cat]
@@ -249,20 +267,25 @@ def masquePose(im, dessous):
     plein = cv2.copyMakeBorder(d, 1, 1, 1, 1, cv2.BORDER_CONSTANT, 0); cv2.floodFill(plein, None, (0, 0), 128); trou = (plein[1:-1, 1:-1] == 0).astype(np.uint8)
     n, lab, st, _ = cv2.connectedComponentsWithStats(trou, 8); d[np.isin(lab, [i for i in range(1, n) if st[i, 4] < 6000])] = 255
     return cv2.GaussianBlur(d, (0, 0), 1.2)
+# bras levés près de la tête : copie « _b » du haut de chaque calque de pose, posée après la coiffure (sinon une coiffure longue ou afro les efface)
+RAMPE = np.clip((YP + int(.40 * (Y1 - YP)) - np.arange(ref.shape[0])) / 24, 0, 1)[:, None]
+def ecrirePose(idf, im, m, drap):
+    ecrireCalque(idf, im, m, drap); mb = (m * RAMPE * (im[..., 3] > 40)).astype(np.uint8)   # seulement le bras lui-même : là où le bras est parti, la coiffure reste
+    if (mb > 8).sum() > 400: ecrireCalque(idf + "_b", im, mb, drap)
 for pd in sorted(glob.glob(os.path.join(SRC, "poses", "*", "base.png"))):
     p = os.path.basename(os.path.dirname(pd)); PB = np.array(Image.open(pd).convert("RGBA"))
     if PB.shape != ref.shape: continue
-    ecrireCalque(f"P_{p}", PB, masquePose(PB, ref), drapeaux(PB, False))
+    ecrirePose(f"P_{p}", PB, masquePose(PB, ref), drapeaux(PB, False))
     for f in sorted(glob.glob(os.path.join(os.path.dirname(pd), "hauts", "*.png"))):
         im = np.array(Image.open(f).convert("RGBA"))
-        if im.shape == ref.shape: ecrireCalque(f"P_{p}_" + os.path.splitext(os.path.basename(f))[0], im, np.maximum(masquePose(im, ref), masquePose(PB, ref)), drapeaux(im, False))
+        if im.shape == ref.shape: ecrirePose(f"P_{p}_" + os.path.splitext(os.path.basename(f))[0], im, np.maximum(masquePose(im, ref), masquePose(PB, ref)), drapeaux(im, False))
     # accessoires du corps dans la pose : découpés par rapport à la base de la pose
     ref_g, ref = ref, PB
     for f in sorted(glob.glob(os.path.join(os.path.dirname(pd), "accessoires", "*.png"))):
         im = np.array(Image.open(f).convert("RGBA"))
         if im.shape != ref.shape: continue
         semi = (im[..., 3] > 0) & (im[..., 3] < 200); opaque = cv2.dilate((im[..., 3] >= 200).astype(np.uint8), np.ones((5, 5), np.uint8)) > 0; im[semi & ~opaque, 3] = 0
-        im = sansCouture(im); ecrireCalque(f"P_{p}_" + os.path.splitext(os.path.basename(f))[0], im, masqueVetement(im, "accessoires"), drapeaux(im, False))
+        im = sansCouture(im); ecrirePose(f"P_{p}_" + os.path.splitext(os.path.basename(f))[0], im, masqueVetement(im, "accessoires"), drapeaux(im, False))
     ref = ref_g
 if FIL is not None:
     # accessoires de tête de la fille : même découpage que ceux du garçon, mais par rapport à la fille de référence
@@ -271,7 +294,7 @@ if FIL is not None:
         idf = "f_" + os.path.splitext(os.path.basename(f))[0]; im = np.array(Image.open(f).convert("RGBA"))
         if im.shape != ref.shape: continue
         semi = (im[..., 3] > 0) & (im[..., 3] < 200); opaque = cv2.dilate((im[..., 3] >= 200).astype(np.uint8), np.ones((5, 5), np.uint8)) > 0; im[semi & ~opaque, 3] = 0
-        im = sansCouture(im); ecrireCalque(idf, im, masqueVetement(im, "accessoires"), drapeaux(im))
+        im = sansCouture(im); ecrireCalque(idf, im, sansCheveux(idf[2:], im, masqueVetement(im, "accessoires"), ref, "fille"), drapeaux(im))
     ref = ref_g
 TAILLES = {"murs": (1200, None), "sols": (1200, None), "objets": (512, 512), "badges": (360, 360), "emblemes_ligue": (420, 420), "auras": (700, None), "titres": (900, None),
            # univers du jeu (îles, créatures, coffres, quêtes, ligues, village, fonds, maîtrise)
