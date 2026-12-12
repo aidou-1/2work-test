@@ -611,10 +611,10 @@ Object.entries(CATS).forEach(([k, c]) => {
   b.onclick = () => vueCat(k); b.dataset.k = k;
   $("choicesC").appendChild(b);
 });
-function bouton(parent, titre, detail, couleur, fn) {
+function bouton(parent, titre, detail, couleur, fn, emoji) {
   const b = document.createElement("button");
-  b.className = "choice"; b.style.setProperty("--c", couleur);
-  b.innerHTML = `<strong>${T(titre)}</strong><span>${T(detail)}</span>`;
+  b.className = "choice" + (emoji ? " a-emoji" : ""); b.style.setProperty("--c", couleur);
+  b.innerHTML = `${emoji ? `<i class="emoji" aria-hidden="true">${emoji}</i>` : ""}<strong>${T(titre)}</strong><span>${T(detail)}</span>`;
   b.onclick = fn;
   parent.appendChild(b); return b;
 }

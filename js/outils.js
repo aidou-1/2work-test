@@ -13,15 +13,15 @@ $("outilRetour").onclick = () => versAccueil() || retour(() => retourOutil());
 function ouvrirOutils() { ecran("outils"); }
 $("nOutils").onclick = () => ecranCourant !== "outils" && ouvrirOutils();
 $("otTitre").textContent = L("Outils", "Tools"); $("otSub").textContent = L("Tout ce qui complète tes séances : exercices, minuteurs, tests, mesures et calculs.", "Everything around your workouts: exercises, timers, tests, measurements and calculators.");
-[["Bibliothèque d’exercices", "Exercise library", "Les {n} exercices en vidéo, par zone et par matériel", "All {n} exercises on video, by area and equipment", "#2563EB", () => ouvrirBiblio()],
- ["Quick start", "Quick start", "15 min, sans matériel, focus cuisses, très intense… coche et c’est parti", "15 min, no equipment, leg focus, very intense… tick and go", "#0EA5E9", () => ouvrirExpress()],
- ["Minuteurs", "Timers", "Chrono, compte à rebours, EMOM et AMRAP", "Stopwatch, countdown, EMOM and AMRAP", "#D9480F", () => ouvrirMinuteur()],
- ["Mode combat", "Fight mode", "Rounds de boxe avec cloche, repos et enchaînements annoncés", "Boxing rounds with bell, rest and called combinations", "#DC2626", () => ouvrirCombat()],
- ["Retour après blessure", "Back after injury", "Cheville, genou, dos, épaule… 12 séances progressives en 3 phases", "Ankle, knee, back, shoulder… 12 progressive sessions in 3 phases", "#0EA5E9", () => ouvrirProgs(false, "rep")],
- ["Tests de forme", "Fitness tests", "VMA, pompes, squats, gainage, souplesse : mesure tes progrès chaque mois", "Top aerobic speed, push-ups, squats, plank, flexibility: measure your progress every month", "#16A34A", () => ouvrirTests(null)],
- ["Suivi du corps", "Body tracking", "Poids et mensurations, avec leur courbe", "Weight and measurements, with their chart", "#DB2777", () => ouvrirCorps()],
- ["Calculateurs", "Calculators", "Charge maximale (1RM), pourcentages de charge, allures de course", "One-rep max (1RM), load percentages, running paces", "#7C3AED", () => ouvrirCalculs()]]
-  .forEach(([f, e, df, de, c, fn]) => { const b = bouton($("otListe"), L(f, e), L(df, de), c, fn);
+[["Bibliothèque d’exercices", "Exercise library", "Les {n} exercices en vidéo, par zone et par matériel", "All {n} exercises on video, by area and equipment", "#2563EB", () => ouvrirBiblio(), "📚"],
+ ["Quick start", "Quick start", "15 min, sans matériel, focus cuisses, très intense… coche et c’est parti", "15 min, no equipment, leg focus, very intense… tick and go", "#0EA5E9", () => ouvrirExpress(), "⚡"],
+ ["Minuteurs", "Timers", "Chrono, compte à rebours, EMOM et AMRAP", "Stopwatch, countdown, EMOM and AMRAP", "#D9480F", () => ouvrirMinuteur(), "⏱️"],
+ ["Mode combat", "Fight mode", "Rounds de boxe avec cloche, repos et enchaînements annoncés", "Boxing rounds with bell, rest and called combinations", "#DC2626", () => ouvrirCombat(), "🥊"],
+ ["Retour après blessure", "Back after injury", "Cheville, genou, dos, épaule… 12 séances progressives en 3 phases", "Ankle, knee, back, shoulder… 12 progressive sessions in 3 phases", "#0EA5E9", () => ouvrirProgs(false, "rep"), "🩹"],
+ ["Tests de forme", "Fitness tests", "VMA, pompes, squats, gainage, souplesse : mesure tes progrès chaque mois", "Top aerobic speed, push-ups, squats, plank, flexibility: measure your progress every month", "#16A34A", () => ouvrirTests(null), "📋"],
+ ["Suivi du corps", "Body tracking", "Poids et mensurations, avec leur courbe", "Weight and measurements, with their chart", "#DB2777", () => ouvrirCorps(), "⚖️"],
+ ["Calculateurs", "Calculators", "Charge maximale (1RM), pourcentages de charge, allures de course", "One-rep max (1RM), load percentages, running paces", "#7C3AED", () => ouvrirCalculs(), "🧮"]]
+  .forEach(([f, e, df, de, c, fn, ic]) => { const b = bouton($("otListe"), L(f, e), L(df, de), c, fn, ic);
     if (df.includes("{n}")) addEventListener("DOMContentLoaded", () => b.querySelector("span").textContent = L(df, de).replace("{n}", Object.keys(EXERCICES).length)); });   // compté une fois tous les sports chargés (ils ajoutent leurs exercices)
 
 /* --- Matériel : 8 familles ; le besoin d'un exercice est lu dans son texte « muscles · matériel » (virgule = et, « ou » = au choix) --- */
