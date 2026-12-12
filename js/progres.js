@@ -194,6 +194,7 @@ function celebrer() {   // renvoie false si la séance est écourtée (moins de 
     .map(([v, t], k) => k === 1 && h[h.length - 1].e.length ? `<div style="--k:${k}"><button class="bilan-ex" data-hist="${h.length - 1}" aria-label="${L("Voir les exercices faits", "See the exercises done")}"><b data-v="${v}">0</b><span>${t} ›</span></button></div>` : `<div style="--k:${k}"><b data-v="${v}">0</b><span>${t}</span></div>`).join("");
   setTimeout(() => $("fBilan").querySelectorAll("b").forEach(b => compteur(b, +b.dataset.v)), 800);
   $("fTrophees").innerHTML = blocGain() + neufs.map((t, k) => `<div class="nouveau-trophee" style="--k:${k}">${medaille(t, "n")}<div><small>${L("Nouveau badge", "New badge")}</small><b>${L(t[1], t[2])}</b><span>${L(t[3], t[4])}</span></div></div>`).join("");
+  if (typeof animerGains === "function") animerGains($("fTrophees"));
   if (fc.n) $("fSub").textContent += " ❤️ " + L(`${Math.round(fc.somme / fc.n)} bpm en moyenne, ${fc.max} au maximum.`, `${Math.round(fc.somme / fc.n)} bpm on average, ${fc.max} max.`);
   $("fRessenti").innerHTML = blocRessenti() + blocProchaine() + blocAvis(); brancherRessenti(); brancherEffort(); brancherProchaine(); brancherAvis();
   $("fCharges").innerHTML = formCharges(); brancherCharges();

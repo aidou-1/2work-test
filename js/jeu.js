@@ -84,10 +84,30 @@ function blocGain() {
   const h = lireHist(), der = h[h.length - 1]; if (der && der.bx === undefined) { der.bx = bonusGym(der); stocker("historique", JSON.stringify(h)); }
   const av = h.slice(0, -1), A = niveauXp(xpTotal(av)), B = niveauXp(xpTotal(h)), l = lundiDe(), dA = defisSemaine(l, av), neufs = defisSemaine(l, h).filter((d, k) => d.ok && !dA[k].ok);
   if (B.n > A.n) setTimeout(() => { confettis(); [784, 1047, 1319, 1568].forEach((f, i) => bip(f, 200, .14, "triangle", i * .12)); }, 2200);
-  return `<div class="nouveau-trophee gain-xp"><svg class="perso-fete" viewBox="0 30 120 200" aria-hidden="true">${persoSvg(lireAvatar(), "feu", "victoire")}</svg><div><small>+${B.xp - A.xp} XP${der && der.bx ? L(` (dont +${der.bx} grâce à ton home gym)`, ` (+${der.bx} from your home gym)`) : ""}${B.n > A.n ? " · " + L("niveau supérieur !", "level up!") : ""}</small><b>${L("Niveau", "Level")} ${B.n} · ${B.nom}</b>${barreXp(B)}</div></div>`
+  return `<div class="nouveau-trophee gain-xp"><svg class="perso-fete" viewBox="0 30 120 200" aria-hidden="true">${persoSvg(lireAvatar(), "feu", "victoire")}</svg><div><small>+<span data-compte="0,${B.xp - A.xp}">0</span> XP${der && der.bx ? L(` (dont +${der.bx} grâce à ton home gym)`, ` (+${der.bx} from your home gym)`) : ""}${B.n > A.n ? " · " + L("niveau supérieur !", "level up!") : ""}</small><b>${L("Niveau", "Level")} <span data-compte="${A.n},${B.n}">${A.n}</span> · ${B.nom}</b>${barreXp(B).replace('class="vita-barre vb-xp"', `class="vita-barre vb-xp" data-barre="${A.pct},${B.pct},${B.n - A.n}"`)}<span class="gain-total">${fmt(B.xp)} XP ${L("au total", "in total")} · ${L("encore", "")} ${fmt(B.pour - B.dans)} XP ${L("pour le niveau", "to level")} ${B.n + 1}</span></div></div>`
     + ARTICLES.filter(x => -x[4] > A.n && -x[4] <= B.n).map(x => `<div class="nouveau-trophee"><b class="xp-rond ok">🎁</b><div><small>${L("Récompense de palier débloquée", "Milestone reward unlocked")}</small><b>${L(x[2], x[3])}</b><span>${L("À retrouver dans l’onglet Moi", "Find it in the Me tab")}</span></div></div>`).join("")
     + neufs.map(d => `<div class="nouveau-trophee"><b class="xp-rond ok">✓</b><div><small>${L("Défi de la semaine réussi · +50 XP", "Weekly challenge done · +50 XP")}</small><b>${L(d.fr, d.en)}</b></div></div>`).join("")
     + (typeof blocLigue === "function" ? blocLigue(av, h) : "");
+}
+
+// fin de séance : les gains se racontent (compteurs qui montent, barres qui se remplissent, tour complet et éclair à chaque niveau ou rang gagné)
+function animerGains(R) {
+  const calme = matchMedia("(prefers-reduced-motion: reduce)").matches, nb = n => n.toLocaleString(L("fr-FR", "en-GB"));
+  R.querySelectorAll("[data-compte]").forEach((el, k) => {
+    const [a, b] = el.dataset.compte.split(",").map(Number); if (calme || a === b) { el.textContent = nb(b); return; }
+    const t0 = performance.now() + 450 + k * 220, d = 1100;
+    const pas = t => { const p = Math.min(1, Math.max(0, (t - t0) / d)); el.textContent = nb(Math.round(a + (b - a) * (1 - Math.pow(1 - p, 3)))); if (p < 1) requestAnimationFrame(pas); else el.classList.add("compte-fini"); };
+    requestAnimationFrame(pas);
+  });
+  R.querySelectorAll("[data-barre]").forEach((el, k) => {
+    const [p0, p1, tours] = el.dataset.barre.split(",").map(Number), i = el.querySelector("i"); if (!i || calme) return;
+    const va = (w, d) => { i.style.transition = d ? `width ${d}ms cubic-bezier(.2,.8,.2,1)` : "none"; i.style.width = w + "%"; };
+    va(p0, 0);
+    setTimeout(function etape(n) {
+      if (n > 0) { va(100, 800); setTimeout(() => { el.classList.remove("eclair"); void el.offsetWidth; el.classList.add("eclair"); if (typeof bip === "function") bip(988, 140, .1, "triangle"); va(0, 0); requestAnimationFrame(() => requestAnimationFrame(() => etape(n - 1))); }, 820); }
+      else va(Math.max(p1, 2), 950);
+    }, 700 + k * 320, tours > 0 ? Math.min(3, tours) : 0);
+  });
 }
 
 /* --- Records personnels : séances, semaines, série, cœur, VMA, plus le meilleur de chaque test et les 3 plus lourdes charges (Mes progrès et Moi) --- */
