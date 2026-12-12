@@ -102,6 +102,73 @@ def sansCouture(im):
             if lg >= 25 and st[i, cv2.CC_STAT_AREA] <= 6 * lg:
                 im[lab == i] = ref[lab == i]
     return im
+# --- couleurs de la peau de référence (pour repérer la peau dans un calque et la passer à la teinte choisie) ---
+qc = lambda im: (im[..., 0].astype(np.int32) >> 3) * 1024 + (im[..., 1].astype(np.int32) >> 3) * 32 + (im[..., 2].astype(np.int32) >> 3)
+TEINTES = [np.array(Image.open(f).convert("RGBA")) for f in sorted(glob.glob(os.path.join(SRC, "peaux", "garcon-peau-*.png")))]
+GAMME = None; AFF = []
+if len(TEINTES) == 5:
+    # la peau = ce qui change dans les 4 teintes éloignées de la référence ; la teinte k = une transformation affine des couleurs de la référence
+    pe = ref[..., 3] > 220
+    for k in (0, 1, 3, 4): pe &= np.abs(TEINTES[k][..., :3].astype(np.int16) - ref[..., :3]).sum(-1) > 30
+    pe = cv2.morphologyEx(pe.astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)) > 0
+    X = np.c_[ref[pe][:, :3] / 255., np.ones(pe.sum())]
+    AFF = [np.linalg.lstsq(X, T[pe][:, :3] / 255., rcond=None)[0].T.round(4).tolist() for T in TEINTES]
+    c = np.bincount(qc(ref)[pe], minlength=32768); hors = (ref[..., 3] > 200) & ~(cv2.dilate(pe.astype(np.uint8), np.ones((9, 9), np.uint8)) > 0)
+    cn = np.bincount(qc(ref)[hors], minlength=32768); g = (c >= 3) & ~((cn > c) & (cn > 4))
+    from scipy.ndimage import binary_dilation
+    GAMME = binary_dilation(g.reshape(32, 32, 32), iterations=1).reshape(-1)
+    # gamme élargie (ombres et reflets de la peau) : n'est retenue que reliée à une zone de peau sûre
+    GAMME3 = binary_dilation(g.reshape(32, 32, 32), iterations=3).reshape(-1)
+    # la peau sûre d'un calque est près de la peau de la référence (jambes, bras, mains, cou) : pas sur un short ou un poignet de gant
+    PRES = cv2.dilate(pe.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (91, 91))) > 0
+COU = YP + int(.335 * (Y1 - YP))
+def cheveuxIris(im, iris=True):
+    """Cheveux (et sourcils) : brun foncé saturé dans la tête et les mèches qui en descendent ; iris : couleur dans le disque de chaque œil."""
+    hsv = cv2.cvtColor(im[..., :3], cv2.COLOR_RGB2HSV_FULL).astype(int); Hh, S, V = hsv[..., 0] * 360 // 256, hsv[..., 1] / 255, hsv[..., 2] / 255; op = im[..., 3] > 150
+    ir = np.zeros(op.shape, bool)
+    if iris:
+        scl = op & (V > .8) & (S < .18); scl[:YP + int(.17 * (Y1 - YP))] = False; scl[YP + int(.31 * (Y1 - YP)):] = False
+        n, lab, st, _ = cv2.connectedComponentsWithStats(scl.astype(np.uint8), 8)
+        yy, xx = np.ogrid[:op.shape[0], :op.shape[1]]
+        for i in sorted(range(1, n), key=lambda i: -st[i, 4])[:2]:
+            x, y, w, h = st[i, :4]; r = int(max(w, h) * .62)
+            ir |= ((xx - x - w // 2) ** 2 + (yy - y - h // 2) ** 2 < r * r) & ~scl & (S > .3) & (V > .1) & (V < .9) & ((Hh < 45) | (Hh > 340))
+        ir = cv2.morphologyEx(ir.astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)) > 0
+    ch = op & (S > .35) & (V < .62) & ((Hh < 40) | (Hh > 345)) & ~ir; ch[YP + int(.62 * (Y1 - YP)):] = False
+    ch = cv2.morphologyEx(ch.astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+    # seules les mèches reliées à la chevelure du haut de la tête comptent (pas les ombres du col)
+    n, lab, st, _ = cv2.connectedComponentsWithStats(ch, 8); garde = [i for i in range(1, n) if st[i, cv2.CC_STAT_TOP] < COU and st[i, 4] > 60]
+    ch = np.isin(lab, garde).astype(np.uint8); ch = cv2.morphologyEx(ch, cv2.MORPH_CLOSE, np.ones((7, 7), np.uint8)) > 0
+    return ch & op, ir
+def peauDe(im, ch, ir):
+    """Peau visible dans une image à la teinte de référence : couleurs sûres de la peau (sans les semelles ni les petits îlots), étendues aux ombres
+    et reflets qui les touchent ; dans la tête, tout ce qui a une couleur chair et n'est ni cheveux ni iris (visage, oreilles, cou)."""
+    if GAMME is None: return np.zeros(im.shape[:2], bool)
+    op = im[..., 3] > 100; bas = YP + int(.9 * (Y1 - YP)); q = qc(im)
+    hsv = cv2.cvtColor(im[..., :3], cv2.COLOR_RGB2HSV_FULL).astype(int); Hh, S, V = hsv[..., 0] * 360 // 256, hsv[..., 1] / 255, hsv[..., 2] / 255
+    p = GAMME[q] & op & ~ch & PRES & (S > .25); p[bas:] = False
+    p = cv2.morphologyEx(p.astype(np.uint8), cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
+    n, lab, st, _ = cv2.connectedComponentsWithStats(p, 8); sur = np.isin(lab, [i for i in range(1, n) if st[i, 4] >= 150])
+    # ombres et reflets de peau : teinte orangée peu saturée (pas le rouge d'un short, ni l'or d'une couronne, ni un t-shirt orange vif)
+    tonP = (Hh >= 10) & (Hh <= 42) & (S > .18) & (S < .7) & (V > .45)
+    large = GAMME3[q] & tonP & op & ~ch & ~ir; large[bas:] = False
+    n, lab, st, _ = cv2.connectedComponentsWithStats(large.astype(np.uint8), 8); p = np.isin(lab, np.unique(lab[sur])[1:]) | sur
+    chair = (((Hh <= 45) | (Hh >= 340)) & (S > .1) & (S < .7) & (V > .35)) & op & ~ch & ~ir; chair[COU:] = False
+    return p | chair
+def ecrireCalque(idf, im, m, drap=None):
+    """im, m, drap (peau, iris, cheveux) à la taille de la référence → patch WebP + masque PNG recadrés (drapeaux : 0 dans R, G ou B)."""
+    im_c, m_c = cadre(im), cadre(m); yy, xx = np.where(m_c > 8)
+    if not len(xx): print("  ! aucun changement :", idf); return None
+    x, y, x2, y2 = xx.min(), yy.min(), xx.max() + 1, yy.max() + 1
+    patch = im_c[y:y2, x:x2].copy(); patch[..., 3] = (patch[..., 3].astype(np.uint16) * m_c[y:y2, x:x2] // 255).astype(np.uint8)
+    masque = np.full((y2 - y, x2 - x, 4), 255, np.uint8); masque[..., 3] = m_c[y:y2, x:x2]
+    if drap is not None:
+        for k in range(3): masque[..., k] = np.where(cadre(drap[k].astype(np.uint8) * 255)[y:y2, x:x2] > 127, 0, 255)
+    sauve(patch, os.path.join(OUT, "calques", idf + ".webp")); sauve(masque, os.path.join(OUT, "calques", idf + "-m.png"))
+    M["calques"][idf] = {"r": [int(x), int(y), int(x2 - x), int(y2 - y)], "p": f"img/moi/calques/{idf}.webp", "m": f"img/moi/calques/{idf}-m.png"}
+    print("  calque", idf, M["calques"][idf]["r"]); return im_c
+def drapeaux(im):
+    ch, ir = cheveuxIris(im); return [peauDe(im, ch, ir), ir, ch]
 # ordre de superposition : chaussures, bas, haut, accessoires
 for cat in ["chaussures", "bas", "hauts", "accessoires"]:
     for f in sorted(glob.glob(os.path.join(SRC, cat, "*.png"))):
@@ -113,13 +180,8 @@ for cat in ["chaussures", "bas", "hauts", "accessoires"]:
         im[semi & ~opaque, 3] = 0
         im = sansCouture(im)
         m = masqueVetement(im, cat)
-        im_c, m_c = cadre(im), cadre(m)
-        yy, xx = np.where(m_c > 8)
-        if not len(xx): print("  ! aucun changement :", f); continue
-        x, y, x2, y2 = xx.min(), yy.min(), xx.max() + 1, yy.max() + 1
-        patch = im_c[y:y2, x:x2].copy(); patch[..., 3] = (patch[..., 3].astype(np.uint16) * m_c[y:y2, x:x2] // 255).astype(np.uint8)
-        masque = np.zeros((y2 - y, x2 - x, 4), np.uint8); masque[..., :3] = 255; masque[..., 3] = m_c[y:y2, x:x2]
-        sauve(patch, os.path.join(OUT, "calques", idf + ".webp")); sauve(masque, os.path.join(OUT, "calques", idf + "-m.png"))
+        im_c = ecrireCalque(idf, im, m, drapeaux(im))
+        if im_c is None: continue
         # aperçu de boutique : le personnage qui porte la pièce, cadré sur elle (carré 320 px, transparent hors de l'image)
         h = {"hauts": (237, 383), "bas": (448, 400), "chaussures": (578, 322), "accessoires": (-21, 692)}[cat]
         car = np.zeros((h[1], h[1], 4), np.uint8); x0 = W_PERSO // 2 - h[1] // 2
@@ -127,23 +189,56 @@ for cat in ["chaussures", "bas", "hauts", "accessoires"]:
         car[sy.start - h[0]:sy.stop - h[0], sx.start - x0:sx.stop - x0] = im_c[sy, sx]
         sauve(cv2.resize(car, (320, 320), interpolation=cv2.INTER_AREA), os.path.join(OUT, "apercus", idf + ".webp"))
         M["images"][f"apercus/{idf}"] = f"img/moi/apercus/{idf}.webp"
-        M["calques"][idf] = {"r": [int(x), int(y), int(x2 - x), int(y2 - y)], "p": f"img/moi/calques/{idf}.webp", "m": f"img/moi/calques/{idf}-m.png"}
-        print("  calque", idf, M["calques"][idf]["r"])
-# personnage fille (même corps que le garçon au pixel près) : un calque « _fille » = toute la tête au-dessus du cou, plus les cheveux qui tombent sur les épaules
-for f in glob.glob(os.path.join(SRC, "perso", "fille*.png"))[:1]:
-    im = np.array(Image.open(f).convert("RGBA"))
-    if im.shape == ref.shape:
-        COU = YP + int(.335 * (Y1 - YP)); sil = ((im[..., 3] > 0) | (ref[..., 3] > 0)).astype(np.uint8) * 255
-        m = np.zeros(ref.shape[:2], np.uint8); m[:COU] = sil[:COU]
-        dif = ((np.abs(im[..., :3].astype(np.int16) - ref[..., :3]).sum(-1) > 40) | (np.abs(im[..., 3].astype(np.int16) - ref[..., 3]) > 40)).astype(np.uint8) * 255
-        dif[:COU] = 0; dif[YP + int(.62 * (Y1 - YP)):] = 0
-        dif = cv2.morphologyEx(cv2.morphologyEx(dif, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8)), cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
-        m = cv2.GaussianBlur(np.maximum(m, dif), (0, 0), 1.2)
-        im_c, m_c = cadre(im), cadre(m); yy, xx = np.where(m_c > 8); x, y, x2, y2 = xx.min(), yy.min(), xx.max() + 1, yy.max() + 1
-        patch = im_c[y:y2, x:x2].copy(); patch[..., 3] = (patch[..., 3].astype(np.uint16) * m_c[y:y2, x:x2] // 255).astype(np.uint8)
-        masque = np.zeros((y2 - y, x2 - x, 4), np.uint8); masque[..., :3] = 255; masque[..., 3] = m_c[y:y2, x:x2]
-        sauve(patch, os.path.join(OUT, "calques", "_fille.webp")); sauve(masque, os.path.join(OUT, "calques", "_fille-m.png"))
-        M["calques"]["_fille"] = {"r": [int(x), int(y), int(x2 - x), int(y2 - y)], "p": "img/moi/calques/_fille.webp", "m": "img/moi/calques/_fille-m.png"}; print("  calque _fille", M["calques"]["_fille"]["r"])
+# --- apparence 3D : bases par teinte de peau, têtes de fille par teinte, coiffures, accessoires de la fille ---
+FIL = glob.glob(os.path.join(SRC, "perso", "fille*.png")); FIL = np.array(Image.open(FIL[0]).convert("RGBA")) if FIL else None
+def tete(im, dessous, ch):
+    """Toute la tête au-dessus du cou, plus ce qui diffère de « dessous » plus bas (cheveux sur les épaules)."""
+    # tout ce qui reste du personnage du dessous (même ses bords fondus) est effacé ; l'image du dessus compte à partir d'une opacité nette
+    sil = cv2.dilate(((im[..., 3] > 40) | (dessous[..., 3] > 0)).astype(np.uint8) * 255, np.ones((5, 5), np.uint8)); m = np.zeros(ref.shape[:2], np.uint8); m[:COU] = sil[:COU]
+    dif = ((np.abs(im[..., :3].astype(np.int16) - dessous[..., :3]).sum(-1) > 40) | (np.abs(im[..., 3].astype(np.int16) - dessous[..., 3]) > 40)).astype(np.uint8) * 255
+    dif[:COU] = 0; dif[YP + int(.62 * (Y1 - YP)):] = 0
+    # sous le cou, seuls les cheveux comptent (GPT redessine un peu les mains et les bras d'une image à l'autre)
+    dif &= cv2.dilate(ch.astype(np.uint8) * 255, np.ones((9, 9), np.uint8))
+    dif = cv2.morphologyEx(cv2.morphologyEx(dif, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8)), cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
+    return cv2.GaussianBlur(np.maximum(m, dif), (0, 0), 1.2)
+if len(TEINTES) == 5:
+    chG, irG = cheveuxIris(ref)
+    M["perso"]["bases"] = []
+    for k, T in enumerate(TEINTES):
+        sauve(cadre(T), os.path.join(OUT, "perso", f"base-{k}.webp")); M["perso"]["bases"].append(f"img/moi/perso/base-{k}.webp")
+    # drapeaux de la base (mêmes pour les 5 teintes : images alignées au pixel près) : iris en G, cheveux en B
+    fb = np.full(ref.shape[:2] + (4,), 255, np.uint8); fb[irG, 1] = 0; fb[chG, 2] = 0; sauve(cadre(fb), os.path.join(OUT, "perso", "base-f.png"))
+    M["perso"]["f"] = "img/moi/perso/base-f.png"; M["perso"]["aff"] = AFF
+    if FIL is not None:
+        chF, irF = cheveuxIris(FIL); vide = np.zeros(chF.shape, bool)
+        TF = [np.array(Image.open(f).convert("RGBA")) for f in sorted(glob.glob(os.path.join(SRC, "peaux", "fille-peau-*.png")))]
+        for k, T in enumerate(TF if len(TF) == 5 else []):
+            ecrireCalque(f"_fille{k}", T, tete(T, TEINTES[k], chF), [vide, irF, chF])
+for g, R0 in [("garcon", ref), ("fille", FIL)]:
+    if R0 is None: continue
+    chR, _ = cheveuxIris(R0, False)
+    for f in sorted(glob.glob(os.path.join(SRC, "cheveux", g + "-*.png"))):
+        c = os.path.splitext(os.path.basename(f))[0].split("-", 1)[1]; im = np.array(Image.open(f).convert("RGBA"))
+        if im.shape != ref.shape: print("  ! taille différente, ignoré :", f); continue
+        # la coiffure : ce qui change par rapport à la référence de ce personnage (cheveux ajoutés ou retirés), dans la tête et les épaules
+        d = ((np.abs(im[..., :3].astype(np.int16) - R0[..., :3]).sum(-1) > 25) | (np.abs(im[..., 3].astype(np.int16) - R0[..., 3]) > 40)).astype(np.uint8) * 255
+        d[YP + int(.62 * (Y1 - YP)):] = 0
+        ch, _ = cheveuxIris(im, False)
+        # sous le cou, seuls les cheveux ajoutés ou retirés comptent (pas les mains redessinées)
+        d[COU:] &= cv2.dilate((ch | chR).astype(np.uint8) * 255, np.ones((15, 15), np.uint8))[COU:]
+        d = cv2.morphologyEx(cv2.morphologyEx(d, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8)), cv2.MORPH_CLOSE, np.ones((15, 15), np.uint8))
+        n, lab, st, _ = cv2.connectedComponentsWithStats(d, 8); d = np.isin(lab, [i for i in range(1, n) if st[i, 4] >= 1500]).astype(np.uint8) * 255
+        d = np.maximum(d, (cv2.dilate(chR.astype(np.uint8) * 255, np.ones((7, 7), np.uint8)) & ((im[..., 3] < 60) * 255).astype(np.uint8)))
+        ecrireCalque(f"h_{g}_{c}", im, cv2.GaussianBlur(d, (0, 0), 1.5), drapeaux(im))
+if FIL is not None:
+    # accessoires de tête de la fille : même découpage que ceux du garçon, mais par rapport à la fille de référence
+    ref_g, ref = ref, FIL
+    for f in sorted(glob.glob(os.path.join(SRC, "fille", "accessoires", "*.png"))):
+        idf = "f_" + os.path.splitext(os.path.basename(f))[0]; im = np.array(Image.open(f).convert("RGBA"))
+        if im.shape != ref.shape: continue
+        semi = (im[..., 3] > 0) & (im[..., 3] < 200); opaque = cv2.dilate((im[..., 3] >= 200).astype(np.uint8), np.ones((5, 5), np.uint8)) > 0; im[semi & ~opaque, 3] = 0
+        im = sansCouture(im); ecrireCalque(idf, im, masqueVetement(im, "accessoires"), drapeaux(im))
+    ref = ref_g
 TAILLES = {"murs": (1200, None), "sols": (1200, None), "objets": (512, 512), "badges": (360, 360), "emblemes_ligue": (420, 420), "auras": (700, None), "titres": (900, None),
            # univers du jeu (îles, créatures, coffres, quêtes, ligues, village, fonds, maîtrise)
            "iles": (1200, None), "creatures": (640, None), "coffres": (520, None), "quetes": (200, None), "ligues": (1200, None), "village": (1200, None), "fonds": (1000, None), "maitrise": (420, None)}
@@ -160,6 +255,7 @@ for cat, (w, _) in TAILLES.items():
 # version dans l'adresse (empreinte du fichier) : une image refaite sous le même nom est rechargée, l'ancienne reste servie hors ligne sinon
 ver = lambda c: c + "?v=" + hashlib.md5(open(os.path.join(RACINE, c), "rb").read()).hexdigest()[:8]
 M["perso"]["base"] = ver(M["perso"]["base"])
+if "bases" in M["perso"]: M["perso"]["bases"] = [ver(b) for b in M["perso"]["bases"]]; M["perso"]["f"] = ver(M["perso"]["f"])
 for L in M["calques"].values(): L["p"], L["m"] = ver(L["p"]), ver(L["m"])
 M["images"] = {k: ver(v) for k, v in M["images"].items()}
 with open(os.path.join(RACINE, "js", "images-moi.js"), "w", encoding="utf-8") as fh:
