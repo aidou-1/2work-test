@@ -652,13 +652,13 @@ function appliquerTheme() {
 [["thClair", "clair"], ["thSombre", "sombre"], ["thAuto", "auto"]].forEach(([id, t]) => $(id).onclick = () => { theme = t; stocker("theme", t); appliquerTheme(); });
 sombreSys.addEventListener && sombreSys.addEventListener("change", () => theme === "auto" && appliquerTheme());
 appliquerTheme();
-// style de l'appli (Titane par défaut, Fonderie, Atelier papier, Socle) et style du minuteur ; appliqués aussi avant l'affichage (index.html)
-// les styles retirés (Verre liquide, Classique) passent à Titane
+// style de l'appli (Socle par défaut, Titane, Fonderie, Atelier papier) et style du minuteur ; appliqués aussi avant l'affichage (index.html)
+// les styles retirés (Verre liquide, Classique) passent au style par défaut
 const choixRg = (id, cle, attr, def, data) => { const maj = () => { let v = def; try { v = localStorage.getItem(cle) || def; } catch (e) {} v === def && attr === "minuteur" || v === "actuel" ? delete document.documentElement.dataset[attr] : document.documentElement.dataset[attr] = v;
     $(id).querySelectorAll(`[data-${data}]`).forEach(b => b.setAttribute("aria-pressed", b.dataset[data] === v)); };
   $(id).onclick = e => { const b = e.target.closest(`[data-${data}]`); if (b) { stocker(cle, b.dataset[data]); maj(); if (cle === "minuteur") delete $("time").dataset.v; else { appliquerTheme(); if (!enSocle()) { volFin(); window.volLiberer?.(); } } } }; maj(); };
-try { if (["liquide", "actuel"].includes(localStorage.getItem("style"))) stocker("style", "titane"); } catch (e) {}
-choixRg("rgStyle", "style", "style", "titane", "st");
+try { if (["liquide", "actuel"].includes(localStorage.getItem("style"))) stocker("style", "socle"); } catch (e) {}
+choixRg("rgStyle", "style", "style", "socle", "st");
 // effet verre : activé par défaut, appliqué aussi avant l'affichage (index.html)
 const majVerre = () => { const v = "verre" in document.documentElement.dataset; $("verreBtn").textContent = T(v ? "Activé" : "Coupé"); $("verreBtn").setAttribute("aria-pressed", v); };
 $("verreBtn").onclick = () => { const v = !("verre" in document.documentElement.dataset); v ? document.documentElement.dataset.verre = "" : delete document.documentElement.dataset.verre; stocker("verre", v ? "1" : "0"); majVerre(); };
