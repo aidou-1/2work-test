@@ -48,7 +48,7 @@ const COUPES = [["Classique", "Classic"], ["Rasé", "Buzz cut"], ["Crête", "Spi
 
 /* --- Dessin : la tête (partagée avec la carte de vitalité), le corps et sa tenue, puis la pièce --- */
 function tetePerso(a, e = "forme") {   // → [cheveux de derrière, visage et cheveux de devant]
-  const p = PEAUX[a.peau] || PEAUX[1], c = CHEVEUX[a.chev] || CHEVEUX[1], f = a.g === "f", lon = +a.lon || 0, k = +a.coupe || 0;
+  const p = PEAUX[a.peau] || PEAUX[1], c = CHEVEUX[a.chev] || CHEVEUX[1], f = a.g === "f", lon = lonDe(a), k = +a.coupe || 0;
   const dos = (k === 4 ? `<circle cx="60" cy="46" r="37" fill="${c}"/>` : "") + (lon === 2 ? `<path d="M30 52C26 20 94 20 90 52c0 22 6 40 2 62H28c-4-22 2-40 2-62z" fill="${c}"/>` : lon === 1 ? `<path d="M31 52C27 22 93 22 89 52c0 12 3 22 1 32H30c-2-10 1-20 1-32z" fill="${c}"/>` : "");
   const yeux = e === "plat" ? `<path d="M46 60h10M64 60h10" stroke="#2B1D14" stroke-width="2.6" stroke-linecap="round"/>` : `<circle cx="51" cy="60" r="3.2" fill="#2B1D14"/><circle cx="69" cy="60" r="3.2" fill="#2B1D14"/>${f ? `<path d="M45 55l-3-2M75 55l3-2" stroke="#2B1D14" stroke-width="1.6" stroke-linecap="round"/>` : ""}`;
   const bouche = e === "plat" ? "M53 76q7-4 14 0" : e === "baisse" ? "M54 75h12" : e === "feu" ? "M50 72q10 11 20 0z" : "M52 73q8 7 16 0";
@@ -83,7 +83,11 @@ const chargeImg = src => IMG_CACHE[src] || (IMG_CACHE[src] = new Promise((ok, ko
 const YEUX = ["#6B3F1D", "#9A6B2F", "#3E8E5A", "#3B82C4", "#7C8A99"];
 // coiffure 3D d'après les réglages du dessin (longueur et coupe) ; chaque personnage a sa coiffure de référence, déjà dans son image
 // crête, chignon et afro existent en trois longueurs (la longueur moyenne du chignon et de l'afro, et la crête courte, sont les images d'origine)
-const coiffure3d = a => { const lon = +a.lon || 0, c = [, "rase", "crete", "chignon", "afro"][+a.coupe || 0];
+// longueur de cheveux : choisie, sinon mi-longs pour la fille (sa coiffure de base) et courts pour le garçon
+const lonDe = a => a.lon != null ? +a.lon || 0 : a.g === "f" ? 1 : 0;
+// une fille enregistrée en « courts » avant que cette longueur existe vraiment pour elle retrouve sa coiffure mi-longue (une seule fois)
+try { const av = lireProfil().avatar; if (av?.g === "f" && !av.lonV) ecrireProfil("avatar", { ...av, lon: +av.lon || 1, lonV: 1 }); } catch (e) {}
+const coiffure3d = a => { const lon = lonDe(a), c = [, "rase", "crete", "chignon", "afro"][+a.coupe || 0];
   if (!c) return ["courts", "milongs", "longs"][lon]; if (c === "rase") return c;
   const v = c + ({ crete: ["", "-milongs", "-longs"], chignon: ["-courts", "", "-longs"], afro: ["-courts", "", "-longs"] }[c][lon]);
   return IM3.calques[`h_${a.g === "f" ? "fille" : "garcon"}_${v}`] ? v : c; };
@@ -285,7 +289,7 @@ function ouvrirMoi() {
     ${moiVue === "decor" && B.obj.length ? `<p class="sh-aide moi-glisse">✋ ${L("Fais glisser les objets pour les placer où tu veux.", "Drag the items to place them wherever you like.")} <button class="lien" data-raz="1">${L("Tout remettre en place", "Reset positions")}</button></p>` : ""}</div>
     <div class="moi-onglets" role="group" aria-label="${L("Rayons", "Sections")}" style="--i:${vues.findIndex(v => v[0] === moiVue)}"><span class="goutte" aria-hidden="true"></span>${vues.map(([k, f, e]) => `<button data-vue="${k}" aria-pressed="${moiVue === k}">${L(f, e)}</button>`).join("")}</div>
     ${moiVue === "apparence" ? `<div class="carnet avatar-choix">${choix("ag", [["Garçon", "Boy"], ["Fille", "Girl"]], a.g === "f" ? 1 : 0)}<span class="champ-titre">${L("Peau", "Skin")}</span><div class="pastilles-choix">${rond("ap", PEAUX, a.peau)}</div><span class="champ-titre">${L("Couleur des cheveux", "Hair colour")}</span><div class="pastilles-choix">${rond("ac", CHEVEUX, a.chev)}</div>${perso3d(a) ? `<span class="champ-titre">${L("Couleur des yeux", "Eye colour")}</span><div class="pastilles-choix">${rond("ay", YEUX, +a.yeux || 0)}</div>` : ""}
-        <span class="champ-titre">${L("Longueur", "Length")}</span>${choix("al", [["Courts", "Short"], ["Mi-longs", "Medium"], ["Longs", "Long"]], +a.lon || 0)}<span class="champ-titre">${L("Coiffure", "Hairstyle")}</span>${choix("ak", COUPES, +a.coupe || 0)}${!perso3d(a) || Object.keys(IM3.calques).some(k => k.startsWith("P_")) ? `<span class="champ-titre">${L("Pose", "Pose")}</span>${choix("ao", NOMS_POSES.map(n => n.slice(1)), Math.max(0, NOMS_POSES.findIndex(n => n[0] === (a.pose || "auto"))))}` : ""}<p class="sh-aide">${L("L’apparence est gratuite. L’expression du visage suit ta vitalité : entraîne-toi pour garder le sourire.", "Looks are free. The facial expression follows your vitality: train to keep the smile.")}</p></div>`
+        <span class="champ-titre">${L("Longueur", "Length")}</span>${choix("al", [["Courts", "Short"], ["Mi-longs", "Medium"], ["Longs", "Long"]], lonDe(a))}<span class="champ-titre">${L("Coiffure", "Hairstyle")}</span>${choix("ak", COUPES, +a.coupe || 0)}${!perso3d(a) || Object.keys(IM3.calques).some(k => k.startsWith("P_")) ? `<span class="champ-titre">${L("Pose", "Pose")}</span>${choix("ao", NOMS_POSES.map(n => n.slice(1)), Math.max(0, NOMS_POSES.findIndex(n => n[0] === (a.pose || "auto"))))}` : ""}<p class="sh-aide">${L("L’apparence est gratuite. L’expression du visage suit ta vitalité : entraîne-toi pour garder le sourire.", "Looks are free. The facial expression follows your vitality: train to keep the smile.")}</p></div>`
       : (vis => (cat => `<div class="moi-cats" role="group" aria-label="${L("Catégories", "Categories")}">${FAMILLES[moiVue].map(([f, fr, en]) => `<button data-cat="${f}" aria-pressed="${f === cat}">${L(fr, en)}<small>${vis(f).filter(x => possede(x[0], B)).length}/${vis(f).length}</small></button>`).join("")}</div>
       <div class="articles">${vis(cat).map(carte).join("")}</div>`)(moiCat[moiVue] || FAMILLES[moiVue][0][0]))(f => ARTICLES.filter(x => x[1] === f && (typeof articleVisible !== "function" || articleVisible(x, B)))) + `<p class="sh-aide">${L("Un appui pour essayer, un second pour acheter. Tes XP dépensés ne font jamais baisser ton niveau. 🔒 = récompense de niveau, 🏆 = exploit, île ou ligue à atteindre. Les ◆ gagnés sur l’île de la saison s’ajoutent à ton solde.", "Tap once to try, again to buy. Spending XP never lowers your level. 🔒 = level reward, 🏆 = feat, isle or league to reach. The ◆ won on the season’s isle add to your balance.")}</p>`}
     ${essai && article(essai) ? (x => `<div class="moi-barre"><span aria-live="polite">${L("Essayage", "Trying on")}<b>${L(x[2], x[3])}</b></span><button class="toggle contour" data-annule="1">${L("Retirer", "Remove")}</button>${x[4] > 0 ? `<button class="toggle" data-art="${x[0]}"${pts < x[4] ? " disabled" : ""}>${pts < x[4] ? L("Il manque", "Need") + " ◆ " + (x[4] - pts) : L("Acheter", "Buy") + " ◆ " + x[4]}</button>` : `<small>${x[4] === "x" ? "🏆 " + L(...EXPLOITS[x[0]]) : "🔒 " + L("Niveau", "Level") + " " + -x[4]}</small>`}</div>`)(article(essai)) : ""}
@@ -321,7 +325,8 @@ $("moiCorps").addEventListener("click", ev => {
   if (d.partage) return partagerPerso();
   if (d.raz) { B.pos = {}; B.p3 = {}; stocker("boutique", JSON.stringify(B)); return fin(); }
   const reg = [["ag", "g", v => +v ? "f" : "g"], ["ap", "peau", Number], ["ac", "chev", Number], ["al", "lon", Number], ["ak", "coupe", Number], ["ay", "yeux", Number], ["ao", "pose", v => NOMS_POSES[v][0]]].find(([k]) => d[k] !== undefined);
-  if (reg) { ecrireProfil("avatar", { ...a, [reg[1]]: reg[2](d[reg[0]]) }); return fin(); }
+  // changer de personnage remet la longueur de cheveux de base (mi-longs pour la fille, courts pour le garçon)
+  if (reg) { const v = reg[2](d[reg[0]]); ecrireProfil("avatar", { ...a, [reg[1]]: v, ...(reg[1] === "g" && v !== a.g ? { lon: v === "f" ? 1 : 0, lonV: 1 } : {}) }); return fin(); }
   if (!d.art) return; const id = d.art, x = article(id);
   if (possede(id, B)) { essai = ""; mettre(id, a, B); ecrireProfil("avatar", a); stocker("boutique", JSON.stringify(B)); return fin(); }
   if (essai !== id) { essai = id; return fin(); }   // premier appui : essayage
