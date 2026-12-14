@@ -131,7 +131,7 @@ function ouvrirExpress(direct, pre = {}) {   // direct : séance composée tout 
    Avatar simple réglable dans le profil (« avatar » : genre, peau, couleur et longueur des cheveux). Sa vitalité (0 à 100) suit l'activité :
    chaque séance d'au moins 5 minutes rapporte 26 points, qui fondent de 22 % par jour. En feu à 80, à plat sous 20. */
 const PEAUX = ["#FBD9C0", "#F1C09A", "#D99B6C", "#A9683F", "#6E4226"], CHEVEUX = ["#1F1611", "#5A3A22", "#A8632B", "#E3B55B", "#C2410C", "#9CA3AF"];
-const lireAvatar = () => ({ g: "g", peau: 1, chev: 1, lon: 0, ...lireProfil().avatar });
+const lireAvatar = () => ({ g: "g", peau: 1, chev: 1, ...lireProfil().avatar });   // longueur absente : celle de base du personnage (lonDe)
 function vitalite(h = lireHist(), auj = new Date(jourCle())) {
   return Math.min(100, Math.round(h.reduce((v, x) => { const d = Math.round((auj - new Date(x.j)) / 864e5); return d >= 0 && d < 14 ? v + 26 * Math.min(1, x.s / 300) * Math.pow(.78, d) : v; }, 0)));
 }
