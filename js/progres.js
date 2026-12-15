@@ -309,8 +309,8 @@ function vueFavoris() {
   vue("choicesF", "favoris", L("Mes séances", "My workouts"), L("Tes séances créées ou enregistrées, prêtes à lancer.", "Your created or saved workouts, ready to go."));
 }
 majFavoris();
-bouton($("choicesP"), "Mes séances enregistrées", "Tes séances créées ou modifiées, prêtes à lancer", "#DB2777", () => vueFavoris());
-bouton($("choicesP"), "Planifier ma séance", "Choisis tes exercices, règle durées et repos, enregistre ta séance", "#E11D48", () => creerSeance());
+bouton($("choicesP"), "Mes séances enregistrées", "Tes séances créées ou modifiées, prêtes à lancer", "#DB2777", () => vueFavoris(), "💾");
+bouton($("choicesP"), "Planifier ma séance", "Choisis tes exercices, règle durées et repos, enregistre ta séance", "#E11D48", () => creerSeance(), "📝");
 $("choicesP").prepend($("choicesP").children[$("choicesP").children.length - 2]); $("choicesP").prepend($("choicesP").lastChild);
 
 /* --- Programmes de 4 semaines : une séance par jour, périodisée comme un vrai plan d'entraînement ---

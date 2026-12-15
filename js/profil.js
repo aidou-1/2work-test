@@ -232,7 +232,7 @@ function majSemaine() {   // carte « Aujourd'hui » du menu et salutation
     Z.innerHTML = `<button class="sc-corps" id="scOuvrir" style="--c:${x ? x.s.c : "#64748B"}"><span class="sc-ico">${x ? (fait ? "✅" : "🎯") : "🌙"}</span><span><strong>${x ? (fait ? L("Séance du jour faite !", "Today’s workout done!") : L("Aujourd’hui", "Today") + " · " + x.s.t) : L("Aujourd’hui : repos", "Today: rest")}</strong><small>${x ? x.s.s : L("Prochaine séance", "Next workout") + " " + JOURS_LONGS()[pro.j] + " : " + pro.s.t}</small></span></button>${x && !fait ? `<button class="sc-go" id="scGo" aria-label="${L("Lancer", "Start")}">${ico("lecture")}</button>` : ""}`;
     if ($("scGo")) $("scGo").onclick = e => { e.stopPropagation(); x.s.go(); }; }
   // proposition du jour : récupération si la fatigue monte, sinon programme en cours, planning, ou séance d'après les derniers jours ; avec clubs ou programme, elle vient de Ma semaine
-  const D = !fait && !modeComplet() && seanceDuJour(x);
+  const D = !fait && (!modeComplet() || !lireHist().length) && seanceDuJour(x);
   if (D) { Z.innerHTML = `<button class="sc-corps" id="scOuvrir" style="--c:${D.c}"><span class="sc-ico">${D.ico || "🎯"}</span><span><strong>${L("Aujourd’hui", "Today")} · ${D.t}</strong><small>${D.r ? D.r + (D.d ? ` · ${D.d} min` : "") : D.s}</small></span></button><button class="sc-go" id="scGo" aria-label="${L("Lancer", "Start")}">${ico("lecture")}</button>`; $("scGo").onclick = e => { e.stopPropagation(); lancerDuJour(x, D); }; }
   $("scOuvrir").onclick = () => ouvrirPlanning("menu");
   if (x && !fait) {   // plan B : une version courte plutôt que rien, et le lieu prévu pour rappel
