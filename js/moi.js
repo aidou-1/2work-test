@@ -73,9 +73,14 @@ function alias3d(id) {
   const k = ((+s[1] - 1) % 6 + 6) % 6; return [id, (typeof MONDES !== "undefined" ? MONDES[k][0] : "") + "_" + s[2], "S" + (k + 1) + "_" + s[2]];
 }
 const calque3d = id => id && alias3d(id).find(i => IM3.calques[i]);
-const imageMoi = (cat, id) => { const i = alias3d(id).find(i => IM3.images[cat + "/" + i] || (cat === "calque" && IM3.calques[i])); return i ? IM3.images[cat + "/" + i] || IM3.calques[i].p : null; };
+// hors ligne : seules les images déjà gardées par le téléphone sont proposées ; les autres laissent la place au dessin (pas d'image vide)
+let MOI_GARDEES = null;
+const majGardees = () => { try { if (self.caches) caches.open("2work-moi").then(c => c.keys()).then(k => { MOI_GARDEES = new Set(k.map(r => r.url)); }).catch(() => {}); } catch (e) {} };
+majGardees(); addEventListener("offline", majGardees);
+const horsLigneSans = u => !navigator.onLine && MOI_GARDEES && !MOI_GARDEES.has(new URL(u, location.href).href);
+const imageMoi = (cat, id) => { const i = alias3d(id).find(i => IM3.images[cat + "/" + i] || (cat === "calque" && IM3.calques[i])), u = i && (IM3.images[cat + "/" + i] || IM3.calques[i].p); return u && !horsLigneSans(u) ? u : null; };
 // toujours en 3D : l'ancien réglage « rendu » reste enregistré mais n'est plus lu ; le dessin ne sert qu'en secours, si les images manquent
-const perso3d = a => !!IM3.perso && (a.g !== "f" || [0, 1, 2, 3, 4].some(k => IM3.calques["_fille" + k]));
+const perso3d = a => !!IM3.perso && !horsLigneSans(IM3.perso.base) && (a.g !== "f" || [0, 1, 2, 3, 4].some(k => IM3.calques["_fille" + k]));   // hors ligne sans le corps gardé : le dessin
 const IMG_CACHE = {}, P3D = {}, P3P = {}, P3B = {};   // P3B : fichier de chaque tenue assemblée (la page n'a pas le droit de relire une adresse blob: avec fetch)
 // une image qui n'a pas pu se charger (hors ligne) est redemandée la fois suivante
 const chargeImg = src => IMG_CACHE[src] || (IMG_CACHE[src] = new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = e => { delete IMG_CACHE[src]; ko(e); }; i.src = src; }));

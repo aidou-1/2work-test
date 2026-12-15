@@ -219,7 +219,7 @@ function majSemaine() {   // carte « Aujourd'hui » du menu et salutation
     if ($("scGo")) $("scGo").onclick = e => { e.stopPropagation(); x.s.go(); }; }
   // proposition du jour : récupération si la fatigue monte, sinon programme en cours, planning, ou séance d'après les derniers jours ; avec clubs ou programme, elle vient de Ma semaine
   const D = !fait && !modeComplet() && seanceDuJour(x);
-  if (D) { Z.innerHTML = `<button class="sc-corps" id="scOuvrir" style="--c:${D.c}"><span class="sc-ico">${D.ico || "🎯"}</span><span><strong>${L("Aujourd’hui", "Today")} · ${D.t}</strong><small>${D.r || D.s}</small></span></button><button class="sc-go" id="scGo" aria-label="${L("Lancer", "Start")}">${ico("lecture")}</button>`; $("scGo").onclick = e => { e.stopPropagation(); D.go(); }; }
+  if (D) { Z.innerHTML = `<button class="sc-corps" id="scOuvrir" style="--c:${D.c}"><span class="sc-ico">${D.ico || "🎯"}</span><span><strong>${L("Aujourd’hui", "Today")} · ${D.t}</strong><small>${D.r ? D.r + (D.d ? ` · ${D.d} min` : "") : D.s}</small></span></button><button class="sc-go" id="scGo" aria-label="${L("Lancer", "Start")}">${ico("lecture")}</button>`; $("scGo").onclick = e => { e.stopPropagation(); D.go(); }; }
   $("scOuvrir").onclick = () => ouvrirPlanning("menu");
   if (x && !fait) {   // plan B : une version courte plutôt que rien, et le lieu prévu pour rappel
     const P = lirePlanning(); if (P.lieu) $("scOuvrir").querySelector("small").textContent += " · 📍 " + P.lieu;
@@ -420,7 +420,9 @@ function ouvrirPage(id) {
   R.querySelectorAll("[data-page]").forEach(b => b.onclick = () => ouvrirPage(b.dataset.page));
   // bandeau (installer, sauvegarder) en haut de l'accueil, au-dessus des tuiles, pour être vu sans défiler
   document.querySelector("#menu .tableau").insertAdjacentHTML("beforebegin", `<div class="semaine-carte banniere" id="banniere"></div>`);
-  document.querySelector("#menu .tableau").insertAdjacentHTML("afterend", `<div class="semaine-carte" id="formeCarte"></div><div class="semaine-carte vita" id="vitaCarte"></div><div class="semaine-carte jeu" id="jeuCarte"></div><div class="semaine-carte" id="repriseCarte"></div><div class="semaine-carte" id="semaineCarte"></div><div class="semaine-carte quick" id="quickCarte"></div>`);
+  // la séance du jour passe en tête, au-dessus des tuiles : un seul geste pour s'entraîner
+  document.querySelector("#menu .tableau").insertAdjacentHTML("beforebegin", `<div class="semaine-carte" id="semaineCarte"></div>`);
+  document.querySelector("#menu .tableau").insertAdjacentHTML("afterend", `<div class="semaine-carte" id="formeCarte"></div><div class="semaine-carte vita" id="vitaCarte"></div><div class="semaine-carte jeu" id="jeuCarte"></div><div class="semaine-carte" id="repriseCarte"></div><div class="semaine-carte quick" id="quickCarte"></div>`);
   $("profilRetour").onclick = () => retour(() => profilRetourVers === "planning" ? ouvrirPlanning(planningRetourVers) : ecran(profilRetourVers));
   $("planningRetour").onclick = () => retour(() => planningRetourVers === "profil" ? ouvrirProfil(profilRetourVers === "planning" ? "reglages" : profilRetourVers) : ecran(planningRetourVers));
   $("pageRetour").onclick = () => retour(() => ecran("reglages"));
