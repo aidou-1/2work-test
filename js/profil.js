@@ -205,6 +205,20 @@ function exporterIcs() {
   envoyer(new Blob([ics], { type: "text/calendar" }), "2work-planning.ics", "text/calendar", L("Mon planning 2 WORK", "My 2 WORK plan")).then(r => {
     if (r !== "annule") $("plIcsAide").textContent = L("Ouvre le fichier pour ajouter tes séances à ton agenda. Si tu changes tes jours, refais l’export et supprime les anciens rendez-vous.", "Open the file to add your workouts to your calendar. If you change your days, export again and delete the old events."); });
 }
+// ▶ de la séance du jour : sans réponses de forme aujourd'hui, le questionnaire d'abord (passable), puis la séance recalculée
+// avec la batterie et les douleurs du jour, montrée avant de partir
+function lancerDuJour(x, D) {
+  if (typeof questionnaire !== "function" || lireForme()[jourCle()]) return D.go();
+  questionnaire(passe => {
+    if (passe) return D.go();
+    const R = optionRecommandee(), N = batterieMaintenant(), A = R ? { t: R.t, r: L("Conseillé : ", "Advised: ") + R.raison, ico: R.ico, go: R.go } : seanceDuJour(x) || D;
+    majSemaine();
+    ouvrirFeuilleInfo(L("Ta séance adaptée", "Your adapted workout"), `<p class="fm-bilan">🔋 ${L("Batterie", "Battery")} <b>${N ? N.v : "–"} %</b></p>
+      <p><b>${A.ico || "🎯"} ${A.t}</b>${A.d ? ` · ${A.d} min` : ""}</p><p class="sh-aide">${A.t !== D.t ? L("Changée d’après tes réponses. ", "Changed from your answers. ") : L("Toujours la bonne pour aujourd’hui. ", "Still the right one for today. ")}${A.r || ""}</p>
+      <button class="primary" id="sjGo">${L("Lancer la séance", "Start the workout")}</button>`);
+    $("sjGo").onclick = () => { fermerFeuille(); A.go(); };
+  });
+}
 function majSemaine() {   // carte « Aujourd'hui » du menu et salutation
   if (typeof majForme === "function") majForme();
   const p = lireProfil(), Z = $("semaineCarte"); if (!Z) return;
@@ -219,7 +233,7 @@ function majSemaine() {   // carte « Aujourd'hui » du menu et salutation
     if ($("scGo")) $("scGo").onclick = e => { e.stopPropagation(); x.s.go(); }; }
   // proposition du jour : récupération si la fatigue monte, sinon programme en cours, planning, ou séance d'après les derniers jours ; avec clubs ou programme, elle vient de Ma semaine
   const D = !fait && !modeComplet() && seanceDuJour(x);
-  if (D) { Z.innerHTML = `<button class="sc-corps" id="scOuvrir" style="--c:${D.c}"><span class="sc-ico">${D.ico || "🎯"}</span><span><strong>${L("Aujourd’hui", "Today")} · ${D.t}</strong><small>${D.r ? D.r + (D.d ? ` · ${D.d} min` : "") : D.s}</small></span></button><button class="sc-go" id="scGo" aria-label="${L("Lancer", "Start")}">${ico("lecture")}</button>`; $("scGo").onclick = e => { e.stopPropagation(); D.go(); }; }
+  if (D) { Z.innerHTML = `<button class="sc-corps" id="scOuvrir" style="--c:${D.c}"><span class="sc-ico">${D.ico || "🎯"}</span><span><strong>${L("Aujourd’hui", "Today")} · ${D.t}</strong><small>${D.r ? D.r + (D.d ? ` · ${D.d} min` : "") : D.s}</small></span></button><button class="sc-go" id="scGo" aria-label="${L("Lancer", "Start")}">${ico("lecture")}</button>`; $("scGo").onclick = e => { e.stopPropagation(); lancerDuJour(x, D); }; }
   $("scOuvrir").onclick = () => ouvrirPlanning("menu");
   if (x && !fait) {   // plan B : une version courte plutôt que rien, et le lieu prévu pour rappel
     const P = lirePlanning(); if (P.lieu) $("scOuvrir").querySelector("small").textContent += " · 📍 " + P.lieu;

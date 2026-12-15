@@ -306,16 +306,17 @@ function detailForme() {
   $("fmModif").onclick = () => questionnaire(); $("fmPoint").onclick = () => pointJour();
   brancherFm("fmSieste", d => { const G = lireForme(); G[auj] = { ...G[auj], si: [...(G[auj].si || []), { t: minutesMaintenant(), d: +d }] }; stockerForme(G); majForme(); detailForme(); bulleMs(L(`Sieste notée : +${RECHARGE_SIESTE(+d)} %`, `Nap logged: +${RECHARGE_SIESTE(+d)}%`)); });
 }
-function questionnaire() {
+function questionnaire(apres) {   // apres : appelé une fois les réponses gardées (apres(true) si on passe), pour adapter la séance du jour
   const F = lireForme(), auj = jourCle(), r = { h: 7.5, q: 3, e: 3, c: 2, st: 2, dl: 0, z: [], ...(F[auj] || F[decaler(auj, -1)] || {}) };   // on part des réponses de la veille : souvent proches
   const hier = decaler(auj, -1), cl = clubsDu(hier).find(x => !x.note), ch = cl ? { sp: cl.sp, t: cl.t, ef: cl.ef } : null;   // club d'hier pas encore noté : on le demande ici
   const ligne = ([k, fr, en, em, [bf, be], [hf, he]]) => `<div class="fm-q"><b>${L(fr, en)}</b><div class="fm-notes" role="radiogroup" aria-label="${L(fr, en)}">${em.map((e, i) => `<button class="toggle" role="radio" data-k="${k}" data-v="${i + 1}" aria-pressed="${r[k] === i + 1}" aria-checked="${r[k] === i + 1}" aria-label="${i + 1} / 5">${e}</button>`).join("")}</div><small><span>${L(bf, be)}</span><span>${L(hf, he)}</span></small></div>`;
-  ouvrirFeuilleInfo(L("Comment tu te sens ?", "How do you feel?"), `<p class="sh-aide">${L("Réponds au réveil, c’est le plus fiable. Tes réponses restent sur ce téléphone.", "Answer when you wake up, it’s the most reliable. Your answers stay on this phone.")}</p>
+  ouvrirFeuilleInfo(L("Comment tu te sens ?", "How do you feel?"), `<p class="sh-aide">${apres ? L("Avant ta séance : 30 secondes pour l’adapter à ta forme du jour. Tes réponses restent sur ce téléphone.", "Before your workout: 30 seconds to fit it to how you feel today. Your answers stay on this phone.") : L("Réponds au réveil, c’est le plus fiable. Tes réponses restent sur ce téléphone.", "Answer when you wake up, it’s the most reliable. Your answers stay on this phone.")}</p>
     <div class="fm-q"><b>${L("Heures de sommeil", "Hours of sleep")}</b><div class="stepper"><button id="fmMoins" aria-label="${L("Une demi-heure de moins", "Half an hour less")}">−</button><output id="fmH"></output><button id="fmPlus" aria-label="${L("Une demi-heure de plus", "Half an hour more")}">+</button></div></div>
     ${QF.map(ligne).join("")}
     <div class="fm-q"><b>${L("Douleur ou gêne", "Pain or discomfort")}</b>${choixFm("fmDl", [[0, "Aucune", "None"], [1, "Gêne", "Discomfort"], [2, "Douleur", "Pain"]], r.dl)}
       <div id="fmZones" ${r.dl ? "" : "hidden"}><small>${L("Où ? Touche le corps ou les noms (plusieurs possibles)", "Where? Tap the body or the names (several allowed)")}</small><div class="corps-boite" id="fmCorps">${carteCorps(r.z)}</div><div class="chips">${Object.entries(ZONES_FM).map(([k, [f, e]]) => `<button class="toggle" data-fmz="${k}" aria-pressed="${r.z.includes(k)}">${L(f, e)}</button>`).join("")}</div></div></div>
-    ${ch ? `<div class="fm-q"><b>${L("Ta séance de club d’hier", "Yesterday’s club session")} · ${L(...SP[ch.sp].nom)}</b>${blocClub(ch)}</div>` : ""}<button class="primary" id="fmOk">${L("Voir ma batterie", "See my battery")}</button>`);
+    ${ch ? `<div class="fm-q"><b>${L("Ta séance de club d’hier", "Yesterday’s club session")} · ${L(...SP[ch.sp].nom)}</b>${blocClub(ch)}</div>` : ""}<button class="primary" id="fmOk">${apres ? L("Adapter ma séance", "Fit my workout") : L("Voir ma batterie", "See my battery")}</button>${apres ? `<button class="toggle contour" id="fmPasser">${L("Passer et lancer la séance prévue", "Skip and start the planned workout")}</button>` : ""}`);
+  if (apres) $("fmPasser").onclick = () => { fermerFeuille(); apres(true); };
   const majH = () => $("fmH").textContent = Math.floor(r.h) + " h" + (r.h % 1 ? " 30" : "");
   majH(); $("fmMoins").onclick = () => { r.h = Math.max(2, r.h - .5); majH(); }; $("fmPlus").onclick = () => { r.h = Math.min(13, r.h + .5); majH(); };
   document.querySelectorAll(".fm-notes [data-k]").forEach(b => b.onclick = () => { r[b.dataset.k] = +b.dataset.v; b.parentNode.querySelectorAll("button").forEach(x => { const on = x === b; x.setAttribute("aria-pressed", on); x.setAttribute("aria-checked", on); }); });
@@ -324,7 +325,7 @@ function questionnaire() {
   document.querySelectorAll("[data-fmz]").forEach(b => b.onclick = () => { const k = b.dataset.fmz, i = r.z.indexOf(k); i < 0 ? r.z.push(k) : r.z.splice(i, 1); syncZ(); });
   brancherCorps($("fmCorps"), r.z, syncZ);
   if (ch) brancherClub(ch);
-  $("fmOk").onclick = () => { F[auj] = { ...(F[auj] || {}), h: r.h, q: r.q, e: r.e, c: r.c, st: r.st, dl: r.dl, z: r.dl ? r.z : [], rv: (F[auj] || {}).rv || Math.max(300, Math.min(660, minutesMaintenant())) }; stockerForme(F); if (ch) noterClub(hier, ch); majForme(); if (ecranCourant === "progres") ouvrirProgres(); detailForme(); };
+  $("fmOk").onclick = () => { F[auj] = { ...(F[auj] || {}), h: r.h, q: r.q, e: r.e, c: r.c, st: r.st, dl: r.dl, z: r.dl ? r.z : [], rv: (F[auj] || {}).rv || Math.max(300, Math.min(660, minutesMaintenant())) }; stockerForme(F); if (ch) noterClub(hier, ch); majForme(); if (ecranCourant === "progres") ouvrirProgres(); if (apres) return apres(); detailForme(); };
 }
 // créneau ouvert (midi, après-midi, soir) sans point noté depuis son début : on le propose sur la carte
 const pointAttendu = r => { const t = minutesMaintenant(), c = creneauPt(t); return c && t - (r.rv || 420) >= 180 && !(r.p || []).some(p => p.t >= c[0]) ? c : null; };
