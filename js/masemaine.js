@@ -321,6 +321,7 @@ function carteJourComplet(Z) {
   if (!modeComplet()) return false;
   const x = semaineComplete().jours[jourSemaine()]; if (x.perso) return false;
   const S = x.mob ? x.mob.s : x.clubs.length ? x.avant : null, c = x.clubs[0];
+  if (!c && !x.mob && !lireHist().length) return false;   // jamais entraîné : aucun repos à prendre, la séance du jour s'affiche à la place
   Z.innerHTML = `<button class="sc-corps" id="scOuvrir" style="--c:${S ? S.c : "var(--muted)"}"><span class="sc-ico">${c ? "🏟️" : x.mob ? "🧘" : "🌙"}</span><span><strong>${c ? L("Aujourd’hui : club", "Today: club") + " · " + x.clubs.map(k => L(...SP[k.sp].nom) + " " + L(...k.nom).toLowerCase()).join(" + ") : x.mob ? L("Aujourd’hui", "Today") + " · " + S.t : L("Aujourd’hui : repos", "Today: rest")}</strong><small>${c ? L("10 min de mobilité avant, si tu veux", "10 min of mobility before, if you like") : x.mob ? x.mob.r : L("Ça fait partie du plan.", "It is part of the plan.")}</small></span></button>${S && !x.fait ? `<button class="sc-go" id="scGo" aria-label="${L("Lancer", "Start")}">${ico("lecture")}</button>` : ""}`;
   if ($("scGo")) $("scGo").onclick = e => { e.stopPropagation(); S.go(); };
   $("scOuvrir").onclick = () => ouvrirPlanning("menu");

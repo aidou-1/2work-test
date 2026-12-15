@@ -348,7 +348,7 @@ function blocRappel(msg) {   // sous le planning de la semaine
 }
 setInterval(verifierRappel, 60000); document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && verifierRappel()); setTimeout(() => { majRappelSW(); verifierRappel(); }, 3000);
 
-bouton($("choicesP"), "Quick start", L("15 min, sans matériel, focus cuisses, très intense… coche et c’est parti", "15 min, no equipment, leg focus, very intense… tick and go"), "#0EA5E9", () => ouvrirExpress());
+bouton($("choicesP"), "Quick start", L("15 min, sans matériel, focus cuisses, très intense… coche et c’est parti", "15 min, no equipment, leg focus, very intense… tick and go"), "#0EA5E9", () => ouvrirExpress(), "⚡");
 $("choicesP").insertBefore($("choicesP").lastChild, $("choicesP").children[1]);
 
 /* ============ CEINTURE CARDIO BLUETOOTH ============
