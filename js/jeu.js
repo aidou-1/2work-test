@@ -208,8 +208,21 @@ function seanceDuJour(x) {
   const pr = lireProfil();
   if ((pr.sportsPratiques || []).includes("muscu") && vide < 3 && !hier.some(y => y.m === "salle")) { const sp = ["push", "pull", "bas"][Math.floor(Date.now() / 864e5) % 3], T1 = tpl(`S:${pr.objectif === "force" ? "force" : "hypertrophie"}:${sp}`, niv);
     if (T1) return { ...T1, r: L("Tu t’entraînes en salle : poussée, tirage et jambes à tour de rôle.", "You train at the gym: push, pull and legs in turn."), ico: "🏋️" }; }
-  const plan = PLANS[lireProfil().objectif], sem = Array.isArray(plan) ? plan : PLANS.forme, cle = vide >= 3 ? "R:complet" : hier.some(y => ["seance", "salle", "tabata"].includes(y.m)) ? "C:repos" : sem[(new Date().getDay() + 6) % 7].replace("@", "complet"), T0 = tpl(cle, niv);
-  return T0 && { ...T0, r: vide >= 3 && vide < 99 ? L(`${vide} jours sans séance : on relance avec une séance complète.`, `${vide} days without a workout: restart with a full-body session.`) : cle === "C:repos" ? L("Séance intense hier : aujourd’hui, on récupère.", "Hard session yesterday: today is for recovery.") : "", ico: cle === "C:repos" ? "🧘" : "🎯" };
+  // douleur, gêne ou batterie très basse : l'option conseillée par Ma forme passe avant le plan
+  const R = typeof optionRecommandee === "function" && optionRecommandee();
+  if (R) return { t: R.t, s: L("Conseillé aujourd’hui", "Advised today"), r: L("Conseillé aujourd’hui : ", "Advised today: ") + R.raison, c: "#0EA5E9", ico: R.ico, go: R.go };
+  const plan = PLANS[pr.objectif], sem = Array.isArray(plan) ? plan : PLANS.forme, j0 = (new Date().getDay() + 6) % 7, N = typeof batterieMaintenant === "function" && batterieMaintenant(), bat = N ? Math.round(N.conseil) : null;
+  let cle = vide >= 3 ? "R:complet" : hier.some(y => ["seance", "salle", "tabata"].includes(y.m)) ? "C:repos" : sem[j0].replace("@", "complet"), r = "";
+  if (vide >= 3 && vide < 99) r = L(`${vide} jours sans séance : on relance avec une séance complète.`, `${vide} days without a workout: restart with a full-body session.`);
+  else if (cle === "C:repos") r = L("Séance intense hier : aujourd’hui, on récupère.", "Hard session yesterday: today is for recovery.");
+  // batterie moyenne : pas de Tabata, un renforcement modéré à la place
+  if (bat !== null && bat < 50 && cle.startsWith("T:")) { cle = "R:complet"; r = L(`Batterie à ${bat} % : une séance modérée plutôt qu’un Tabata.`, `Battery at ${bat}%: a moderate session rather than a Tabata.`); }
+  // variété : jamais la même séance que les deux derniers jours, on prend la suivante du plan
+  const recentes = h.filter(y => y.j >= decaler(auj, -2)).map(y => y.t), meme = c => !c.startsWith("C:") && recentes.includes((tpl(c, niv) || {}).t);
+  if (meme(cle)) { for (let k = 1; k < 7 && meme(cle); k++) cle = sem[(j0 + k) % 7].replace("@", "complet"); r = r || L("Différente de tes dernières séances, pour varier les efforts.", "Different from your last workouts, to vary the effort."); }
+  const T0 = tpl(cle, niv), OBJ = { forme: ["forme", "fitness"], perte: ["perte de poids", "weight loss"], perf: ["performance", "performance"], souplesse: ["souplesse", "flexibility"], muscle: ["muscle", "muscle"] }[pr.objectif];
+  r = r || [!h.length ? L("Pour bien démarrer", "To get started") : L("Prévue par ta semaine type", "From your weekly plan"), OBJ && L("objectif ", "goal: ") + L(...OBJ), bat !== null && L(`batterie ${bat} %`, `battery ${bat}%`)].filter(Boolean).join(" · ");
+  return T0 && { ...T0, r, ico: cle.startsWith("C:") ? "🧘" : cle.startsWith("T:") ? "🔥" : "🎯" };
 }
 
 /* --- Duel de la semaine : on envoie son total d'XP de la semaine par lien (?duel=…), l'ami le retrouve dans son bilan (clé « duel ») --- */
