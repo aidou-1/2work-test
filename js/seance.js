@@ -297,7 +297,8 @@ function afficherEcran(nom) {
   if (nom !== "session") clearInterval(timer);
   $("plusRepos").classList.add("hidden");   // aucun chrono ne tourne hors de la séance
   if (["menu", "reglages", "accueil", "profil", "planning", "page", "bienvenue", "outils", "outil", "moi", "infos", "clubs"].includes(nom)) document.documentElement.style.setProperty("--accent", nom.startsWith("outil") ? "var(--vert)" : "var(--brand)");
-  if (typeof garderEcran === "function") garderEcran(nom === "pret" || nom === "session");
+  if (["pret", "session"].includes(nom) && typeof mnPause === "function") mnPause();   // pas de cloches du minuteur pendant une séance
+  if (typeof garderEcran === "function") garderEcran(nom === "pret" || nom === "session" || (typeof mnActif === "function" && mnActif()));
   ["accueil","menu","home","preview","session","pret","end","reglages","muscle","progres","progs","prog","recap","profil","planning","page","bienvenue","outils","outil","moi","infos","clubs"].forEach(s => $(s).classList.toggle("hidden", s !== nom));
   $("quitBtn").classList.toggle("hidden", ["menu", "accueil", "reglages", "muscle", "progres", "progs", "prog", "recap", "profil", "planning", "page", "bienvenue", "outils", "outil", "moi", "infos", "clubs"].includes(nom));
   if (nom === "menu" && typeof majTableau === "function") majTableau();
@@ -1288,7 +1289,7 @@ function afficherRepos() {
   $("name").textContent = fin ? L("Récupération", "Recovery") : T("Repos");
   if (e.lab) $("count").textContent = L("Repos · ensuite : ", "Rest · next: ") + e.lab;
   else if (e.bn && e.bn !== liste[index].bn) $("count").textContent = L("Repos · ensuite : ", "Rest · next: ") + e.bn;
-  $("time").style.color = "var(--muted)";
+  $("time").style.color = "var(--chrono-repos, var(--muted))";   // sur la pastille sombre, le gris du thème clair serait illisible
   $("time").textContent = reste;
   $("desc").textContent = T(e.series ? "Prochaine série : " : "Prochain exercice : ") + e.nom + ". " + e.description;
   $("zones").textContent = e.muscles;

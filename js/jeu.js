@@ -191,7 +191,8 @@ function blocsJeu() {
     ${rec.length ? `<div class="carte"><h2>${L("Records personnels", "Personal records")}</h2><ul class="carnet ef-liste records">${rec.map(([v, t]) => `<li><span>${t}</span><b>${v}</b></li>`).join("")}</ul></div>` : ""}`;
 }
 
-/* --- Séance du jour (accueil) : x = séance prévue au planning aujourd'hui, s'il y en a une. Renvoie { t, s, c, go, r: raison, ico } --- */
+/* --- Séance du jour (accueil) : x = séance prévue au planning aujourd'hui, s'il y en a une. Une douleur ne change pas une séance prévue, un programme
+   ou la séance de salle : majSemaine (js/profil.js) y ajoute une alerte et l'option conseillée (« reco » : la séance est déjà cette option). Renvoie { t, s, c, go, r: raison, ico } --- */
 function seanceDuJour(x) {
   const h = lireHist(), l = lundiDe(), auj = jourCle(), niv = lireNiv(), S = statsSemaine(l, h), prec = [1, 2, 3, 4].map(k => statsSemaine(decaler(l, -7 * k), h).charge).filter(Boolean), moy = prec.length ? prec.reduce((a, b) => a + b) / prec.length : 0;
   const hier = h.filter(y => y.j === decaler(auj, -1)), dur = y => y.ef >= 9 || y.m === "tabata", der = h[h.length - 1], vide = der ? Math.round((new Date(auj + "T12:00") - new Date(der.j + "T12:00")) / 864e5) : 99;
@@ -210,7 +211,7 @@ function seanceDuJour(x) {
     if (T1) return { ...T1, r: L("Tu t’entraînes en salle : poussée, tirage et jambes à tour de rôle.", "You train at the gym: push, pull and legs in turn."), ico: "🏋️" }; }
   // douleur, gêne ou batterie très basse : l'option conseillée par Ma forme passe avant le plan
   const R = typeof optionRecommandee === "function" && optionRecommandee();
-  if (R) return { t: R.t, s: L("Conseillé aujourd’hui", "Advised today"), r: L("Conseillé aujourd’hui : ", "Advised today: ") + R.raison, c: "#0EA5E9", ico: R.ico, go: R.go };
+  if (R) return { reco: 1, t: R.t, s: L("Conseillé aujourd’hui", "Advised today"), r: L("Conseillé aujourd’hui : ", "Advised today: ") + R.raison, c: "#0EA5E9", ico: R.ico, go: R.go };
   const plan = PLANS[pr.objectif], sem = Array.isArray(plan) ? plan : PLANS.forme, j0 = (new Date().getDay() + 6) % 7, N = typeof batterieMaintenant === "function" && batterieMaintenant(), bat = N ? Math.round(N.conseil) : null;
   let cle = vide >= 3 ? "R:complet" : hier.some(y => ["seance", "salle", "tabata"].includes(y.m)) ? "C:repos" : sem[j0].replace("@", "complet"), r = "";
   if (vide >= 3 && vide < 99) r = L(`${vide} jours sans séance : on relance avec une séance complète.`, `${vide} days without a workout: restart with a full-body session.`);

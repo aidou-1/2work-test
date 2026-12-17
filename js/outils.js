@@ -4,6 +4,7 @@
 const lire = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 let retourOutil = null;
 function outil(titre, sous, html, retourVers) {
+  clearInterval(tMin);   // l'affichage de l'outil précédent disparaît : sa boucle aussi
   retourOutil = retourVers || ouvrirOutils;
   if (retourVers && ecranCourant === "outil") depuisAccueil = "";   // sous-outil : son retour mène à l'outil parent
   $("oTitre").textContent = titre; $("oSub").textContent = sous; $("oCorps").innerHTML = html;   // rempli tout de suite : l'outil branche ses boutons sans attendre la transition
@@ -156,13 +157,38 @@ function blocAvatar() {   // profil : le personnage et sa vitalité ; l'apparenc
 }
 const brancherAvatar = () => { $("pfMoi").onclick = () => { moiVue = "apparence"; essai = ""; ouvrirMoi(); }; };
 
-/* --- Minuteurs libres : chrono, compte à rebours, EMOM (un départ par minute), AMRAP (un maximum de tours dans le temps) ; calés sur l'heure réelle --- */
+/* --- Minuteurs libres : chrono, compte à rebours, EMOM (un départ par minute), AMRAP (un maximum de tours dans le temps) ; calés sur l'heure réelle.
+   Le décompte (tMn, mnTic) est séparé de l'écran : il continue quand on ouvre un autre outil et se met en pause si une séance démarre --- */
+let tMn = null, mnAff = () => {};
 let mn = { type: "chrono", min: 5, t0: 0, cumul: 0, marche: false, tours: 0, sec: -1 };
 const mnEcoule = () => (mn.cumul + (mn.marche ? Date.now() - mn.t0 : 0)) / 1000;
 const mmss = s => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
+const mnActif = () => mn.marche;
+function mnPause() { if (!mn.marche) return; mn.cumul = mnEcoule() * 1000; mn.marche = false; clearInterval(tMn); }
+function mnLancer() { mn.t0 = Date.now(); mn.marche = true; clearInterval(tMn); tMn = setInterval(mnTic, 100); garderEcran(true); }
+const mnFini = () => mn.type !== "chrono" && mnEcoule() >= mn.min * 60;
+function mnTic() {
+  const s = Math.floor(mnEcoule()), tot = mn.min * 60, fini = mnFini();
+  if (mn.marche && s !== mn.sec) {   // une fois par seconde : bips d'alerte et cloche
+    mn.sec = s; const reste = mn.type === "emom" ? 60 - s % 60 : tot - s;
+    if (mn.type !== "chrono" && !fini && reste <= 3 && reste > 0) sons.alerte();
+    if (mn.type === "emom" && s > 0 && s % 60 === 0 && !fini) sons.change();
+  }
+  const fin = fini && mn.marche;
+  if (fin) { mn.cumul = tot * 1000; mn.marche = false; clearInterval(tMn); sons.change(); garderEcran(false); }
+  if ($("mnTemps")) mnAff();
+  if (fin) mnBilan();
+}
+function mnBilan() {   // EMOM et AMRAP comptent comme une séance dans l'historique
+  const dire = t => { if ($("mnLab")) $("mnLab").textContent = t; if (ecranCourant !== "outil" || !$("mnLab")) bulleMs("⏱️ " + t); };
+  if (!["emom", "amrap"].includes(mn.type)) return dire(L("Temps écoulé !", "Time’s up!"));
+  const h = lireHist(); h.push({ j: jourCle(), hr: new Date().getHours(), k: mn.type, t: mn.type.toUpperCase() + " " + mn.min + " min", m: "minuteur", s: mn.min * 60, n: mn.type === "amrap" ? mn.tours : mn.min, c: "", b: 0, p: 0, g: 0, tb: 0, nv: "", e: [] });
+  stocker("historique", JSON.stringify(h.slice(-3000))); verifierTrophees();
+  dire(mn.type === "amrap" ? L(`Bravo : ${mn.tours} tour${mn.tours > 1 ? "s" : ""} en ${mn.min} min, ajouté à ton historique.`, `Well done: ${mn.tours} round${mn.tours > 1 ? "s" : ""} in ${mn.min} min, added to your history.`) : L(`Bravo : ${mn.min} minutes tenues, ajouté à ton historique.`, `Well done: ${mn.min} minutes done, added to your history.`));
+}
 function ouvrirMinuteur() {
-  clearInterval(tMin); mn = { ...mn, t0: 0, cumul: 0, marche: false, tours: 0, sec: -1 };
-  outil(L("Minuteurs", "Timers"), L("Calés sur l’horloge du téléphone : ils restent justes même si tu changes d’appli.", "Synced to the phone clock: they stay accurate even if you switch apps."),
+  if (!mn.marche && mnFini()) mn = { ...mn, t0: 0, cumul: 0, tours: 0, sec: -1 };   // terminé : on repart de zéro ; en cours ou en pause : on le retrouve
+  outil(L("Minuteurs", "Timers"), L("Calés sur l’horloge du téléphone : ils restent justes même si tu changes d’appli, et continuent si tu ouvres un autre écran.", "Synced to the phone clock: they stay accurate even if you switch apps, and keep going if you open another screen."),
     `${chips("t", [["chrono", "Chrono", "Stopwatch"], ["rebours", "Compte à rebours", "Countdown"], ["emom", "EMOM", "EMOM"], ["amrap", "AMRAP", "AMRAP"]], mn.type)}
      <p class="sh-aide" id="mnAide"></p>
      <div class="reglage" id="mnRegl"><label>${L("Durée", "Duration")}<small>${L("En minutes", "In minutes")}</small></label><div class="stepper"><button id="mnMoins" aria-label="−1 min">−</button><output id="mnMin"></output><button id="mnPlus" aria-label="+1 min">+</button></div></div>
@@ -172,33 +198,21 @@ function ouvrirMinuteur() {
   const AIDES = { chrono: ["Mesure une durée libre.", "Time anything."], rebours: ["Sonne à la fin du temps choisi, avec 3 bips d’alerte.", "Rings at the end of the chosen time, with 3 warning beeps."],
     emom: ["« Every Minute On the Minute » : à chaque cloche, fais tes répétitions puis récupère jusqu’à la minute suivante.", "Every Minute On the Minute: at each bell, do your reps then rest until the next minute."],
     amrap: ["« As Many Rounds As Possible » : enchaîne un maximum de tours dans le temps, et touche « + 1 tour » à chaque tour fini.", "As Many Rounds As Possible: complete as many rounds as you can in the time, and tap “+ 1 round” after each one."] };
-  const aff = () => {
-    const e = mnEcoule(), tot = mn.min * 60, fini = mn.type !== "chrono" && e >= tot, s = Math.floor(e);
+  const aff = mnAff = () => {
+    const e = mnEcoule(), tot = mn.min * 60, fini = mnFini();
     if (mn.type === "chrono") { $("mnTemps").textContent = mmss(e) + "." + Math.floor(e * 10 % 10); $("mnLab").textContent = ""; }
     else if (mn.type === "emom") { $("mnTemps").textContent = fini ? "0:00" : mmss(Math.ceil(60 - e % 60)); $("mnLab").textContent = L("Minute", "Minute") + " " + Math.min(mn.min, Math.floor(e / 60) + 1) + "/" + mn.min; }
     else { $("mnTemps").textContent = mmss(Math.max(0, Math.ceil(tot - e))); $("mnLab").textContent = mn.type === "amrap" ? L("Tours", "Rounds") + " : " + mn.tours : ""; }
-    if (mn.marche && s !== mn.sec) {   // une fois par seconde : bips d'alerte et cloche
-      mn.sec = s; const reste = mn.type === "emom" ? 60 - s % 60 : tot - s;
-      if (mn.type !== "chrono" && !fini && reste <= 3 && reste > 0) sons.alerte();
-      if (mn.type === "emom" && s > 0 && s % 60 === 0 && !fini) sons.change();
-    }
-    if (fini && mn.marche) { mn.cumul = tot * 1000; mn.marche = false; clearInterval(tMin); sons.change(); garderEcran(false); mnBilan(); }
     $("mnGo").textContent = mn.marche ? T("Pause") : fini ? L("Terminé ✓", "Done ✓") : e > 0 ? T("Reprendre") : L("Démarrer", "Start");
     $("mnGo").disabled = fini;
   };
-  const mnBilan = () => {   // EMOM et AMRAP comptent comme une séance dans l'historique
-    if (!["emom", "amrap"].includes(mn.type)) return;
-    const h = lireHist(); h.push({ j: jourCle(), hr: new Date().getHours(), k: mn.type, t: mn.type.toUpperCase() + " " + mn.min + " min", m: "minuteur", s: mn.min * 60, n: mn.type === "amrap" ? mn.tours : mn.min, c: "", b: 0, p: 0, g: 0, tb: 0, nv: "", e: [] });
-    stocker("historique", JSON.stringify(h.slice(-3000))); verifierTrophees();
-    $("mnLab").textContent = mn.type === "amrap" ? L(`Bravo : ${mn.tours} tour${mn.tours > 1 ? "s" : ""} en ${mn.min} min, ajouté à ton historique.`, `Well done: ${mn.tours} round${mn.tours > 1 ? "s" : ""} in ${mn.min} min, added to your history.`) : L(`Bravo : ${mn.min} minutes tenues, ajouté à ton historique.`, `Well done: ${mn.min} minutes done, added to your history.`);
-  };
   const regler = () => { $("mnMin").textContent = mn.min + " min"; $("mnRegl").classList.toggle("hidden", mn.type === "chrono"); $("mnTour").classList.toggle("hidden", mn.type !== "amrap"); $("mnTour").textContent = L("+ 1 tour", "+ 1 round"); $("mnAide").textContent = L(...AIDES[mn.type]); aff(); };
-  const zero = () => { clearInterval(tMin); mn.cumul = 0; mn.marche = false; mn.tours = 0; mn.sec = -1; garderEcran(false); aff(); };
+  const zero = () => { clearInterval(tMn); mn.cumul = 0; mn.marche = false; mn.tours = 0; mn.sec = -1; garderEcran(false); aff(); };
   setTimeout(() => {
     brancherChips("t", v => { mn.type = v; zero(); regler(); });
     $("mnMoins").onclick = () => { mn.min = Math.max(1, mn.min - 1); zero(); regler(); }; $("mnPlus").onclick = () => { mn.min = Math.min(90, mn.min + 1); zero(); regler(); };
     $("mnZero").onclick = zero; $("mnTour").onclick = () => { if (mn.marche) { mn.tours++; aff(); } };
-    $("mnGo").onclick = () => { if (mn.marche) { mn.cumul += Date.now() - mn.t0; mn.marche = false; clearInterval(tMin); garderEcran(false); } else { mn.t0 = Date.now(); mn.marche = true; if (mnEcoule() < 1) sons.change(); tMin = setInterval(aff, 100); garderEcran(true); } aff(); };
+    $("mnGo").onclick = () => { if (mn.marche) { mnPause(); garderEcran(false); } else { mnLancer(); if (mnEcoule() < 1) sons.change(); } aff(); };
     regler();
   }, 0);
 }

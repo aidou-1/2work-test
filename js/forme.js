@@ -263,7 +263,7 @@ function feuilleDouleur() {
    douleur ou gêne localisée → séance sans douleur ; batterie très basse ou charge de la semaine en forte hausse → récupération active. */
 function optionRecommandee() {
   const N = batterieMaintenant(), r = lireForme()[jourCle()] || {}, zs = r.dl ? r.z || [] : [], ra = ratioCharge();
-  if (r.dl === 2 || zs.length) return { t: L("Séance sans douleur", "Pain-free session"), raison: r.dl === 2 ? L("douleur", "pain") + (zs.length ? " : " + zs.map(nomZone).join(", ").toLowerCase() : "") : L("gêne : ", "discomfort: ") + zs.map(nomZone).join(", ").toLowerCase(), ico: "🩹",
+  if (r.dl === 2 || zs.length) return { douleur: 1, t: L("Séance sans douleur", "Pain-free session"), raison: r.dl === 2 ? L("douleur", "pain") + (zs.length ? " : " + zs.map(nomZone).join(", ").toLowerCase() : "") : L("gêne : ", "discomfort: ") + zs.map(nomZone).join(", ").toLowerCase(), ico: "🩹",
     go: () => composerExpress({ ...quickPrefs(), min: 15, int: "calme", sans: zs }) || tpl("C:repos").go() };
   if ((N && N.conseil < 35) || (ra && ra >= 1.5)) return { t: L("Récupération active", "Active recovery"), raison: N && N.conseil < 35 ? L("batterie très basse", "very low battery") : L("charge de la semaine en forte hausse", "weekly load rising sharply"), ico: "🧘", go: () => tpl("C:repos").go() };
   return null;
