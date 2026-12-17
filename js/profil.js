@@ -213,7 +213,7 @@ function lancerDuJour(x, D) {
     if (passe) return D.go();
     const O = optionRecommandee(), N = batterieMaintenant(), S = seanceDuJour(x) || D, dl = O && O.douleur && !S.reco ? O : null, R = dl ? null : O, A = R ? { t: R.t, r: L("Conseillé : ", "Advised: ") + R.raison, ico: R.ico, go: R.go } : S;
     majSemaine();
-    ouvrirFeuilleInfo(dl ? L("Ta séance prévue", "Your planned workout") : L("Ta séance adaptée", "Your adapted workout"), `<p class="fm-bilan">🔋 ${L("Batterie", "Battery")} <b>${N ? N.v : "–"} %</b></p>
+    ouvrirFeuilleInfo(dl ? L("Ta séance prévue", "Your planned workout") : L("Ta séance adaptée", "Your adapted workout"), `<p class="fm-bilan">🔋 ${L("Batterie", "Battery")} <b>${N ? Math.round(N.conseil) : "–"} %</b></p>
       <p><b>${A.ico || "🎯"} ${A.t}</b>${A.d ? ` · ${A.d} min` : ""}</p><p class="sh-aide">${A.t !== D.t ? L("Changée d’après tes réponses. ", "Changed from your answers. ") : dl ? "" : L("Toujours la bonne pour aujourd’hui. ", "Still the right one for today. ")}${A.r || ""}</p>
       ${dl ? `<p class="sc-alerte">⚠️ ${alerteDouleur(dl)}</p><button class="primary" id="sjDl">🩹 ${dl.t}</button>` : ""}<button class="${dl ? "toggle contour" : "primary"}" id="sjGo">${dl ? L("Lancer quand même la séance prévue", "Start the planned workout anyway") : L("Lancer la séance", "Start the workout")}</button>`);
     if (dl) $("sjDl").onclick = () => { fermerFeuille(); dl.go(); };
@@ -225,7 +225,7 @@ function boutonReco(R) {
   $("scOuvrir").querySelector("small").insertAdjacentHTML("afterend", `<small class="sc-alerte">⚠️ ${R.raison}</small>`);
   $("semaineCarte").insertAdjacentHTML("beforeend", `<button class="sc-go sc-planb sc-reco" id="scB" aria-label="${L("Option recommandée", "Recommended option")} : ${R.t} (${R.raison})"><small>${L("Conseillé", "Advised")}</small>${R.ico}</button>`); $("scB").onclick = R.go;
 }
-const alerteDouleur = R => L(`Tu as noté une ${R.raison}. Cette séance peut solliciter cette zone : choisis plutôt l’option sans douleur, ou saute les exercices signalés.`, `You noted ${R.raison}. This workout may load that area: prefer the pain-free option, or skip the flagged exercises.`);
+const alerteDouleur = R => L(`Tu as noté une ${R.raison}. Cette séance peut solliciter cette zone : choisis plutôt l’option sans douleur, ou saute les exercices signalés.`, `You noted ${R.raison.replace(" :", ":")}. This workout may load that area: prefer the pain-free option, or skip the flagged exercises.`);
 function majSemaine() {   // carte « Aujourd'hui » du menu et salutation
   if (typeof majForme === "function") majForme();
   const p = lireProfil(), Z = $("semaineCarte"); if (!Z) return;
@@ -242,8 +242,8 @@ function majSemaine() {   // carte « Aujourd'hui » du menu et salutation
   const D = !fait && (!modeComplet() || !lireHist().length) && seanceDuJour(x);
   if (D) { Z.innerHTML = `<button class="sc-corps" id="scOuvrir" style="--c:${D.c}"><span class="sc-ico">${D.ico || "🎯"}</span><span><strong>${L("Aujourd’hui", "Today")} · ${D.t}</strong><small>${D.r ? D.r + (D.d ? ` · ${D.d} min` : "") : D.s}</small></span></button><button class="sc-go" id="scGo" aria-label="${L("Lancer", "Start")}">${ico("lecture")}</button>`; $("scGo").onclick = e => { e.stopPropagation(); lancerDuJour(x, D); }; }
   $("scOuvrir").onclick = () => ouvrirPlanning("menu");
-  const O = !x && D && !D.reco && typeof optionRecommandee === "function" && optionRecommandee();   // séance de salle ou programme sans planning : même alerte
-  if (O && O.douleur) boutonReco(O);
+  const O = !x && D && !D.reco && typeof optionRecommandee === "function" && optionRecommandee();   // séance de salle ou programme sans planning : même alerte (douleur, batterie très basse, charge)
+  if (O) boutonReco(O);
   if (x && !fait) {   // plan B : une version courte plutôt que rien, et le lieu prévu pour rappel
     const P = lirePlanning(); if (P.lieu) $("scOuvrir").querySelector("small").textContent += " · 📍 " + P.lieu;
     // fatigue ou risque de blessure fort : l'option recommandée remplace le Plan B, avec sa raison

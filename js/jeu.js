@@ -218,9 +218,11 @@ function seanceDuJour(x) {
   else if (cle === "C:repos") r = L("Séance intense hier : aujourd’hui, on récupère.", "Hard session yesterday: today is for recovery.");
   // batterie moyenne : pas de Tabata, un renforcement modéré à la place
   if (bat !== null && bat < 50 && cle.startsWith("T:")) { cle = "R:complet"; r = L(`Batterie à ${bat} % : une séance modérée plutôt qu’un Tabata.`, `Battery at ${bat}%: a moderate session rather than a Tabata.`); }
-  // variété : jamais la même séance que les deux derniers jours, on prend la suivante du plan
-  const recentes = h.filter(y => y.j >= decaler(auj, -2)).map(y => y.t), meme = c => !c.startsWith("C:") && recentes.includes((tpl(c, niv) || {}).t);
-  if (meme(cle)) { for (let k = 1; k < 7 && meme(cle); k++) cle = sem[(j0 + k) % 7].replace("@", "complet"); r = r || L("Différente de tes dernières séances, pour varier les efforts.", "Different from your last workouts, to vary the effort."); }
+  // variété : jamais la même séance que les deux derniers jours, on prend la suivante du plan (l'historique ajoute « · niveau » au titre) ; un Tabata reste écarté si la batterie est moyenne
+  const recentes = h.filter(y => y.j >= decaler(auj, -2)).map(y => y.t || ""), dejaFaite = c => { const t = (tpl(c, niv) || {}).t; return recentes.some(y => y === t || y.startsWith(t + " · ")); };
+  if (!cle.startsWith("C:") && dejaFaite(cle)) {
+    const autre = [1, 2, 3, 4, 5, 6].map(k => sem[(j0 + k) % 7].replace("@", "complet")).find(c => !c.startsWith("C:") && !(bat !== null && bat < 50 && c.startsWith("T:")) && !dejaFaite(c));
+    cle = autre || "C:repos"; r = autre ? L("Différente de tes dernières séances, pour varier les efforts.", "Different from your last workouts, to vary the effort.") : L("Tu as déjà fait les séances adaptées à ta forme ces deux derniers jours : on récupère.", "You already did the workouts that suit your form over the last two days: time to recover."); }
   const T0 = tpl(cle, niv), OBJ = { forme: ["forme", "fitness"], perte: ["perte de poids", "weight loss"], perf: ["performance", "performance"], souplesse: ["souplesse", "flexibility"], muscle: ["muscle", "muscle"] }[pr.objectif];
   r = r || [!h.length ? L("Pour bien démarrer", "To get started") : L("Prévue par ta semaine type", "From your weekly plan"), OBJ && L("objectif ", "goal: ") + L(...OBJ), bat !== null && L(`batterie ${bat} %`, `battery ${bat}%`)].filter(Boolean).join(" · ");
   return T0 && { ...T0, r, ico: cle.startsWith("C:") ? "🧘" : cle.startsWith("T:") ? "🔥" : "🎯" };

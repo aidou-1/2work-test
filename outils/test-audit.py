@@ -96,5 +96,21 @@ with sync_playwright() as p:
                 for u, oui in [('u3', True), ('u5', role == 'coach')]:
                     page.evaluate("u => document.querySelector(`[data-mb=\"${u}\"]`).click()", u); page.wait_for_timeout(150); verif(page.evaluate("() => !!$('maExcl')") == oui, f'exclusion de {u} par {role}'); page.evaluate('fermerFeuille()'); page.wait_for_timeout(150)
 
+        # 6. séance du jour variée, exercices à risque signalés, 3D gardée hors ligne, nouveauté annoncée aux anciens utilisateurs
+        r = page.evaluate('''() => { const garde = { ...localStorage }; let n = 0, rep = [], tab = [], bats = [];
+            for (const o of ['forme', 'perte', 'perf', 'souplesse', 'muscle']) for (const c of new Set((Array.isArray(PLANS[o]) ? PLANS[o] : PLANS.forme).map(y => y.replace('@', 'complet')).filter(y => !y.startsWith('C:')))) for (const v of [null, { h: 6, q: 3, e: 2, c: 2, st: 2 }, { h: 5.5, q: 2, e: 3, c: 2, st: 3 }, { h: 8, q: 5, e: 5, c: 1, st: 1 }]) {
+              const x = tpl(c, 'inter'); if (!x) continue;
+              stocker('profil', JSON.stringify({ ...lireProfil(), objectif: o, sportsPratiques: [] })); stocker('historique', JSON.stringify([{ j: decaler(jourCle(), -2), t: x.t + ' · Intermédiaire', m: 'libre', s: 900, n: 9 }])); stocker('forme', JSON.stringify(v ? { [jourCle()]: { ...v, dl: 0, z: [], rv: 420 } } : {}));
+              const B = batterieMaintenant(), b = B ? Math.round(B.conseil) : null, S = seanceDuJour(null); n++; bats.push(b);
+              if (S && S.t === x.t) rep.push([o, c, b]); if (S && b !== null && b < 50 && S.ico === '🔥') tab.push([o, c, b]); }
+            localStorage.clear(); Object.entries(garde).forEach(([k, v]) => localStorage.setItem(k, v)); return { n, rep, tab, bats: [...new Set(bats)] }; }''')
+        verif(r['n'] > 40 and any(b and b < 50 for b in r['bats']) and not r['rep'] and not r['tab'], r)
+        page.evaluate('''() => { stocker('forme', JSON.stringify({ [jourCle()]: { h: 8, q: 4, e: 4, c: 1, st: 1, dl: 2, z: ['genou'], rv: 420 } })); tpl('R:bas', 'inter').go(); }'''); page.wait_for_timeout(900)
+        verif(page.evaluate("() => !!routine.plan && !!document.querySelector('#pList .dl-alerte') && !$('dlRetirer')"), 'exercices à risque signalés'); photo('10-risque')
+        verif(page.evaluate('''() => { const n = Object.getOwnPropertyDescriptor(Navigator.prototype, 'onLine'); Object.defineProperty(navigator, 'onLine', { get: () => false, configurable: true });
+            const u = x => new URL(x, location.href).href, g = { ...lireAvatar(), g: 'g' }, f = { ...g, g: 'f' }; MOI_GARDEES = new Set(); const sans = !perso3d(g) && !perso3d(f);
+            MOI_GARDEES = new Set([u(reglages3d(g).base)]); const ok = perso3d(g) && !perso3d(f); MOI_GARDEES.add(u(IM3.calques[teteFille(f)].p)); const ok2 = perso3d(f); delete navigator.onLine; return sans && ok && ok2; }'''), '3D gardée hors ligne')
+        verif(page.evaluate("() => GUIDE.some(s => s[6] === 'jourAuto' && s[0] === 'jourTete')"), 'nouveauté annoncée')
+
         verif(not errors, errors); print(f'✓ {lang} {theme} {role}'); c.close()
     nav.close()
