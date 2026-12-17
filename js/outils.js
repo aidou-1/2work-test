@@ -137,8 +137,11 @@ function vitalite(h = lireHist(), auj = new Date(jourCle())) {
   return Math.min(100, Math.round(h.reduce((v, x) => { const d = Math.round((auj - new Date(x.j)) / 864e5); return d >= 0 && d < 14 ? v + 26 * Math.min(1, x.s / 300) * Math.pow(.78, d) : v; }, 0)));
 }
 const etatVita = v => v >= 80 ? ["feu", "En feu 🔥", "On fire 🔥"] : v >= 50 ? ["forme", "Plein d’énergie ⚡", "Full of energy ⚡"] : v >= 20 ? ["baisse", "Énergie en baisse", "Energy dropping"] : ["plat", "À plat 😴", "Drained 😴"];
-function avatarSvg(v = vitalite(), a = lireAvatar()) {   // buste : la tête du personnage (js/moi.js) et le haut qu'il porte
-  const e = etatVita(v)[0], [dos, visage] = tetePerso(a, e), tee = article(a.tee) || article("t0");
+function avatarSvg(v = vitalite(), a = lireAvatar()) {   // buste du personnage 3D de l'onglet Moi (tenue, coiffure et expression comprises), le dessin en secours hors ligne
+  const e = etatVita(v)[0];
+  if (typeof perso3d === "function" && perso3d(a)) { const [cle, src] = persoImg3d({ ...a, _e: e }), { w, h } = IM3.perso, l = .74 * w;
+    return `<svg class="avatar av-3d av-${e}" viewBox="${(w - l) / 2} ${.005 * h} ${l} ${l * 1.06}" aria-hidden="true"><image data-p3="${cle}" href="${src}" width="${w}" height="${h}"/></svg>`; }
+  const [dos, visage] = tetePerso(a, e), tee = article(a.tee) || article("t0");
   return `<svg class="avatar av-${e}" viewBox="0 0 120 130" aria-hidden="true">
     ${e === "feu" ? `<g class="av-flammes"><path d="M60 2c6 14 34 22 34 56 0 10-4 18-8 24H34c-4-6-8-14-8-24C26 30 50 22 60 2z" fill="#F97316"/><path d="M60 16c4 10 22 16 22 40 0 8-3 14-6 18H44c-3-4-6-10-6-18 0-22 16-28 22-40z" fill="#FDE047"/></g>` : e === "forme" ? `<circle class="av-aura" cx="60" cy="58" r="50" fill="none" stroke="#FACC15" stroke-width="3" stroke-dasharray="6 9"/>` : ""}
     ${dos}<path d="M22 130c0-26 16-36 38-36s38 10 38 36z" fill="${tee[5]}"/><path d="M50 92h20v8q-10 8-20 0z" fill="${PEAUX[a.peau] || PEAUX[1]}"/>${visage}</svg>`;

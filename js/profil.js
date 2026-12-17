@@ -8,7 +8,7 @@ const kcalEst = a => Math.round((a.tb ? 8 : MET[a.m] || 4.5) * (typeof poidsKg =
 function blocPartage() {
   const x = lireHist().slice(-1)[0]; if (!x) return "";
   // reprise après blessure : titre neutre sur ce qui se partage (la zone blessée est une donnée de santé)
-  activite = { ...x, ...(routine.reprise && { t: L("Séance de renforcement", "Strength session"), titreFr: "Séance de renforcement" }), fin: new Date(), titreFr: routine.reprise ? "Séance de renforcement" : routine.titreFr || routine.titre, couleur: routine.couleur || "#4F46E5", noms: [...new Set(ids)].slice(0, 30).map(id => EXERCICES[id] && EXERCICES[id].nom).filter(Boolean) };
+  activite = { ...x, ...(routine.reprise && { t: L("Séance de renforcement", "Strength session"), titreFr: "Séance de renforcement" }), fin: new Date(), titreFr: routine.reprise ? "Séance de renforcement" : routine.titreFr || routine.titre, couleur: routine.couleur || "#C2410C", noms: [...new Set(ids)].slice(0, 30).map(id => EXERCICES[id] && EXERCICES[id].nom).filter(Boolean) };
   return `<div class="carnet partage"><h3>📣 ${L("Partage ta séance", "Share your workout")}</h3><p>${L("Une carte à publier sur tes réseaux, ou un fichier d’activité pour tes applis de suivi.", "A card to post on social media, or an activity file for your tracking apps.")}</p>
     <div class="partage-btns"><button class="toggle" id="shImg">📸 ${L("Réseaux sociaux", "Social media")}</button><button class="toggle" id="shTcx">⌚ Strava, Garmin…</button></div><div id="shAide"></div></div>`;
 }
@@ -41,7 +41,7 @@ function tuilesCarte({ x, T1, T2 }, tuiles, y0) {
     x.fillStyle = "#fff"; x.font = `800 150px ${T1}`; x.fillText(v, cx, cy + 40); x.font = `600 40px ${T2}`; x.fillText(t, cx, cy + 100); });
 }
 function carteSeance(a) {
-  const K = toileCarte(1920, [[0, a.couleur], [.6, "#4F46E5"], [1, "#1E1B4B"]]), { c, x, T1, T2 } = K;
+  const K = toileCarte(1920, [[0, a.couleur], [.6, "#C2410C"], [1, "#1E1B4B"]]), { c, x, T1, T2 } = K;
   x.font = `700 44px ${T2}`; x.globalAlpha = .85; x.fillText(L("SÉANCE TERMINÉE ✓", "WORKOUT COMPLETE ✓"), 540, 270); x.globalAlpha = 1;
   x.font = `800 104px ${T1}`; const tout = lignesTexte(x, a.t, 940), lt = tout.slice(0, 3); if (tout.length > 3) lt[2] = lt[2].replace(/[\s·]+$/, "") + "…"; lt.forEach((l, k) => x.fillText(l, 540, 410 + k * 110));
   const y0 = 410 + lt.length * 110 + 30, date = a.fin.toLocaleDateString(LANGUE === "en" ? "en-GB" : "fr-FR", { weekday: "long", day: "numeric", month: "long" });
@@ -305,7 +305,7 @@ const repsCible = q => { const m = (q && q.presc || "").match(/(\d+)\s*[–-]\s*
 const COUL_MODE = { echauffement: "#1A3BC2", seance: "#6236C9", salle: "#334E68", tabata: "#D9480F", calme: "#0F8A78", souffle: "#3B82C4" };
 function activiteDe(x) {
   const [a, m, j] = x.j.split("-").map(Number), deb = new Date(a, m - 1, j, x.hr ?? 12, 0);
-  return { ...x, fin: new Date(+deb + x.s * 1000), couleur: COUL_MODE[x.m] || "#4F46E5", noms: (x.e || []).filter(id => EXERCICES[id]).filter((id, i, l) => l.indexOf(id) === i).map(id => EXERCICES[id].nom) };
+  return { ...x, fin: new Date(+deb + x.s * 1000), couleur: COUL_MODE[x.m] || "#C2410C", noms: (x.e || []).filter(id => EXERCICES[id]).filter((id, i, l) => l.indexOf(id) === i).map(id => EXERCICES[id].nom) };
 }
 function ouvrirFeuillePartage(x) {
   activite = activiteDe(x); fermerFeuille();

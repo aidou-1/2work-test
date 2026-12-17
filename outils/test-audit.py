@@ -72,7 +72,15 @@ with sync_playwright() as p:
         if page.query_selector('.ar-resume.ar-ban'):
             for s in ['small', 'strong', 'em']: v = contraste(page, '.ar-resume.ar-ban ' + s); verif(v >= 4.5, f'carte de ligue, {s} : {v}')
             photo('5-ligue')
+        # l'annonce de saison, déjà vue, ne doit pas couvrir les mesures
+        page.evaluate("() => { const c = etatJeu().cur; stocker('saisonVue', String(c.k)); stocker('rangVu', c.k + ':' + c.idx); }")
+        # le buste de la vitalité est le personnage 3D, la légende du calendrier suit les couleurs des cases
+        verif(page.evaluate("() => { const f = s => getComputedStyle(document.querySelector(s)).backgroundColor; return [1, 2, 3, 4].every(n => !document.querySelector('.chaleur i.n' + n) || f('.chaleur i.n' + n) === f('.legende-ch i.n' + n)); }"), 'légende du calendrier')
         page.evaluate("() => ecran('menu')"); page.wait_for_timeout(1200)
+        for g in ['g', 'f']:
+            page.evaluate("async g => { $('vitaAv').innerHTML = avatarSvg(60, { ...lireAvatar(), g }); }", g); page.wait_for_timeout(1200)
+            verif(page.evaluate("async () => { const i = document.querySelector('#vitaAv image'); if (!i) return false; const m = new Image(); m.src = i.href.baseVal; await m.decode(); return m.naturalWidth > 100; }"), 'buste 3D ' + g)
+        photo('9-vitalite')
         if page.query_selector('#arBan'):
             for s in ['b', 'small']: v = contraste(page, '#arBan ' + s); verif(v >= 4.5, f'récompenses, {s} : {v}')
             photo('6-recompenses')
