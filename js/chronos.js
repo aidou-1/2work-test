@@ -6,7 +6,7 @@ const vNav = p => 8 + p * .5;
 const derniereVma = () => { const l = lireTests().filter(x => x.id === "navette"); return l.length ? l[l.length - 1].v : 0; };
 const alluresVma = (v = derniereVma()) => v ? L(`Tes allures d’après ton test (VMA ${v} km/h) : facile vers ${(v * .6).toFixed(1)} km/h, soutenu vers ${(v * .92).toFixed(1)} km/h, sprint au-dessus de ${(v * 1.1).toFixed(1)} km/h.`, `Your paces from your test (top aerobic speed ${v} km/h): easy around ${(v * .6).toFixed(1)} km/h, hard around ${(v * .92).toFixed(1)} km/h, sprint above ${(v * 1.1).toFixed(1)} km/h.`) : "";
 function ouvrirNavette() {
-  clearInterval(tMin); let t0 = 0, pal = 0, nav = -1;
+  clearInterval(tMin); mnPause(); let t0 = 0, pal = 0, nav = -1;
   outil(L("Test navette", "Shuttle test"), L("Estime ta vitesse maximale aérobie (VMA) : elle sert ensuite à régler l’allure de tes séances cardio.", "Estimates your top aerobic speed: it is then used to set the pace of your cardio sessions."),
     `<div class="carnet"><h3>${L("Comment faire", "How it works")}</h3><p>${L("Place deux repères à 20 mètres l’un de l’autre, sur un sol plat. À chaque bip, tu dois avoir atteint le repère d’en face. Le rythme accélère un peu chaque minute. Arrête le test quand tu arrives en retard deux fois de suite.", "Set two markers 20 metres apart on flat ground. At each beep you must have reached the opposite marker. The pace gets slightly faster every minute. Stop the test when you are late twice in a row.")}</p>
       <p class="sh-aide">${L("Échauffe-toi 10 minutes avant. Test maximal : demande l’avis d’un médecin en cas de problème de santé.", "Warm up for 10 minutes first. Maximal test: ask a doctor if you have a health condition.")}</p></div>
@@ -45,7 +45,7 @@ const THEMES = {   // rounds à thème : [nom FR, EN, enchaînements [FR, EN]] ;
   contre: ["Contre-attaque", "Counter-punching", [["Esquive, direct", "Slip, cross"], ["Bloque, crochet", "Block, hook"], ["Recule, jab, direct", "Step back, jab, cross"], ["Pare, uppercut", "Parry, uppercut"], ["Esquive, crochet au corps, crochet à la tête", "Slip, hook to the body, hook to the head"], ["Rotation, direct, crochet", "Roll, cross, hook"]]],
   sac: ["Rafales au sac", "Bag flurries"], mixte: ["Mixte : un thème par round", "Mixed: one theme per round"] };
 function ouvrirCombat(retourVers) {
-  clearInterval(tMin); const R = { r: 6, d: 180, p: 60, c: 1, t: "libre", g: "d", ...lireJSON("combat", {}) }; let t0 = 0, cumul = 0, sec = -1, phase = "", prochain = 0, rafale = false;
+  clearInterval(tMin); mnPause(); const R = { r: 6, d: 180, p: 60, c: 1, t: "libre", g: "d", ...lireJSON("combat", {}) }; let t0 = 0, cumul = 0, sec = -1, phase = "", prochain = 0, rafale = false;
   const theme = k => R.t === "mixte" ? ["libre", "corps", "defense", "contre"][k % 4] : R.t, mains = () => R.g === "d" ? L("Jab : main gauche · direct : main droite", "Jab: left hand · cross: right hand") : L("Jab : main droite · direct : main gauche", "Jab: right hand · cross: left hand");
   const total = () => R.r * R.d + (R.r - 1) * R.p, ecoule = () => (cumul + (t0 ? Date.now() - t0 : 0)) / 1000 - 10;   // 10 s de préparation
   outil(L("Mode combat", "Fight mode"), L("Des rounds comme en salle : la cloche, l’alerte des dix dernières secondes, et un coach qui annonce les enchaînements.", "Rounds like at the gym: the bell, the ten-second warning, and a coach calling the combinations."),

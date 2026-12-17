@@ -80,7 +80,8 @@ majGardees(); addEventListener("offline", majGardees);
 const horsLigneSans = u => !navigator.onLine && MOI_GARDEES && !MOI_GARDEES.has(new URL(u, location.href).href);
 const imageMoi = (cat, id) => { const i = alias3d(id).find(i => IM3.images[cat + "/" + i] || (cat === "calque" && IM3.calques[i])), u = i && (IM3.images[cat + "/" + i] || IM3.calques[i].p); return u && !horsLigneSans(u) ? u : null; };
 // toujours en 3D : l'ancien réglage « rendu » reste enregistré mais n'est plus lu ; le dessin ne sert qu'en secours, si les images manquent
-const perso3d = a => !!IM3.perso && !horsLigneSans(IM3.perso.base) && (a.g !== "f" || [0, 1, 2, 3, 4].some(k => IM3.calques["_fille" + k]));   // hors ligne sans le corps gardé : le dessin
+const teteFille = a => [pk(a), 1, 2, 0, 3, 4].map(k => "_fille" + k).find(i => IM3.calques[i]);
+const perso3d = a => !!IM3.perso && !horsLigneSans(reglages3d(a).base) && (a.g !== "f" || (!!teteFille(a) && !horsLigneSans(IM3.calques[teteFille(a)].p)));   // hors ligne sans le corps gardé : le dessin
 const IMG_CACHE = {}, P3D = {}, P3P = {}, P3B = {};   // P3B : fichier de chaque tenue assemblée (la page n'a pas le droit de relire une adresse blob: avec fetch)
 // une image qui n'a pas pu se charger (hors ligne) est redemandée la fois suivante
 const chargeImg = src => IMG_CACHE[src] || (IMG_CACHE[src] = new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = e => { delete IMG_CACHE[src]; ko(e); }; i.src = src; }));
@@ -102,7 +103,7 @@ const pk = a => Math.min(4, Math.max(0, +a.peau || 0));
 // pose 3D (a._p) : le haut du corps de la pose remplace le haut debout ; gants, serviette et cape existent dans chaque pose
 const ACC_POSE = ["a6", "a2", "a10"];
 function piecesPortees(a) {
-  const f = a.g === "f", acc = a.acc || [], c = coiffure3d(a), tf = [pk(a), 1, 2, 0, 3, 4].map(k => "_fille" + k).find(i => IM3.calques[i]), g = f ? "fille" : "garcon";
+  const f = a.g === "f", acc = a.acc || [], c = coiffure3d(a), tf = teteFille(a), g = f ? "fille" : "garcon";
   const h = c !== (f ? "milongs" : "courts") && `h_${g}_${c}`, p = a._p && IM3.calques["P_" + a._p] ? a._p : null, tee = calque3d(a.tee);
   const haut = p ? (tee && IM3.calques[`P_${p}_${tee}`] ? `P_${p}_${tee}` : "P_" + p) : tee;
   const corps = acc.filter(id => !TETE3D.test(id)).map(id => p && ACC_POSE.includes(id) ? (IM3.calques[`P_${p}_${id}`] ? `P_${p}_${id}` : null) : calque3d(id));

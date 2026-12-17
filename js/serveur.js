@@ -138,6 +138,9 @@ export async function rendreMuet(c, uid, oui, motif) {
   if (oui) b.set(d("clubs", c, "sanctions", uid), { motif }); else b.delete(d("clubs", c, "sanctions", uid)); await b.commit();
 }
 export async function exclure(c, uid, motif, nom) {   // le membre exclu garde une notice avec le motif (exposé des motifs, DSA art. 17)
+  // droit vérifié avant le premier effacement : un co-coach ne peut exclure qu'un simple membre
+  const [cible, m] = await Promise.all([lireDoc("clubs", c, "membres", uid), lireDoc("clubs", c, "membres", moi())]);
+  if (!cible || !m || cible.role === "coach" || !(m.role === "coach" || (m.role === "cocoach" && cible.role === "membre"))) throw Object.assign(new Error("exclusion refusée"), { code: "permission-denied" });
   await X.setDoc(d("clubs", c, "exclus", uid), { motif, nom, t: X.serverTimestamp(), exp: exp(DUREES.exclus) });
   const cl = await lireDoc("clubs", c);
   for (const sal of ["", ...((cl && cl.sections) || []).map(x => x.id)]) { const se = await X.getDocs(col(...B(c, sal), "seances")).catch(() => null); for (const x of se ? se.docs : []) await X.deleteDoc(d(...B(c, sal), "seances", x.id, "faits", uid)).catch(() => {}); }

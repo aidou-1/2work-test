@@ -233,7 +233,7 @@ function ouvrirProgres() {
       .map(([v, t, c, ic]) => `<div class="kpi" style="--c:${c}"><i class="emoji" aria-hidden="true">${ic}</i><b${typeof v === "number" ? ` data-v="${v}"` : ""}>${typeof v === "number" ? 0 : v}</b><span>${t}</span></div>`).join("")}</div>
     <div class="carte"><h2><i class="emoji" aria-hidden="true">📅</i>${L("Cette semaine", "This week")}</h2><div class="barres">${sem.map((m, k) => `<div class="${k === (auj.getDay() + 6) % 7 ? "auj" : ""}"><b>${m || ""}</b><i style="--h:${m / mx * 100}%;--k:${k}"></i>${JOURS()[k]}</div>`).join("")}</div></div>
     <div class="carte"><h2><i class="emoji" aria-hidden="true">🗓️</i>${L("4 derniers mois", "Last 4 months")}</h2><div class="chaleur">${cases}</div>
-      <div class="legende-ch">${L("Moins", "Less")} <i style="background:var(--soft)"></i><i style="background:#C7D2FE"></i><i style="background:#818CF8"></i><i style="background:#4F46E5"></i><i style="background:#312E81"></i> ${L("Plus", "More")}</div></div>
+      <div class="legende-ch">${L("Moins", "Less")} ${["", "n1", "n2", "n3", "n4"].map(n => `<i class="${n}"></i>`).join("")} ${L("Plus", "More")}</div></div>
     ${blocsJeu()}
     ${blocParrain()}
     ${blocsForme()}
@@ -712,7 +712,7 @@ function statsMois(m) {
     mode: compte(x => x.m)[0], seance: compte(x => x.t)[0], exos: compte(x => x.e || []).slice(0, 3), moment: moments[0] && moments[0][0] };
 }
 let rc = { i: 0, slides: [], t: null, m: "" };
-const RC_FONDS = ["linear-gradient(160deg,#4F46E5,#7C3AED 55%,#DB2777)", "linear-gradient(160deg,#0EA5E9,#2563EB 60%,#1E1B4B)", "linear-gradient(160deg,#10B981,#0E7490 60%,#0B1235)",
+const RC_FONDS = ["linear-gradient(160deg,#C2410C,#9F1239 55%,#1E1B4B)", "linear-gradient(160deg,#0EA5E9,#2563EB 60%,#1E1B4B)", "linear-gradient(160deg,#10B981,#0E7490 60%,#0B1235)",
   "linear-gradient(160deg,#F59E0B,#EA580C 55%,#9F1239)", "linear-gradient(160deg,#EC4899,#9333EA 60%,#1E1B4B)", "linear-gradient(160deg,#F97316,#E11D48 60%,#4C0519)", "linear-gradient(160deg,#22D3EE,#6366F1 55%,#312E81)", "linear-gradient(160deg,#1E1B4B,#4338CA 50%,#DB2777)"];
 function ouvrirRecap(m) {
   const S = statsMois(m), mois = nomMois(m).split(" ")[0], sl = [];
@@ -759,7 +759,7 @@ let rcAppui = 0;
 $("rcFermer").onclick = () => { clearTimeout(rc.t); retour(() => ouvrirProgres()); };
 function partagerRecap() {   // image 1080 × 1920 pour les stories
   const S = rc.S, c = document.createElement("canvas"); c.width = 1080; c.height = 1920; const x = c.getContext("2d");
-  const g = x.createLinearGradient(0, 0, 1080, 1920); g.addColorStop(0, "#4F46E5"); g.addColorStop(.55, "#7C3AED"); g.addColorStop(1, "#DB2777"); x.fillStyle = g; x.fillRect(0, 0, 1080, 1920);
+  const g = x.createLinearGradient(0, 0, 1080, 1920); g.addColorStop(0, "#C2410C"); g.addColorStop(.55, "#9F1239"); g.addColorStop(1, "#1E1B4B"); x.fillStyle = g; x.fillRect(0, 0, 1080, 1920);
   x.fillStyle = "rgba(255,255,255,.12)"; [[880, 260, 300], [160, 1500, 220], [950, 1700, 140]].forEach(([a, b, r]) => { x.beginPath(); x.arc(a, b, r, 0, 7); x.fill(); });
   x.fillStyle = "#fff"; x.textAlign = "center";
   x.font = "800 64px 'Barlow Condensed', Arial Narrow, sans-serif"; x.fillText("2 WORK", 540, 190);

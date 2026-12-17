@@ -30,7 +30,7 @@ const MINUTEURS = {   // nom, sous-titre, couleur de l'effort, unité, réglages
     regl: [["n", "Répétitions", "Reps", n3([4, 6, 8, 10, 12, 16]), 8], ["d", "Un départ toutes les", "A start every", secs([[45, "45 s"], [60, "1 min"], [75, "1 min 15"], [90, "1 min 30"], [120, "2 min"], [150, "2 min 30"]]), 90]],
     phases: R => fois(R.n, i => [{ e: 1, d: R.d, voix: ["Départ", "Go"], lab: [`Répétition ${i + 1}/${R.n}`, `Rep ${i + 1}/${R.n}`] }]) } };
 function ouvrirMinuteurSport(cle, grp, retourVers = () => vueMode(grp)) {
-  clearInterval(tMin); const M = MINUTEURS[cle], R = { ...Object.fromEntries(M.regl.map(r => [r[0], r[4]])), ...(lireJSON("minuteurs", {})[cle] || {}) };
+  clearInterval(tMin); mnPause(); const M = MINUTEURS[cle], R = { ...Object.fromEntries(M.regl.map(r => [r[0], r[4]])), ...(lireJSON("minuteurs", {})[cle] || {}) };
   let P = [], t0 = 0, cumul = 0, sec = -1, cour = -1, prochain = 0;
   const total = () => P.reduce((s, p) => s + p.d, 0), ecoule = () => (cumul + (t0 ? Date.now() - t0 : 0)) / 1000 - 10, dire = (c, v = 1.2) => c && parler(c[langueVoix === "fr" ? 0 : 1], 700, v);   // 10 s de préparation
   outil(L(...M.nom), L(...M.sous), `<div class="carnet" id="msRegl">${M.regl.map(([k, f, e, o]) => `<span class="champ-titre">${L(f, e)}</span>${chips("m" + k, o, R[k])}`).join("")}${M.aide ? `<p class="sh-aide">${L(...M.aide)}</p>` : ""}</div>

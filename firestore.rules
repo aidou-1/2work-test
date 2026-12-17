@@ -14,6 +14,8 @@ service cloud.firestore {
     function role(c) { return get(membreDoc(c)).data.role; }
     function staff(c) { return membre(c) && role(c) in ['coach', 'cocoach']; }
     function coach(c) { return membre(c) && role(c) == 'coach'; }
+    // cible d'une sanction ou d'une exclusion : un simple membre pour tout le staff, un co-coach pour le coach seul
+    function sanctionnable(c, u) { let r = get(/databases/$(db)/documents/clubs/$(c)/membres/$(u)).data.role; return r == 'membre' || (r == 'cocoach' && coach(c)); }
     function seulement(l) { return D().diff(resource.data).affectedKeys().hasOnly(l); }
     function champs(oblig, permis) { return D().keys().hasAll(oblig) && D().keys().hasOnly(permis); }
     function texte(s, max) { return s is string && s.size() > 0 && s.size() <= max; }
@@ -162,12 +164,12 @@ service cloud.firestore {
       match /exclus/{uid} {
         allow read: if (connecte() && moi() == uid) || staff(c);
         allow create: if staff(c) && uid != moi() && champs(['motif', 'nom', 't'], ['motif', 'nom', 't', 'exp']) && expOk(90) && texte(D().motif, 60) && texteVide(D().nom, 40) && maintenant(D().t)
-          && get(/databases/$(db)/documents/clubs/$(c)/membres/$(uid)).data.role != 'coach';
+          && sanctionnable(c, uid);
         allow delete: if (connecte() && moi() == uid) || staff(c);
       }
       match /seances/{s} {
         allow read: if membre(c);
-        allow create, update: if staff(c) && seanceOk();
+        allow create, update: if staff(c) && id(s) && seanceOk();
         allow delete: if staff(c);
         match /faits/{uid} {
           allow read: if staff(c) || (connecte() && moi() == uid);
@@ -177,7 +179,7 @@ service cloud.firestore {
       }
       match /messages/{m} {
         allow read: if membre(c);
-        allow create: if msgCreeOk(c);
+        allow create: if id(m) && msgCreeOk(c);
         allow update: if msgMajOk(c);
         allow delete: if coach(c);   // seulement pour supprimer le club entier
       }
@@ -185,7 +187,7 @@ service cloud.firestore {
       match /salons/{sal} {
         match /seances/{s} {
           allow read: if dansSection(c, sal);
-          allow create, update: if staff(c) && seanceOk();
+          allow create, update: if staff(c) && id(s) && seanceOk();
           allow delete: if staff(c) || (connecte() && sal == 'u_' + moi());   // ses séances personnelles, en quittant le club
           match /faits/{uid} {
             allow read: if staff(c) || (connecte() && (moi() == uid || sal == 'u_' + moi()));   // ses séances personnelles : liste complète pour les effacer en partant
@@ -195,7 +197,7 @@ service cloud.firestore {
         }
         match /messages/{m} {
           allow read: if dansSection(c, sal);
-          allow create: if dansSection(c, sal) && !sal.matches('u_.*') && msgCreeOk(c);   // pas de messages privés
+          allow create: if id(m) && dansSection(c, sal) && !sal.matches('u_.*') && msgCreeOk(c);   // pas de messages privés
           allow update: if dansSection(c, sal) && msgMajOk(c);
           allow delete: if staff(c);   // section ou club supprimés
         }
@@ -225,12 +227,12 @@ service cloud.firestore {
       match /sanctions/{uid} {
         allow read: if staff(c) || (connecte() && moi() == uid);
         allow create, update: if staff(c) && uid != moi() && champs(['motif'], ['motif']) && texte(D().motif, 60)
-          && get(/databases/$(db)/documents/clubs/$(c)/membres/$(uid)).data.role != 'coach';
+          && sanctionnable(c, uid);
         allow delete: if staff(c) || (connecte() && moi() == uid);
       }
       match /signalements/{r} {
         allow read, delete: if staff(c);
-        allow create: if membre(c) && champs(['m', 'extrait', 'auteur', 't'], ['m', 'extrait', 'auteur', 't', 'sal', 'exp', 'par']) && expOk(180) && (!('par' in D()) || D().par == moi())   // par : anciennes versions seulement
+        allow create: if membre(c) && id(r) && champs(['m', 'extrait', 'auteur', 't'], ['m', 'extrait', 'auteur', 't', 'sal', 'exp', 'par']) && expOk(180) && (!('par' in D()) || D().par == moi())   // par : anciennes versions seulement
           && (!('sal' in D()) || id(D().sal)) && id(D().m) && texteVide(D().extrait, 200) && texteVide(D().auteur, 20) && maintenant(D().t);
       }
     }
