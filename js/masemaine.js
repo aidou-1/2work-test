@@ -215,7 +215,7 @@ function listeSemaine() {
   const P = lirePlan(), W = semaineComplete(P), auj = jourSemaine(), Z = $("plSemaine");
   if (!W.jours.some(x => x.clubs.length || x.perso || x.coach.length) && !(lireJSON("clubSemaine", {}).propose || []).length) { Z.innerHTML = `<p class="vide">${L("Ajoute un club ou touche les jours où tu veux t’entraîner.", "Add a club or tap the days you want to train.")}</p>`; return; }
   const et = l => l.length > 1 ? l.slice(0, -1).join(", ") + L(" et ", " and ") + l[l.length - 1] : l[0] || "", jp = W.jours.filter(x => x.perso).map(x => JOURS_LONGS()[x.d]);   // jours de séance perso réels (sans les jours de club)
-  const U = suiviSemaine(W), suite = U.suite.map(e => JOURS_LONGS()[e.d].slice(0, 3) + ". " + nomSuivi(e));
+  const U = suiviSemaine(W), suite = U.suite.map(e => JOURS_LONGS()[e.d].slice(0, 3) + ". " + nomSuivi(e)), A = lireActs().filter(a => a.src === "hors");
   // une séance pas faite : lancer, déplacer, valider (faite sans l'appli) ou abandonner ; un club : le noter
   const btCoach = (x, i, cs) => `<button class="toggle" data-cgo="${x.d}:${i}">▶ ${L("Lancer", "Start")}</button><button class="ms-retirer" data-cfait="${x.d}:${i}">✅ ${L("Fait", "Done")}</button>`;
   const rattr = e => e.cs ? `<li style="--c:var(--coach)"><span><b>${JOURS_LONGS()[e.x.d]} · ${nomSuivi(e)}</b><small>${L("Séance du coach pas encore faite", "Coach workout not done yet")} · ${echap(e.cs.club)}</small></span><span class="ms-liens">${btCoach(e.x, e.i, e.cs)}</span></li>` : `<li style="--c:${e.c ? "var(--brand)" : e.s.c}"><span><b>${JOURS_LONGS()[e.x.d]} · ${nomSuivi(e)}</b><small>${e.c ? L("Séance de club pas encore notée", "Club session not logged yet") : e.s.passe ? L("Le programme reprend là où tu en es", "The programme picks up where you are") : L("Prévue mais pas faite", "Planned but not done")}</small></span><span class="ms-liens">${e.c
@@ -228,7 +228,7 @@ function listeSemaine() {
     ${U.retard.length ? `<h4>⚠️ ${L("À rattraper", "To catch up")}</h4><ul class="ms-rattr">${U.retard.map(rattr).join("")}</ul>` : ""}</div>` : "";
   const CS = lireJSON("clubSemaine", {}), props = (CS.propose || []).filter(x => SP[x.sp]);
   const propose = props.map((x, i) => `<div class="carnet ms-propose"><b>📣 ${L("Planning de ton club", "Your club’s schedule")} · ${echap(x.nom)}</b><p class="sh-aide">${L(...SP[x.sp].nom)} : ${x.jours.map(d => L(...JOURS_SP[d]) + " (" + L(...(typesClub(x.sp)[x.types[d]] || ["?", "?"]).slice(0, 2)).toLowerCase() + ")").join(", ")}. ${L("Tes réglages actuels pour ce sport sont différents.", "Your current settings for this sport are different.")}</p><div class="partage-btns"><button class="primary" data-papp="${i}">${L("Appliquer", "Apply")}</button><button class="toggle contour" data-pign="${i}">${L("Garder mes réglages", "Keep my settings")}</button></div></div>`).join("");
-  Z.innerHTML = `${propose}${jp.length ? `<p class="pl-plan">📌 <b>${L("Mon plan", "My plan")}</b> : ${L(`le ${et(jp)} à ${P.heure}`, `${et(jp)} at ${P.heure}`)}${P.lieu ? ", " + echap(P.lieu) : ""}. ${L("Imprévu ? <b>Plan B</b> : 7 minutes de Quick start, plutôt que rien.", "Something came up? <b>Plan B</b>: 7 minutes of Quick start, rather than nothing.")}</p>` : ""}${suivi}
+  Z.innerHTML = `${propose}${jp.length ? `<p class="pl-plan">📌 <b>${L("Mon plan", "My plan")}</b> : ${L(`le ${et(jp)} à ${P.heure}`, `${et(jp)} at ${P.heure}`)}${P.lieu ? ", " + echap(P.lieu) : ""}. ${L("Imprévu ? <b>Plan B</b> : 7 minutes de Quick start, plutôt que rien.", "Something came up? <b>Plan B</b>: 7 minutes of Quick start, rather than nothing.")}</p>` : ""}${suivi}<div class="partage-btns sv-ms"><button class="toggle" id="msAct">+ ${L("Activité hors appli", "Activity outside the app")}</button><button class="toggle contour" id="msSuivi">📈 ${L("Mon suivi", "My log")}</button></div>
     <h2 class="sec">${L("Cette semaine", "This week")}</h2><ul class="list semaine-liste ms-liste">${W.jours.map(x => { const S = x.perso ? x.perso.s : x.mob ? x.mob.s : null, lance = S && S.go && !x.ok && x.d >= auj;
       const futur = x.d >= auj, ajouter = futur ? `<button class="ms-retirer" data-add="${x.d}">+ ${L("Ajouter", "Add")}</button>` : "", retirable = S && !x.fait && x.d >= auj, changer = !x.fait && x.d >= auj ? `<button class="ms-retirer" data-chg="${x.d}">${L("Changer", "Change")}</button>` : "";
       return `<li class="${x.d === auj ? "auj" : ""}${S || x.clubs.length || x.coach.length ? "" : " repos"}${x.dispo ? " dispo" : ""}" style="--c:${S ? S.c : x.clubs.length ? "var(--brand)" : "transparent"}">${x.d >= auj && !x.fait ? `<button class="jr ms-jr" data-chg="${x.d}" aria-label="${L("Choisir l’entraînement du ", "Choose the workout for ") + JOURS_LONGS()[x.d]}">` : `<span class="jr">`}${JOURS_LONGS()[x.d].slice(0, 3)}<small>${x.dt.getDate()}</small>${x.d >= auj && !x.fait ? "</button>" : "</span>"}<div>
@@ -237,6 +237,7 @@ function listeSemaine() {
         ${x.retire && x.d >= auj ? `<b>${L("Séance retirée", "Session removed")}</b><small>${L("Tu as allégé ta semaine.", "You lightened your week.")}</small><span class="ms-liens"><button class="ms-retirer" data-on="${x.j}">↺ ${L("Remettre", "Put back")}</button>${changer}</span>`
         : S && x.avance ? `<b>${S.t}</b><small>${L("Déjà faite le ", "Already done on ") + JOURS_LONGS()[(new Date(x.avance + "T12:00").getDay() + 6) % 7]} ✓ · ${L("ce jour reste libre", "this day stays free")}</small>`
         : S ? `<b>${x.mob ? "🧘 " : ""}${S.t}</b><small>${x.mob ? x.mob.r : S.s}${x.perso && x.perso.note ? " · " + x.perso.note : ""}${etat(x)}</small><span class="ms-liens">${changer}${ajouter}${retirable ? `<button class="ms-retirer" data-off="${x.j}">${L("Retirer", "Remove")}</button>` : ""}${liensSuivi(x, S)}</span>` : x.clubs.length ? (x.avant && x.d >= auj ? `<button class="ms-avant" data-avant="${x.d}">🧘 ${L("10 min de mobilité avant le club", "10 min of mobility before the club")}</button>` : "") + (changer ? `<span class="ms-liens">${changer.replace(L("Changer", "Change"), "+ " + L("Ajouter une séance", "Add a session"))}</span>` : "") : `${x.coach.length ? "" : `<b>${L("Repos", "Rest")}</b><small>${L("Marche, vélo tranquille ou rien du tout : ça fait partie du plan.", "A walk, an easy ride or nothing at all: it is part of the plan.")}</small>`}${changer ? `<span class="ms-liens">${changer.replace(L("Changer", "Change"), "+ " + L("Ajouter une séance", "Add a session"))}</span>` : ""}`}
+        ${A.filter(a => a.j === x.j).map(a => `<div class="ms-extra" style="--c:var(--muted)"><span><b>＋ ${echap(a.t || nomSpSv(a.sp))}</b><small>${L("hors appli", "outside the app")} · ${a.min} min${a.ef ? " · " + L("effort", "effort") + " " + a.ef + "/10" : ""}</small></span><span class="fait">✓</span></div>`).join("")}
         ${x.extras.map((e, i) => `<div class="ms-extra" style="--c:${e.s.c}"><span><b>+ ${e.s.t}</b><small>${e.s.s}${e.dep ? "" : " · " + L("ajoutée par toi", "added by you")}${e.note}</small></span>${e.dep && W.jours.find(z => z.j === e.dep).ok ? `<span class="fait">✓</span>` : futur ? `<button class="toggle" data-xgo="${x.d}:${i}" aria-label="${L("Lancer", "Start")}">▶</button><button class="ms-retirer" ${e.dep ? `data-xdep="${e.dep}"` : `data-xdel="${x.j}:${i}"`} aria-label="${L("Enlever cette séance ajoutée", "Remove this added session")}">✕</button>` : ""}</div>`).join("")}
       </div>${x.ok ? `<span class="fait">✓</span>` : lance ? `<button class="toggle" data-go="${x.d}">${x.d === auj ? L("Lancer", "Start") : "▶"}</button>` : ""}</li>`; }).join("")}</ul>
     ${W.notes.length ? `<div class="carnet ms-notes"><h3>🔀 ${L("Ce qui a été adapté", "What was adapted")}</h3><ul class="prog-obj">${W.notes.map(n => `<li>${n}</li>`).join("")}</ul></div>` : ""}
@@ -268,7 +269,7 @@ function listeSemaine() {
   // suivi : valider à la main, relancer, refaire ou déplacer une séance (semaine en cours seulement)
   const majSuivi = (f, msg) => { const Q = lirePlan(); f(Q); stocker("planning", JSON.stringify(Q)); listeSemaine(); if (msg) bulleMs(msg); };
   Z.querySelectorAll("[data-coche]").forEach(b => b.onclick = () => majSuivi(Q => Q.fait = semaineSeule({ ...Q.fait, [b.dataset.coche]: 1 }), L("Séance validée : bien joué !", "Session confirmed: well done!")));
-  Z.querySelectorAll("[data-decoche]").forEach(b => b.onclick = () => majSuivi(Q => Q.fait = semaineSeule({ ...Q.fait, [b.dataset.decoche]: 0 })));
+  Z.querySelectorAll("[data-decoche]").forEach(b => b.onclick = () => { const Pv = lirePrevu(), j = b.dataset.decoche; if (Pv[j]) { Pv[j].st = ""; stocker("suiviPrevu", JSON.stringify(Pv)); } majSuivi(Q => Q.fait = semaineSeule({ ...Q.fait, [j]: 0 })); });
   Z.querySelectorAll("[data-xdep]").forEach(b => b.onclick = () => majSuivi(Q => Q.dep = semaineSeule({ ...Q.dep, [b.dataset.xdep]: "" })));
   Z.querySelectorAll("[data-rgo], [data-re]").forEach(b => b.onclick = () => lancer(W.jours[+(b.dataset.rgo || b.dataset.re)].perso.s));
   Z.querySelectorAll("[data-dep]").forEach(b => b.onclick = () => { const x = W.jours[+b.dataset.dep];
@@ -278,6 +279,8 @@ function listeSemaine() {
   $("msValider").onclick = () => { const Q = lirePlan(); Q.valide = jourCle(); stocker("planning", JSON.stringify(Q)); if (typeof majRappelSW === "function") majRappelSW();
     retour(() => ecran("menu", () => scrollTo(0, 0))); bulleMs(L("Semaine validée : l’accueil, les rappels et ta batterie suivent ce plan.", "Week confirmed: home, reminders and your battery follow this plan.")); };
   Z.querySelectorAll("[data-note]").forEach(b => b.onclick = () => feuilleClub(b.dataset.j, b.dataset.note, renduPlanning));
+  $("msAct").onclick = () => feuilleValid({ type: "hors", j: jourCle() }, "hors", () => { majForme(); listeSemaine(); });
+  $("msSuivi").onclick = feuilleSuivi;
   if ($("plIcs")) { $("plIcs").onclick = exporterIcs; blocRappel(); majRappelSW(); }
 }
 // choix de l'entraînement d'un jour : les types, les séances du parcours de chaque sport de club, revenir au plan ou repos
@@ -296,7 +299,7 @@ function bilanSemaine() {
   if (!(auj === 6 || auj === 0) || P.bilanVu === a || !((P.jours || []).length || sportsClub().length)) return null;
   const faites = h.filter(e => e.j >= a && e.j <= z).length, clubs = clubsEntre(a, z), notes = clubs.filter(c => c.note).length, ch = chargeEntre(h, a, z), chAvant = chargeEntre(h, avant, jourCle(plusJ(L0, -1)));
   const F = lireForme(), bat = Array.from({ length: 7 }, (_, k) => jourCle(plusJ(L0, k))).filter(j => F[j]).map(j => batterie(j, F, h)).filter(Boolean).map(b => b.v);
-  return { a, suiv: jourCle(plusJ(L0, 7)), faites, prevues: (P.jours || []).length, clubs: clubs.length, notes, ch, evol: chAvant ? Math.round((ch / chAvant - 1) * 100) : null, bat: bat.length ? Math.round(bat.reduce((t, v) => t + v, 0) / bat.length) : null, dure: clubs.filter(c => c.dur).length };
+  return { a, suiv: jourCle(plusJ(L0, 7)), faites, acts: lireActs().filter(e => e.src === "hors" && e.j >= a && e.j <= z).length, prevues: (P.jours || []).length, clubs: clubs.length, notes, ch, evol: chAvant ? Math.round((ch / chAvant - 1) * 100) : null, bat: bat.length ? Math.round(bat.reduce((t, v) => t + v, 0) / bat.length) : null, dure: clubs.filter(c => c.dur).length };
 }
 // bilan affiché dans une feuille ouverte depuis la tuile « Semaine » de Ma forme ; sans Z, on masque seulement l'ancienne carte séparée
 function carteBilan(Z) {
@@ -305,13 +308,15 @@ function carteBilan(Z) {
   const lourd = (B.evol !== null && B.evol > 30) || (B.bat !== null && B.bat < 50);
   Z.innerHTML = `<strong>📊 ${L("Bilan de ta semaine", "Your week in review")}</strong>
     <ul class="bilan-l"><li>${L("Séances avec l’appli", "Workouts with the app")} : <b>${B.faites}</b>${B.prevues ? " / " + B.prevues + " " + L("prévues", "planned") : ""}</li>
+      ${B.acts ? `<li>${L("Activités hors appli", "Activities outside the app")} : <b>${B.acts}</b></li>` : ""}
       ${B.clubs ? `<li>${L("Séances de club", "Club sessions")} : <b>${B.clubs}</b>${B.dure ? ` (${B.dure} ${L("dures", "hard")})` : ""} · ${B.notes} ${L("notée(s)", "logged")}</li>` : ""}
       <li>${L("Charge", "Load")} : <b>${B.ch}</b>${B.evol !== null ? ` (${B.evol > 0 ? "+" : ""}${B.evol} % ${L("par rapport à la semaine d’avant", "vs the week before")})` : ""}</li>
       ${B.bat !== null ? `<li>${L("Batterie moyenne", "Average battery")} : <b>${B.bat} %</b></li>` : ""}</ul>
     <small>${lourd ? L("Ta semaine a été chargée : une semaine plus légère t’aidera à progresser sans te blesser.", "Your week was heavy: a lighter week will help you progress without getting hurt.") : L("Bel équilibre : tu peux garder le même rythme.", "Good balance: you can keep the same pace.")}</small>
-    <div class="bilan-b"><button class="${lourd ? "toggle" : "primary"}" id="biGarder">${L("Garder le même rythme", "Keep the same pace")}</button><button class="${lourd ? "primary" : "toggle"}" id="biAlleger">${L("Alléger la semaine prochaine", "Lighten next week")}</button></div>`;
+    <button class="toggle contour" id="biGraph">📈 ${L("Graphiques de mon suivi", "My training charts")}</button><div class="bilan-b"><button class="${lourd ? "toggle" : "primary"}" id="biGarder">${L("Garder le même rythme", "Keep the same pace")}</button><button class="${lourd ? "primary" : "toggle"}" id="biAlleger">${L("Alléger la semaine prochaine", "Lighten next week")}</button></div>`;
   const fin = allege => { const Q = lirePlan(); Q.bilanVu = B.a; if (allege) Q.allege = B.suiv; else if (Q.allege === B.suiv) delete Q.allege; stocker("planning", JSON.stringify(Q)); fermerFeuille(); majSemaine();
     bulleMs(allege ? L("C’est noté : la semaine prochaine sera allégée.", "Noted: next week will be lighter.") : L("C’est noté : même rythme la semaine prochaine.", "Noted: same pace next week.")); };
+  $("biGraph").onclick = feuilleSuivi;
   $("biGarder").onclick = () => fin(0); $("biAlleger").onclick = () => fin(1);
 }
 // petit message de confirmation, lu par les lecteurs d'écran

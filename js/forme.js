@@ -5,6 +5,12 @@
    rv : heure du réveil approchée (minutes, heure de la 1re réponse du jour, bornée 5 h-11 h) ; si : siestes [{ t: minutes, d: durée en min }] ; p : points de la journée [{ t: minutes, e, st, f }] (f : corps lourd, 1 léger à 5 lourd).
    Les séances de club, tous sports (js/sport.js, clé « clubJournal ») comptent dans la charge et la fatigue de la veille. */
 const lireForme = () => lireJSON("forme", {});
+// activités notées dans le suivi (format dans js/suivi.js) : charge au même barème qu'un club (minutes × effort / 4, effort non noté = modéré) ;
+// le ressenti d'un club n'en a pas, sa charge vient de clubJournal
+const lireActs = () => lireJSON("activites", []), chargeAct = a => a.src === "club" ? 0 : Math.round((a.min || 0) * (a.ef || 5) / 4);
+const chargeActsEntre = (de, a) => lireActs().filter(x => x.j >= de && x.j <= a).reduce((t, x) => t + chargeAct(x), 0);
+// gêne notée après une séance d'hier ou d'aujourd'hui : prise en compte comme celle du matin quand le questionnaire n'en signale pas
+const douleurRessenti = () => { const auj = jourCle(), a = lireActs().filter(x => x.dl && x.j >= decaler(auj, -1)).pop(); return a ? { dl: a.dl, z: a.z || [] } : {}; };
 function stockerForme(F) {
   const lim = decaler(jourCle(), -365);   // conservation limitée à un an
   stocker("forme", JSON.stringify(Object.fromEntries(Object.entries(F).filter(([j]) => j >= lim))));
@@ -26,11 +32,12 @@ function habitudeClub() {
   const durs = l.reduce((t, sp) => { const Q = spPref(sp), Ty = typesClub(sp); return t + Q.jours.filter(d => (Ty[(Q.types || {})[d]] || Object.values(Ty)[0])[3]).length; }, 0);
   return { jours, durs, seuilDurs: Math.max(5, durs + (compet ? 3 : 2)), seuilAffilee: Math.max(3, Math.min(6, jours)) };
 }
-const chargeEntre = (h, de, a) => h.filter(x => x.j >= de && x.j <= a).reduce((t, x) => t + chargeX(x), 0) + clubsEntre(de, a).reduce((t, x) => t + Math.round(x.min * x.ef / 4), 0);
+// activités notées hors appli et séances prévues faites sans l'appli (js/suivi.js) comptées comme un club
+const chargeEntre = (h, de, a) => h.filter(x => x.j >= de && x.j <= a).reduce((t, x) => t + chargeX(x), 0) + clubsEntre(de, a).reduce((t, x) => t + Math.round(x.min * x.ef / 4), 0) + chargeActsEntre(de, a);
 // charge des 7 derniers jours rapportée à la moyenne hebdomadaire des 28 derniers jours (null sans 4 semaines d'historique : sinon la moyenne serait sous-estimée)
 function ratioCharge(j = jourCle(), h = lireHist()) {
   const aigue = chargeEntre(h, decaler(j, -6), j), chro = chargeEntre(h, decaler(j, -27), j) / 4;
-  return h.some(x => x.j <= decaler(j, -27)) && chro >= 20 ? aigue / chro : null;
+  return (h.some(x => x.j <= decaler(j, -27)) || lireActs().some(x => x.j <= decaler(j, -27))) && chro >= 20 ? aigue / chro : null;
 }
 /* Base personnelle : chacun a sa « normale » (un 3/5 d'énergie n'a pas le même sens pour tout le monde) et le corps change avec le temps.
    On garde la moyenne et l'écart habituel de chaque réponse sur les 28 jours précédents (au moins 7 réponses), puis on compare le jour à cette base,
@@ -57,7 +64,7 @@ function batterie(j = jourCle(), F = lireForme(), h = lireHist()) {
   const parts = [[L("Sommeil", "Sleep"), item("h", borne01((r.h - besoin + 4) / 4), 30), 30], [L("Qualité", "Quality"), note("q"), 15], [L("Énergie", "Energy"), note("e"), 25], [L("Courbatures", "Soreness"), note("c", 1), 15], [L("Stress", "Stress"), note("st", 1), 15]];
   const dette = [1, 2, 3].reduce((t, k) => { const x = F[decaler(j, -k)]; return t + (x ? Math.max(0, besoin - x.h) : 0); }, 0);
   if (dette >= 1.5) parts.push([L("Dette de sommeil (3 nuits)", "Sleep debt (3 nights)"), -Math.min(10, dette * 2.5), 0]);
-  const ra = ratioCharge(decaler(j, -1), h), veille = h.filter(x => x.j === decaler(j, -1)), cl = clubsDu(decaler(j, -1)), dure = veille.some(x => x.ef >= 8 || x.rs === 3 || chargeX(x) >= 80) || cl.some(x => x.dur);
+  const ra = ratioCharge(decaler(j, -1), h), veille = h.filter(x => x.j === decaler(j, -1)), cl = clubsDu(decaler(j, -1)), dure = veille.some(x => x.ef >= 8 || x.rs === 3 || chargeX(x) >= 80) || cl.some(x => x.dur) || lireActs().some(x => x.j === decaler(j, -1) && x.ef >= 8);
   const malus = (ra && ra > 1.3 ? Math.min(15, (ra - 1.3) * 30) : 0) + (cl.some(x => x.t === "spar") ? 8 : dure ? 5 : 0);
   if (malus) parts.push([L("Fatigue des séances", "Training fatigue"), -malus, 0]);
   if (r.dl) parts.push([L("Douleur ou gêne", "Pain or discomfort"), r.dl === 2 ? -15 : -6, 0]);
@@ -148,10 +155,12 @@ function brancherClub(c) {
 }
 function noterClub(j, c) {
   const C = lireClubs(), lim = decaler(jourCle(), -365), n = C[j] && C[j].sp ? { [C[j].sp]: { t: C[j].t, ef: C[j].ef } } : C[j] || {};   // conservation limitée à un an ; l'ancien format d'un seul sport est converti
-  C[j] = { ...n, [c.sp]: { t: c.t, ef: c.t === "non" ? 0 : c.ef } };
+  C[j] = { ...n, [c.sp]: { t: c.t, ef: c.t === "non" ? 0 : c.ef, ...(c.min && c.t !== "non" ? { min: c.min } : {}) } };   // min : durée réelle notée dans le ressenti
   stocker("clubJournal", JSON.stringify(Object.fromEntries(Object.entries(C).filter(([k]) => k >= lim))));
 }
 function feuilleClub(j, sp = "boxe", apres = majForme) {
+  // feuille complète du suivi (type, durée, effort, ressenti) ; l'ancienne reste en secours
+  if (typeof feuilleValid === "function" && j <= jourCle()) return feuilleValid({ type: "club", j, sp }, "mod", () => { majForme(); if (apres !== majForme) apres(); });
   const x = clubJour(sp, j), t0 = Object.keys(typesClub(sp))[0], c = x ? { sp, t: x.t, ef: x.ef } : { sp, t: t0, ef: typesClub(sp)[t0][2] }, auj = jourCle();
   ouvrirFeuilleInfo(L(...SP[sp].nom) + " · " + (j === auj ? L("ma séance de club d’aujourd’hui", "today’s club session") : j === decaler(auj, -1) ? L("ma séance de club d’hier", "yesterday’s club session") : L("séance de club du ", "club session on ") + new Date(j + "T12:00").toLocaleDateString(L("fr-FR", "en-GB"), { weekday: "long", day: "numeric" })), `<p class="sh-aide">${L("Ce que tu as vraiment fait : ta semaine, ta charge et ta batterie de demain en tiennent compte.", "What you actually did: your week, your load and tomorrow’s battery take it into account.")}</p>
     <div class="fm-q">${blocClub(c)}</div><button class="primary" id="fmClOk">${L("Enregistrer", "Save")}</button>`);
@@ -230,7 +239,7 @@ const SOLLICITE = { epaule: /épaule|deltoïde|coiffe|pompe|push|développ|dips|
   genou: /genou|squat|fente|saut|sauté|jump|step|chaise|pistol|burpee|skater|lunge|bond|pliom|knee/i, cheville: /cheville|mollet|saut|jump|corde|sprint|skipping|talon|pointes? de pieds?|burpee|skater|ankle|calf/i };
 // nom et muscles travaillés seulement (la description cite souvent d'autres parties du corps) ; les étirements doux ne sont pas signalés
 const zonesEx = id => { const e = EXERCICES[id]; if (!e || e.etir) return []; const t = [e.nom, e.nomFr, e.muscles].join(" "); return Object.keys(SOLLICITE).filter(z => SOLLICITE[z].test(t)); };
-const zonesDouleur = () => { const r = lireForme()[jourCle()]; return r && r.dl ? r.z || [] : []; };
+const zonesDouleur = () => { const r = lireForme()[jourCle()]; return r && "dl" in r ? (r.dl ? r.z || [] : []) : douleurRessenti().z || []; };
 const nomZone = z => L(ZONES_FM[z][0], ZONES_FM[z][1]);
 // silhouette de face ; chaque zone est un bouton (cible de 44 px au moins à l'écran)
 function carteCorps(sel) {
@@ -262,7 +271,7 @@ function feuilleDouleur() {
 /* Option recommandée (à la place du Plan B sur l'accueil) quand la fatigue ou le risque de blessure est fort :
    douleur ou gêne localisée → séance sans douleur ; batterie très basse ou charge de la semaine en forte hausse → récupération active. */
 function optionRecommandee() {
-  const N = batterieMaintenant(), r = lireForme()[jourCle()] || {}, zs = r.dl ? r.z || [] : [], ra = ratioCharge();
+  const N = batterieMaintenant(), r0 = lireForme()[jourCle()] || {}, r = "dl" in r0 ? r0 : { ...r0, ...douleurRessenti() }, zs = r.dl ? r.z || [] : [], ra = ratioCharge();   // gêne du matin, sinon celle notée après une séance
   if (r.dl === 2 || zs.length) return { douleur: 1, t: L("Séance sans douleur", "Pain-free session"), raison: r.dl === 2 ? L("douleur", "pain") + (zs.length ? " : " + zs.map(nomZone).join(", ").toLowerCase() : "") : L("gêne : ", "discomfort: ") + zs.map(nomZone).join(", ").toLowerCase(), ico: "🩹",
     go: () => composerExpress({ ...quickPrefs(), min: 15, int: "calme", sans: zs }) || tpl("C:repos").go() };
   if ((N && N.conseil < 35) || (ra && ra >= 1.5)) return { t: L("Récupération active", "Active recovery"), raison: N && N.conseil < 35 ? L("batterie très basse", "very low battery") : L("charge de la semaine en forte hausse", "weekly load rising sharply"), ico: "🧘", go: () => tpl("C:repos").go() };
@@ -276,14 +285,16 @@ function majForme() {
   // regroupement : la batterie (ci-dessus) devient la première tuile, puis la douleur et la semaine
   const r = lireForme()[jourCle()] || {}, zs = r.dl ? r.z || [] : [], P0 = B && palier(B.conseil), cr = B && pointAttendu(B.r);
   Z.classList.add("forme-bloc");
-  Z.innerHTML = `<div class="fb-tete"><strong>${L("Ma forme", "My fitness")}</strong>${cr ? `<button class="toggle" id="fmPt">${icoT("repere", "#FB7185")}${L("Faire le point", "Check in")}</button>` : ""}</div><div class="fb-tuiles">
+  Z.innerHTML = `<div class="fb-tete"><strong>${L("Ma forme", "My fitness")}</strong><button class="toggle" id="fmSuivi">📈 ${L("Mon suivi", "My log")}</button>${cr ? `<button class="toggle" id="fmPt">${icoT("repere", "#FB7185")}${L("Faire le point", "Check in")}</button>` : ""}</div><div class="fb-tuiles">
     <button class="fb-t" id="fmOuvrir" style="--c:${B ? P0[6] : "var(--brand)"}">${B ? icoBatterie(B.v) : icoC("batterie", "#5FD47A")}<b>${B ? B.v + " %" : L("À remplir", "To fill in")}</b><small>${B ? L(P0[2], P0[3]) : L("30 s le matin", "30 s each morning")}</small></button>
     <button class="fb-t" id="fbDl" style="--c:${r.dl === 2 ? "var(--rouge)" : r.dl ? "var(--ambre)" : "var(--feu-vert)"}">${r.dl ? icoC("pansement", "#FFAA55") : icoC("coeur", "#FF6F8E")}<b>${!B ? L("Douleur", "Pain") : r.dl === 2 ? L("Douleur", "Pain") : r.dl ? L("Gêne", "Discomfort") : L("Aucune", "None")}</b><small>${zs.length ? zs.map(nomZone).join(", ") : B ? L("carte du corps", "body map") : L("au questionnaire", "in the check-in")}</small></button>
     <button class="fb-t" id="fbSem">${icoC("agenda", "#6FB8FF")}<b id="fbSemV">${L("Ma semaine", "My week")}</b><small id="fbSemS"></small></button></div>`;
   $("fmOuvrir").onclick = () => B ? detailForme() : questionnaire();
   $("fbDl").onclick = () => B ? feuilleDouleur() : questionnaire();
   if ($("fmPt")) $("fmPt").onclick = () => pointJour();
+  $("fmSuivi").onclick = () => feuilleSuivi();
   if (typeof tuileSemaine === "function") tuileSemaine();
+  if (typeof carteAValider === "function") carteAValider();
 }
 function detailForme() {
   const N = batterieMaintenant(), B = N.B, P = palier(N.conseil), c = conseilsForme(B), auj = jourCle();

@@ -226,7 +226,7 @@ function clubJour(sp, j, P = spPref(sp), C = lireClubs()) {   // séance de club
   const n = noteClub(C, j, sp), d = (new Date(j + "T12:00").getDay() + 6) % 7, Ty = typesClub(sp);
   if (n ? n.t === "non" : !P.jours.includes(d)) return null;
   const t = n && Ty[n.t] ? n.t : Ty[(P.types || {})[d]] ? P.types[d] : Object.keys(Ty)[0], T = Ty[t];
-  return { sp, t, ef: n ? n.ef : T[2], nom: [T[0], T[1]], dur: !!T[3] || (!!n && n.ef >= 8), note: !!n, min: P.clubMin || 90, contenu: (P.contenus || {})[t] || T[4] };
+  return { sp, t, ef: n ? n.ef : T[2], nom: [T[0], T[1]], dur: !!T[3] || (!!n && n.ef >= 8), note: !!n, min: (n && n.min) || P.clubMin || 90, contenu: (P.contenus || {})[t] || T[4] };
 }
 // sports pratiqués en club : jours réglés ; avecJournal : aussi ceux d'une séance notée (charge et batterie), pour qu'un club retiré disparaisse de l'écran
 const sportsClub = (C = lireClubs(), avecJournal) => [...new Set([...Object.keys(SP).filter(sp => spPref(sp).jours.length), ...(avecJournal ? Object.values(C).flatMap(n => n.sp ? [n.sp] : Object.keys(n)) : [])])].filter(sp => SP[sp]);
