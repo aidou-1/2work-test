@@ -36,6 +36,13 @@
 .rg-coffre .primary[hidden],.rg-coffre:not(.choc) :is(p,h2) { display:none }
 @media(prefers-reduced-motion:no-preference) {
 .rg-fete.rg-coffre .rg-visuel { animation:arrivee .55s both; filter:drop-shadow(0 10px 6px #0005) }
+.rg-gemme { position:fixed; left:0; top:0; margin:-9px 0 0 -7px; font-size:18px; pointer-events:none; text-shadow:0 0 8px currentColor; z-index:2 }
+.ar-sch { display:grid; justify-items:center; gap:6px; margin:6px 0 10px }
+.ar-sch-l { display:grid; grid-template-columns:1fr 1fr; gap:8px; width:100% }
+.ar-sch-b { display:grid; gap:2px; padding:10px 12px; border-radius:14px; background:var(--surface); border:1px solid color-mix(in srgb,var(--ink) 18%,transparent); color:var(--ink); text-align:center; width:100% }
+.ar-sch-b small { color:var(--muted); line-height:1.35 }
+.ar-sch-f { font-style:normal; font-size:1.3rem; color:var(--muted) }
+.ar-sch-i { margin:4px 4px 0 0; min-height:44px }
 @keyframes arrivee { from { transform:translateY(-45vh) } 60% { transform:translateY(0) } 78% { transform:translateY(-24px) } to { transform:none } }
 .rg-coffre.choc .rg-cof .cof-couvercle { transform:perspective(220px) rotateX(-120deg); transition-duration:var(--effet) }
 .rg-coffre.choc .rg-cof .cof-lumiere { animation-duration:var(--effet) }
