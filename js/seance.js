@@ -660,30 +660,32 @@ document.addEventListener("click", e => { const b = e.target.closest("[data-var]
    la variante plus simple ou plus dure, puis les exercices qui travaillent la même zone avec le matériel du jour. */
 const planRemplace = (plan, rem) => rem ? plan.map(q => EXERCICES[rem[q.id]] ? { ...q, id: rem[q.id], _o: q.id } : q) : plan;
 const remOrig = (id, rem = {}) => Object.keys(rem).find(k => rem[k] === id) || id;
-// rôle d'un exercice dans ce sport : phase d'échauffement (0 température, 1 mobilité, 2 activation), étirement, ou travail (renfo, gestes).
+// rôle d'un exercice dans ce sport : phase d'échauffement (0 mobilité, 1 activation, 2 geste), étirement, ou travail (renfo, gestes).
 // Un remplaçant garde le même rôle (pas d'étirement à la place d'une montée de genoux) et partage des muscles ; classement : autres choix
 // prévus pour ce créneau, même famille (plus simple ou plus dur), muscles en commun, même position (debout, au sol…).
 const motsM = id => new Set(String((EXERCICES[id] || {}).muscles || "").toLowerCase().split(/[,·(]/).map(t => t.trim().slice(0, 7)).filter(t => t.length > 3));
 function rolesSp(cat) {
-  const E = [ECHS[cat], ...(ECHS_VAR[cat] || [])].filter(Boolean), mob = typeof SP !== "undefined" && SP[cat] && SP[cat].mobDe ? [0, 1, 2].flatMap(v => SP[cat].mobDe({ P: spPref(cat), v })) : [];
-  return id => EXERCICES[id] && EXERCICES[id].etir ? "e" : String([0, 1, 2].find(p => E.some(e => (e[p] || []).includes(id))) ?? (mob.includes(id) ? 1 : "r"));   // gestes (phase 3) = renfo
+  const E = [ECHS[cat], ...(ECHS_VAR[cat] || [])].filter(Boolean).map(e => e.slice(0, 4).map(ph => (ph || []).flatMap(x => x.split("|")))), mob = typeof SP !== "undefined" && SP[cat] && SP[cat].mobDe ? [0, 1, 2].flatMap(v => SP[cat].mobDe({ P: spPref(cat), v })) : (SP[cat] && SP[cat].mob) || [];
+  // la mobilité de la séance (mobDe, mob) a le même rôle que la mobilité de l'échauffement ; la mise en action (phase 3) compte comme du travail
+  return id => EXERCICES[id] && EXERCICES[id].etir ? "e" : String([0, 1, 2].find(p => E.some(e => e[p].includes(id))) ?? (mob.includes(id) ? 0 : "r"));
 }
 const gesteSp = x => typeof DISC_BX !== "undefined" && Object.values(DISC_BX).some(D => D[5].includes(x));
 // exercices qu'on peut proposer dans ce sport : ceux du sport (son échauffement, sa mobilité, ses listes conseillées, ses exercices propres),
 // le renfo et la salle génériques, les familles de difficulté et les étirements ; jamais les gestes propres à un autre sport
 function poolSp(cat) {
-  const pre = cat === "boxe" ? /^(bx|bf|kx)[A-Z]/ : null, E = [ECHS[cat], ...(ECHS_VAR[cat] || [])].filter(Boolean).flatMap(e => e.slice(0, 4).flat());
+  const pre = cat === "boxe" ? /^(bx|bf|kx)[A-Z]/ : null, E = [ECHS[cat], ...(ECHS_VAR[cat] || [])].filter(Boolean).flatMap(e => e.slice(0, 4).flat().flatMap(x => x.split("|")));
   const C = Object.entries(CONSEILLES).filter(([k]) => /^(renfo(Haut|Bas|Complet)|perso|legDay|etComplet)$/.test(k) || k === cat || k.toLowerCase() === "renfo" + cat).flatMap(([, l]) => l);
   const mob = typeof SP !== "undefined" && SP[cat] && SP[cat].mobDe ? [0, 1, 2].flatMap(v => SP[cat].mobDe({ P: spPref(cat), v })) : [];
   return new Set([...E, ...C, ...mob, ...(ECHS_RES[cat] || []), ...FAMILLES_DUR.flat(), ...Object.keys(EXERCICES).filter(x => EXERCICES[x].etir || pre && pre.test(x) || (typeof MATOS !== "undefined" && MATOS.includes(x) && !/^[a-z]{2}[A-Z]/.test(x)))]);
 }
+// en échauffement et en mobilité, les exercices d'un même rôle se remplacent avec un seul groupe musculaire en commun (2 points) : les mots des muscles diffèrent en anglais
 function candidatsRem(id, alt = [], doux) {
   const mat = Array.isArray(routine && routine.mat) ? routine.mat : [], okMat = x => (MAT_EX[x] || "").split(" ").every(m => !m || mat.includes(m)) && (!EXERCICES[x].mat || MAT_EX[x]);
   const pris = new Set((routine && routine.plan || []).map(q => q.id).filter(x => x !== remOrig(id, ajustDe()._rem))), role = rolesSp(routine && routine.cat), r0 = role(id), M = motsM(id);
   const facile = varianteEx(id, -1, mat), dur = varianteEx(id, 1, mat);
   const sc = x => (alt.includes(x) ? 10 : 0) + (x === facile ? (doux ? 12 : 6) : x === dur ? 6 : 0) + [...motsM(x)].filter(t => M.has(t)).length * 2 + (postureDe(x) === postureDe(id) ? 1 : 0);
   const pool = poolSp(routine && routine.cat);
-  return Object.keys(EXERCICES).filter(x => x !== id && !pris.has(x) && (pool.has(x) || alt.includes(x)) && !/^(c|rn|na|cy|es)_/.test(x) && okMat(x) && !(doux && x === dur) && gesteSp(x) === gesteSp(id) && (alt.includes(x) || x === facile || x === dur || role(x) === r0 && sc(x) >= 3 && INTENSE_AJ.test(x) === INTENSE_AJ.test(id) && (r0 !== "r" || (postureDe(x) < 7) === (postureDe(id) < 7))))
+  return Object.keys(EXERCICES).filter(x => x !== id && !pris.has(x) && (pool.has(x) || alt.includes(x)) && !/^(c|rn|na|cy|es)_/.test(x) && okMat(x) && !(doux && x === dur) && gesteSp(x) === gesteSp(id) && (alt.includes(x) || x === facile || x === dur || role(x) === r0 && sc(x) >= (r0 === "r" ? 3 : 2) && INTENSE_AJ.test(x) === INTENSE_AJ.test(id) && (r0 !== "r" || (postureDe(x) < 7) === (postureDe(id) < 7))))
     .sort((a, b) => sc(b) - sc(a)).slice(0, 6);
 }
 function feuilleRemplacer(id, fait, doux) {

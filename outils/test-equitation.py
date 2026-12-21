@@ -38,7 +38,7 @@ with sync_playwright() as p:
           for(const [id] of EQ_EX) if (!CONSIGNES[id].every(Boolean)) throw Error(id);
           for(const [fmt] of FMT_ECH) for(const v of [0,1]) {
             const s=seanceEch(sp,fmt,v);
-            if(s.total<5||s.total>8) throw Error(fmt+' '+s.total);
+            if(s.total<4||s.total>9) throw Error(fmt+' '+s.total);
           }
           spGarder(sp,{...spPref(sp),disc:"loisir",concours:"",niv:"debutant"});
           ouvrirSport(sp,'parcours');

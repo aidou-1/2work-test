@@ -20,7 +20,7 @@ VERIF = r'''() => { const ok = (x, m) => { if (!x) throw Error(m); }; let n = 0;
   ok(spChoix(['bandRotExt', 'rqCoiffe'], []) === 'rqCoiffe' && spChoix(['bandRotExt', 'rqCoiffe'], ['elastique']) === 'bandRotExt', 'MAT_EX bandRotExt');
   ok(ids('natation', 'force', { dur: 35, mat: [] }).includes('rqCoiffe'), 'natation coiffe');
   // 3. montée progressive avant les sprints (sports collectifs et raquettes), récupération du 15/15 jamais à 8/10
-  for (const sp of ['basket', 'handball', 'volley', 'tennis', 'padel']) { const p = spSeance(sp, 'rsa', { dur: 35, mat: [] }).plan; ok(p.some(q => /Montée progressive|Progressive build-up/.test(q.bn)), sp + ' montée progressive'); }
+  for (const sp of ['basket', 'handball', 'volley', 'tennis', 'padel']) { const p = spSeance(sp, 'rsa', { dur: 35, mat: [] }).plan; ok(p.some(q => /Mise en action|Ready for action|Montée progressive|Progressive build-up/.test(q.bn)), sp + ' montée progressive'); }
   const it = spSeance('tennis', 'intermittent', { dur: 35, mat: [] }).plan.filter(q => q.id.endsWith('0') && /Intervall|Interval|Bloc|Block/.test(q.bn)); ok(it.every(q => !/8\/10/.test(q.presc || '')), 'tennis récup 8/10');
   // 4. ski : sauts plafonnés selon le niveau
   for (const [niv, max] of [['inter', 2], ['expert', 3]]) { spGarder('ski', { ...spPref('ski'), niv }); const t = spSeance('ski', 'pliometrie', { dur: 50, mat: [] }).plan.filter(q => q.id === 'squatsaute').length; ok(t <= max, `ski ${niv} : ${t} tours`); }

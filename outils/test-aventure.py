@@ -35,15 +35,17 @@ with sync_playwright() as p:
         page.evaluate('ouvrirArene("accueil")')
         page.wait_for_timeout(500)
         page.screenshot(scale="css",path=f'/tmp/aventure-{theme}-guide.png')
+        # schéma « Comment ça marche ? » puis chaque compteur : une fiche en 4 questions
+        page.evaluate("$('arInfo').click()")
+        assert page.locator('#feuille .ar-sch').count()==1 and page.locator('#feuille [data-compteur]').count()==5
         for i in range(5):
-            page.evaluate("i=>document.querySelectorAll('#feuille summary')[i].click()",i)
-            assert page.locator('#feuille details[open]').count()==1
+            page.evaluate("i=>{fermerFeuille();$('arInfo').click();document.querySelectorAll('#feuille [data-compteur]')[i].click()}",i)
+            assert page.locator('#feuille h3 + p').count()==4
             if i<2: page.screenshot(scale="css",path=f'/tmp/aventure-{theme}-info{i}.png')
-            page.evaluate("i=>document.querySelectorAll('#feuille summary')[i].click()",i)
         page.evaluate('fermerFeuille()')
         for idx in range(5):
-            page.evaluate("k=>document.querySelectorAll('[data-compteur]')[k].click()",idx)
-            assert page.locator('#feuille').count()==1
+            page.evaluate("k=>document.querySelectorAll('#oCorps [data-compteur]')[k].click()",idx)
+            assert page.locator('#feuille h3 + p').count()==4
             page.evaluate("fermerFeuille()")
         before=page.evaluate('[solde(),xpTotal(),etatJeu().cur.pr]')
         for k in ['ile','boss','missions','ligue','vitrine','butin','maitrise','accueil']:
