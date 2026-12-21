@@ -255,6 +255,16 @@ const mobBx = (P, v = 0) => (piedsBx(P) ? MOB_PIEDS_V : MOB_BX_V)[v % 3], calmeB
 /* --- Les séances. Bloc = [nom FR, EN, texte FR, EN, tours, récup entre tours (s), éléments], élément = [exercice ou liste d'alternatives, durée (s), repos (s), consigne FR, EN, résumé].
    f(k, x) reçoit le volume k (cherché pour tenir dans la durée choisie) et le contexte x (matériel, durée, sac oui/non, profil). */
 const RPE_BX = (a, b) => L(`Effort ${a}/10 · `, `Effort ${a}/10 · `) + b;
+/* --- Mise en route des séances de boxe, après la mobilité de la séance (mobBx) : activation debout, puis garde, déplacements et shadow
+   de plus en plus vifs ; avant les sauts, trois sauts à 70 % : jamais d'effort maximal à froid. La technique a sa garde dans le 1er round. */
+function rampeBx(code, x) {
+  const v = x.v || 0, tech = /^t(ech|bf|kx)_/.test(code), saut = /force|puissance|affutage/.test(code), court = x.dur === 20 && !BXS[code].fixe, [aF, aE] = PHASES_ECH[1], [gF, gE] = PHASES_ECH[2];
+  return [[aF, aE, "Fessiers et omoplates réveillés avant l’effort.", "Glutes and shoulder blades switched on before the effort.", 1, 0,
+      [["echFessiers", 30, 0, "", "30 s"], ...(court ? [] : [["echDos", 30, 15, "", "30 s"]])]],
+    [gF, gE, saut ? "Garde et déplacements faciles, puis de plus en plus vifs ; trois sauts à 70 % en dernier : jamais d’effort maximal à froid." : "Garde et déplacements faciles, puis de plus en plus vifs : la vitesse vient en dernier.", saut ? "Easy guard and footwork, then sharper; three jumps at 70% last: never a max effort when cold." : "Easy guard and footwork, then sharper and sharper: speed comes last.", 1, 0,
+      [[["bxCorde", "footwork"], court ? 45 : 60, 0, RPE_BX(3, L("facile", "easy")), court ? "45 s" : "1 min"], ...(court && !tech ? [] : [["bxGarde", 30, 0, RPE_BX(4, ""), "30 s"]]), [tech ? "shadow" : ["shadow", "bxAli", "shadow"][v % 3], 30, saut ? 0 : 15, RPE_BX(5, L("de plus en plus vif", "getting sharper")), "30 s"],
+        ...(saut ? [["receptionSaut", 20, 30, L("3 sauts à 70 %, réception silencieuse", "3 jumps at 70%, quiet landing"), "3"]] : [])]]];
+}
 const MOB_BX_V = [["openbook", "thread", "hip9090", "bxAigle", "wgs", "bxGlisses", "cossack", "bxClam", "bxMoulin", "armcircles"],
   ["catcow", "scorpion", "lungetwist", "wipers", "armcross", "sumo", "bird", "inchworm", "cobra", "twist"],
   ["bxMoulin", "hip9090", "wgs", "dogpedal", "armcircles", "bxGlisses", "cossack", "thread", "legside", "ankles"]], MOB_BX = MOB_BX_V[0], CALME_BX = CALME_V[0];
@@ -459,7 +469,7 @@ ouvrirProgs = (...a) => {
 SP.boxe = { nom: ["Boxe", "Boxing"], sous: ["Boxe anglaise, boxe française ou kick-boxing : choisis ta discipline, puis une séance à la carte ou ton parcours.", "Boxing, savate or kickboxing: pick your discipline, then any session or your plan."],
   resume: ["Anglaise, française, kick-boxing : parcours, technique, force, puissance, cardio, récup", "Boxing, savate, kickboxing: plan, technique, strength, power, cardio, recovery"],
   c: "#C8283C", cle: "boxe", pre: "bx_", def: { niv: "club", date: "", cycle: 0 }, mat: ["gants", "corde", "elastique", "medecine", "kb", "barre", "box", "traction"],
-  S: BXS, get mob() { return mobBx(); }, get calme() { return calmeBx(); }, mobDe: x => mobBx(x.P, x.v), calmeDe: x => calmeBx(x.P, x.v),
+  S: BXS, get mob() { return mobBx(); }, get calme() { return calmeBx(); }, mobDe: x => mobBx(x.P, x.v), calmeDe: x => calmeBx(x.P, x.v), rampe: rampeBx,
   // en tête de chaque onglet : la discipline, qui change technique, combinaisons, mobilité, compléments de force, règles et tests
   entete: h => { const Z = $("oCorps"); Z.querySelector(".bx-disc")?.remove(); Z.querySelector(".bx-onglets").insertAdjacentHTML("beforebegin", `<div class="carnet bx-disc"><span class="champ-titre">${L("Ma discipline", "My discipline")}</span>${chips("bxdi", Object.entries(DISC_BX).map(([k, [n]]) => [k, ...n]), discBx(h.P))}</div>`);
     brancherChips("bxdi", v => { bxGarder({ ...bxPref(), disc: v }); h.rendu(); }); }, mobTxt: ["Haut du dos, hanches, épaules : on prépare la rotation.", "Upper back, hips, shoulders: prepare the rotation."],
@@ -485,6 +495,12 @@ SP.boxe = { nom: ["Boxe", "Boxing"], sous: ["Boxe anglaise, boxe française ou k
       bouton(h.C(), L("Noter mes tests", "Log my tests"), piedsBx(h.P) ? L("Saut vertical, coups de poing et de pied en 30 s, pompes, gainage… avec leur courbe", "Vertical jump, punches and kicks in 30 s, push-ups, plank… with their chart") : L("Saut vertical, coups en 30 s, pompes, gainage… avec leur courbe", "Vertical jump, punches in 30 s, push-ups, plank… with their chart"), "#2563EB", () => ouvrirTests(() => ouvrirBoxe("tests")));
       bouton(h.C(), L("Test de rounds au sac", "Bag rounds test"), L("Sprints répétés au sac : note ensuite ton effort ressenti", "Repeated sprints on the bag: then rate your perceived effort"), "#BE123C", () => lancerBx("rsa")); }, 1],
     ["savoir", "Savoir", "Knowledge", h => h.html(savoirBx().map(i => ficheSp("boxe", i)).join("")), 1]] };
-ECHS_VAR.boxe.push([["echMains","twist","armcross","rotEpaule","echBassin"],["equilibre","calfraise","echPresse","echDos"],["bxGarde","bxJab","bxAli","bxCombo"],["echVifboxe"]]);
-ECHS_RES.boxe.push("echBassin","bxGarde","bxJab","bxAli");
-NIV_EX.bxGarde=NIV_EX.bxJab=2;
+/* --- Échauffement de boxe, 3 versions écrites à la main (le modèle des autres sports), dans l'ordre de la règle commune :
+   mobilité des pieds à la tête (hanches pour les esquives et les coups de pied) → activation → garde et déplacements, coups lents puis vifs, shadow
+   → mise en action (enchaînements à vitesse de combat, seulement avant un combat ou une séance intense). La corde remplace le jeu de jambes si elle est cochée. */
+definirEch("boxe", [
+  ["ankles echGenoux legside echBassin twist armcircles echMains", "calfraise echDos echCentre equilibre", "bxCorde|footwork bxGarde bxJab bxDirect slips bxRoule shadow", "bxCombo"],
+  ["ankles legfwd legside echBassin armcross rotEpaule echMains", "mollet1 echFessiers echPresse echCentre", "footwork bxGarde bxJab bxCrochetAv slips bxDirect shadow", "rafaleSac|bxCombo"],
+  ["ankles echGenoux legfwd twist armcircles armcross rotEpaule", "equilibre echFessiers echDos calfraise", "bxCorde|bxAli bxGarde bxJab bxDirect bxRoule chasseGarde", "bxCombo"]],
+  { bxCorde: 2, footwork: 2, bxGarde: 2, bxJab: 2, bxDirect: 2, slips: 2, bxCrochetAv: 2, bxRoule: 3, shadow: 3, bxAli: 3, chasseGarde: 3, bxCombo: 4, rafaleSac: 4, mollet1: 2 });
+ECHS.boxe[4] = ECHS.boxe[4] || ["Ouvre bien les hanches avant les coups de pied. La vitesse vient en dernier : technique propre d’abord.", "Open your hips well before kicking. Speed comes last: clean technique first."];

@@ -157,7 +157,12 @@ function lireGpx(txt) {
 }
 
 /* --- « Mon suivi » : charge des 7 jours et des 4 semaines, régularité, répartition par sport, activités enregistrées --- */
-function feuilleSuivi() { ouvrirMesStats(2); }
+// « Mon suivi » = rubrique Charge des statistiques ; le retour ramène là d'où on l'a ouvert (accueil, Ma semaine ou Moi)
+let retourSuivi = ouvrirMoi;
+function feuilleSuivi() {
+  if (ecranCourant !== "outil") retourSuivi = ecranCourant === "moi" ? ouvrirMoi : ecranCourant === "planning" ? () => ouvrirPlanning("menu") : () => ecran("menu");
+  ouvrirMesStats(2, retourSuivi);
+}
 function suiviStats(activite=false) {
   const auj = jourCle(), h = lireHist(), A = lireActs(), Pv = lirePrevu(), C = lireClubs(), r = ratioCharge(auj, h), w = L(",", ".");
   const jours = Array.from({ length: 7 }, (_, k) => decaler(auj, k - 6)), chJ = jours.map(j => chargeEntre(h, j, j)), mJ = Math.max(1, ...chJ);
@@ -203,106 +208,159 @@ document.addEventListener("click",e=>{
   const b=e.target.closest("[data-stats]");
   if (b) ouvrirMesStats(+b.dataset.stats,ecranCourant==="progres"?ouvrirProgres:ouvrirMoi);
 });
+/* Explication de chaque statistique (bouton ⓘ) : [c'est quoi, comment la lire, que faire] en FR puis EN ; « comment c'est calculé » est écrit
+   avec les chiffres de l'utilisateur au moment où il ouvre la fiche. Textes fidèles aux calculs (series, batterie, chargeEntre, ratioCharge, niveauXp…). */
+const INFO_ST = {
+  seances: ["Le nombre de séances terminées dans 2 WORK ces 7 derniers jours, aujourd’hui compris.", "La flèche compare aux 7 jours d’avant. Plus n’est pas toujours mieux : c’est la régularité, semaine après semaine, qui fait progresser.", "Choisis un nombre de séances que tu peux tenir chaque semaine. Tes clubs et tes activités hors appli sont comptés dans la rubrique Charge.",
+    "The number of workouts completed in 2 WORK over the last 7 days, today included.", "The arrow compares with the 7 days before. More isn’t always better: consistency, week after week, is what makes you progress.", "Pick a number of workouts you can keep up every week. Your clubs and outside activities are counted in the Load section."],
+  minutes: ["Le temps total des séances terminées dans l’appli ces 7 derniers jours.", "La flèche compare aux 7 jours d’avant. Une hausse de plus de 10 à 20 % d’un coup augmente le risque de blessure.", "Augmente ton volume peu à peu et garde au moins un jour de repos par semaine.",
+    "The total time of workouts completed in the app over the last 7 days.", "The arrow compares with the 7 days before. A jump of more than 10–20% at once raises the risk of injury.", "Build your volume gradually and keep at least one rest day a week."],
+  serie: ["Le nombre de jours d’affilée avec au moins une séance dans l’appli. Un joker par semaine pardonne un jour sans séance. Le record est ta plus longue série.", "La série compte les jours, pas l’intensité : une séance courte la prolonge. Elle repart à zéro après deux jours sans séance (ou un seul si le joker de la semaine est déjà pris).", "Les jours de repos, une courte séance de mobilité ou de retour au calme garde ta série sans te fatiguer.",
+    "The number of days in a row with at least one workout in the app. One joker a week forgives a day without a workout. Your record is your longest streak.", "The streak counts days, not intensity: a short workout keeps it going. It resets after two days without a workout (or one if this week’s joker is used).", "On rest days, a short mobility or cool-down session keeps your streak without tiring you."],
+  regularite: ["La part des séances prévues (clubs, Ma semaine, séances du coach) que tu as validées comme faites, sur les 4 dernières semaines.", "Au-dessus de 80 %, tu es très régulier. Les séances sans réponse depuis plus de 7 jours ne comptent ni comme faites ni comme manquées.", "Valide tes séances le lendemain, sur l’accueil. Si tu en rates souvent, prévois moins de séances, mais tiens-les.",
+    "The share of planned sessions (clubs, My week, coach workouts) you confirmed as done, over the last 4 weeks.", "Above 80%, you are very consistent. Sessions with no answer for more than 7 days count neither as done nor as missed.", "Confirm your sessions the next day, on the home screen. If you often miss some, plan fewer sessions, but stick to them."],
+  semaine: ["Les minutes de séances dans l’appli pour chaque jour de la semaine en cours, du lundi au dimanche.", "Un jour vide est un jour sans séance dans l’appli. Les clubs et les activités hors appli sont dans la rubrique Charge.", "Évite d’enchaîner deux jours durs : alterne avec une séance légère ou du repos.",
+    "Minutes of app workouts for each day of the current week, Monday to Sunday.", "An empty day is a day without an app workout. Clubs and outside activities are in the Load section.", "Avoid two hard days in a row: alternate with a light session or rest."],
+  calendrier: ["Le calendrier des 18 dernières semaines : une case par jour.", "Plus la case est foncée, plus tu as fait de minutes ce jour-là. Les longues zones claires montrent les coupures.", "Après une coupure de plus de deux semaines, reprends plus court et plus léger qu’avant.",
+    "The calendar of the last 18 weeks: one cell per day.", "The darker the cell, the more minutes you did that day. Long pale stretches show breaks.", "After a break of more than two weeks, restart shorter and lighter than before."],
+  jours: ["Le nombre de séances faites chaque jour de la semaine, sur les 8 dernières semaines.", "Les jours les plus hauts sont tes habitudes : c’est là que tu tiens le mieux.", "Place tes séances prévues dans Ma semaine sur ces jours-là.",
+    "The number of workouts done on each weekday over the last 8 weeks.", "The highest days are your habits: that is when you stick to it best.", "Put your planned sessions in My week on those days."],
+  batterie: ["Une note de 0 à 100 de ta forme du matin. Elle vient du questionnaire (sommeil, énergie, courbatures, stress, douleur), comparé à TA normale des 28 derniers jours, et de ta charge récente.", "75 et plus : feu vert, séance intense possible. 55 à 74 : séance normale. 35 à 54 : séance légère. Moins de 35 : récupération.", "Suis le conseil d’effort de la carte Ma forme. Une batterie basse plusieurs matins de suite demande de réduire la charge.",
+    "A 0–100 score of your morning form. It comes from the check-in (sleep, energy, soreness, stress, pain), compared with YOUR normal over the last 28 days, and from your recent load.", "75 and above: green light, a hard session is on. 55–74: normal session. 35–54: light session. Below 35: recovery.", "Follow the effort advice on the My fitness card. A low battery several mornings in a row means cutting back the load."],
+  douleur: ["Le nombre de matins où tu as noté une gêne ou une douleur, parmi les matins où tu as répondu, sur 14 jours.", "Une gêne qui revient plusieurs matins de suite au même endroit est un signal à prendre au sérieux.", "Note les zones sur la carte du corps : l’appli propose une option qui ménage la zone. Si la douleur dure ou augmente, consulte un professionnel de santé.",
+    "The number of mornings you reported discomfort or pain, among the mornings you answered, over 14 days.", "Discomfort that comes back several mornings in a row in the same place is a signal to take seriously.", "Mark the areas on the body map: the app offers an option that spares them. If the pain lasts or gets worse, see a health professional."],
+  sommeil: ["Tes heures de sommeil déclarées et ta batterie de chaque matin, sur 14 jours.", "Si la batterie baisse quand le sommeil baisse, ton sommeil pèse sur ta forme.", "Garde des horaires de coucher réguliers ; après une nuit courte, préfère une séance légère.",
+    "Your reported hours of sleep and your battery each morning, over 14 days.", "If your battery drops when your sleep drops, sleep is weighing on your form.", "Keep regular bedtimes; after a short night, choose a lighter session."],
+  effortSommeil: ["L’effort ressenti moyen de tes séances après une nuit de moins de 7 h, comparé aux nuits de 7 h ou plus.", "Il faut au moins 3 séances dans chaque groupe. Un écart ne prouve pas que le sommeil en est la cause.", "Si tes séances te paraissent plus dures après des nuits courtes, garde les séances difficiles pour les lendemains de bonne nuit.",
+    "The average perceived effort of your workouts after a night under 7 h, compared with nights of 7 h or more.", "Each group needs at least 3 workouts. A gap does not prove that sleep is the cause.", "If workouts feel harder after short nights, keep the hard ones for the days after a good night."],
+  effort: ["L’effort ressenti sur 10 que tu as noté à la fin de tes 12 dernières séances.", "Une courbe qui monte pour des séances semblables peut signaler de la fatigue.", "Note ton effort à chaque fin de séance. Plusieurs séances de suite à 9 ou 10 : prévois une séance légère.",
+    "The perceived effort out of 10 you rated at the end of your last 12 workouts.", "A rising line for similar workouts can be a sign of fatigue.", "Rate your effort after every workout. Several workouts in a row at 9 or 10: plan a light one."],
+  ratio: ["Ta charge des 7 derniers jours comparée à ta charge moyenne d’une semaine sur les 4 dernières semaines.", "Moins de 0,8 : en baisse. 0,8 à 1,3 : zone idéale. 1,3 à 1,5 : attention. Plus de 1,5 : surcharge, le risque de blessure augmente. Il apparaît après 4 semaines de suivi.", "En surcharge, prévois 1 à 2 jours légers. En baisse depuis longtemps, reprends progressivement.",
+    "Your load over the last 7 days compared with your average weekly load over the last 4 weeks.", "Below 0.8: dropping. 0.8–1.3: sweet spot. 1.3–1.5: careful. Above 1.5: overload, injury risk rises. It appears after 4 weeks of tracking.", "In overload, plan 1–2 easy days. If it has been dropping for a long time, build back up gradually."],
+  charge7: ["La charge de chaque jour des 7 derniers jours : séances de l’appli, clubs et activités hors appli.", "Les colonnes hautes sont tes jours durs. Plusieurs jours hauts de suite, sans jour bas entre eux, fatiguent.", "Alterne jours chargés et jours légers ou de repos.",
+    "The load of each of the last 7 days: app workouts, clubs and outside activities.", "Tall bars are your hard days. Several tall days in a row with no low day between them are tiring.", "Alternate hard days with light or rest days."],
+  charge4: ["La charge totale de chaque bloc de 7 jours, sur les 4 dernières semaines.", "D’une semaine à l’autre, évite de monter de plus de 10 à 20 %.", "Une semaine plus légère toutes les 3 à 4 semaines aide le corps à assimiler l’entraînement.",
+    "The total load of each 7-day block over the last 4 weeks.", "From one week to the next, avoid increasing by more than 10–20%.", "A lighter week every 3–4 weeks helps your body absorb the training."],
+  repartition: ["Tes minutes par activité sur 4 semaines : séances 2 WORK, clubs et activités hors appli.", "Montre où passe ton temps d’entraînement.", "Si un seul sport prend presque tout, ajoute du renforcement et de la mobilité pour équilibrer ton corps.",
+    "Your minutes per activity over 4 weeks: 2 WORK workouts, clubs and outside activities.", "Shows where your training time goes.", "If one sport takes almost everything, add strength and mobility work to balance your body."],
+  charges: ["Pour chaque exercice de salle noté, ta force maximale estimée (formule d’Epley : charge × (1 + répétitions ÷ 30)) et la charge de ta dernière série, séance après séance.", "Une courbe qui monte : tu deviens plus fort. Elle peut baisser un peu un jour de fatigue : regarde la tendance sur plusieurs séances.", "Touche un exercice pour voir sa courbe. Ajoute 2,5 à 5 % de charge quand toutes tes séries passent avec 1 à 2 répétitions en réserve.",
+    "For each gym exercise you log, your estimated max strength (Epley formula: load × (1 + reps ÷ 30)) and the load of your last set, workout after workout.", "A rising line: you are getting stronger. It can dip a little on a tired day: look at the trend over several workouts.", "Tap an exercise to see its curve. Add 2.5–5% load when all your sets go with 1–2 reps in reserve."],
+  charge8: ["La charge de tes séances dans l’appli seulement, par semaine du lundi au dimanche, sur 8 semaines.", "Sert à voir ta progression dans l’appli. La charge totale, clubs et activités hors appli compris, est plus haut.", "Une progression en marches d’escalier, avec une semaine plus basse de temps en temps, est la bonne forme.",
+    "The load of your app workouts only, per week from Monday to Sunday, over 8 weeks.", "Shows your progress in the app. The total load, clubs and outside activities included, is above.", "A staircase shape, with a lower week now and then, is the right pattern."],
+  records: ["Tes meilleures marques : séance la plus longue, meilleure semaine, meilleure série, fréquence cardiaque maximale, meilleure vitesse estimée au test navette.", "Un record ne se compare qu’au même test fait dans les mêmes conditions.", "Refais tes tests de forme une fois par mois, à la même heure et au même endroit.",
+    "Your best marks: longest workout, best week, best streak, max heart rate, best estimated speed in the shuttle test.", "A record only compares with the same test done in the same conditions.", "Redo your fitness tests once a month, at the same time and place."],
+  maitrise: ["Les XP gagnés dans chaque sport. Ils montent ton niveau de maîtrise : titre « Spécialiste » au niveau 10, « Maître » au niveau 20.", "Au plus 150 XP par sport et par jour : enchaîner les séances le même jour ne fait pas progresser plus vite.", "Varie tes sports pour progresser partout, ou concentre-toi sur ton sport principal avant une compétition.",
+    "The XP earned in each sport. They raise your mastery level: “Specialist” title at level 10, “Master” at level 20.", "At most 150 XP per sport per day: stacking workouts on the same day doesn’t make you progress faster.", "Mix sports to progress everywhere, or focus on your main sport before a competition."],
+  muscles: ["Les groupes musculaires sollicités par les exercices de tes séances sur 28 jours.", "Un exercice peut compter pour plusieurs groupes. Un groupe très bas depuis longtemps peut créer un déséquilibre.", "Ajoute une séance qui cible le groupe le moins travaillé.",
+    "The muscle groups worked by the exercises in your workouts over 28 days.", "One exercise can count for several groups. A group that stays very low can create an imbalance.", "Add a workout that targets the least-worked group."],
+  activites: ["Tes minutes de séances dans l’appli par type d’activité sur 28 jours.", "Montre tes habitudes dans l’appli.", "Si une catégorie manque (mobilité, retour au calme), ajoute-la : quelques minutes suffisent.",
+    "Your app workout minutes per activity type over 28 days.", "Shows your habits in the app.", "If a category is missing (mobility, cool-down), add it: a few minutes are enough."],
+  exos: ["Les exercices que tu as faits le plus souvent dans tout ton historique.", "Une étoile s’allume à 10, 30 et 60 fois.", "Essaie les variantes proposées dans les séances pour ne pas toujours solliciter les mêmes zones.",
+    "The exercises you have done most often across your history.", "A star lights up at 10, 30 and 60 times.", "Try the variants offered in workouts so you don’t always load the same areas."],
+  niveau: ["Ton niveau 2 WORK, gagné avec les XP de toutes tes séances et de tes défis. Chaque séance rapporte 10 XP, plus ses minutes multipliées par son intensité.", "Le niveau ne baisse jamais, même quand tu dépenses des ◆ dans la boutique.", "Les défis du jour et de la semaine rapportent des XP en plus.",
+    "Your 2 WORK level, earned with the XP from all your workouts and challenges. Each workout earns 10 XP, plus its minutes multiplied by its intensity.", "Your level never goes down, even when you spend ◆ in the shop.", "Daily and weekly challenges give extra XP."],
+  rang: ["Ton rang de la saison (Bronze → Légende), gagné avec les points de rang : les XP de chaque séance (100 au plus), +40 par défi de la semaine, +60 pour une semaine régulière, 150 par jour au plus.", "À la saison suivante, tu repars deux ligues plus bas, mais ton meilleur rang reste acquis pour toujours.", "La régularité rapporte plus que les grosses journées : le plafond par jour l’empêche.",
+    "Your season rank (Bronze → Legend), earned with rank points: each workout’s XP (100 max), +40 per weekly challenge, +60 for a consistent week, 150 a day max.", "Next season you start two leagues lower, but your best rank is kept forever.", "Consistency pays more than big days: the daily cap prevents it."],
+  diamants: ["Le total des ◆ gagnés : ton XP plus les ◆ trouvés sur l’île de la saison, avant tes achats.", "Ton solde actuel est ce total moins ce que tu as acheté.", "Dépense-les dans la boutique de l’onglet Moi : tenues, home gym, effets.",
+    "The total ◆ earned: your XP plus the ◆ found on this season’s island, before your purchases.", "Your current balance is this total minus what you bought.", "Spend them in the shop in the Me tab: outfits, home gym, effects."]
+};
 function ouvrirMesStats(i=0,retourStats=ouvrirMoi) {
   const titres=[L("Activité","Activity"),L("Forme","Fitness"),L("Charge","Load"),L("Progrès","Progress"),L("Sports","Sports"),L("Jeu","Game")];
   const h=lireHist(), j=jourCle(), f=lireForme(), J=Object.keys(f).filter(d=>d>=decaler(j,-13)&&d<=j).sort();
   const n=niveauXp(), c=etatJeu().cur, s=series(h), a=chargeEntre(h,decaler(j,-6),j), b=chargeEntre(h,decaler(j,-27),j), r=ratioCharge(j,h);
   const recent=k=>h.filter(x=>x.j>=decaler(j,-6-k)&&x.j<=decaler(j,-k));
   const infos=[], vide=L("Termine une séance pour voir tes données.","Complete a workout to see your data.");
-  function carte(t,v,calcul,lecture,action,delta) {
-    const k=infos.push([t+" · "+v,calcul,lecture,action])-1;
+  const nomM = c => SP[c] ? L(...SP[c].nom) : CATS[c] ? CATS[c].titre : c;
+  const fx = x => String(Math.round(x * 100) / 100).replace(".", L(",", "."));
+  // carte chiffrée avec son ⓘ (texte de INFO_ST[cle]) ; delta : écart avec les 7 jours précédents (▲ ▼ =)
+  function carte(cle, t, v, calcul, delta) {
+    const k = infos.push([t + " · " + v, cle, calcul]) - 1;
     return `<div class="carte stat-forme"><h2>${t} <button class="toggle contour" style="min-width:44px;min-height:44px" data-exp="${k}" aria-label="${t} · ${L("Explication","Explanation")}">ⓘ</button></h2><strong style="font-size:1.55rem">${v}</strong>
-      ${delta==null?"":`<small style="color:${delta<0?"var(--rouge)":"var(--feu-vert)"}"> ${delta<0?"▼":delta>0?"▲":"="} ${Math.abs(delta)} ${L("par rapport aux 7 jours précédents","vs previous 7 days")}</small>`}</div>`;
+      ${delta==null?"":`<small style="color:${delta<0?"var(--rouge)":delta>0?"var(--feu-vert)":"var(--muted)"}"> ${delta<0?"▼":delta>0?"▲":"="} ${Math.abs(delta)} ${L("par rapport aux 7 jours précédents","vs previous 7 days")}</small>`}</div>`;
   }
-  const repos=L("Garde des jours de repos.","Keep rest days in your schedule."), contexte=L("Compare des périodes de même durée.","Compare periods of equal length.");
   let contenu="";
   if(i===0) {
-    const u=recent(0),v=recent(7);
-    contenu=carte(L("Séances dans l’appli · 7 jours","App workouts · 7 days"),u.length,L("Entrées de l’historique sur 7 jours","History entries over 7 days")+" = "+u.length,contexte,repos,u.length-v.length)
-      +carte(L("Minutes · 7 jours","Minutes · 7 days"),minutes(u),u.reduce((t,x)=>t+x.s,0)+" s ÷ 60 ≈ "+minutes(u)+" min",contexte,repos,minutes(u)-minutes(v))
-      +carte(L("Série actuelle / record","Current / best streak"),s.cur+" / "+s.best,L("Jours actifs distincts, avec un jour de pause permis par semaine.","Distinct active days, allowing one day off per week.")+" "+s.cur+" / "+s.best,L("Le record conserve la plus longue série.","Your record keeps the longest streak."),repos)
+    const u=recent(0),v=recent(7), su=u.reduce((t,x)=>t+x.s,0);
+    contenu=carte("seances",L("Séances dans l’appli · 7 jours","App workouts · 7 days"),u.length,u.length+L(" séances terminées du "," workouts completed from ")+decaler(j,-6)+L(" au "," to ")+j+L(" ; 7 jours d’avant : "," ; 7 days before: ")+v.length,u.length-v.length)
+      +carte("minutes",L("Minutes · 7 jours","Minutes · 7 days"),minutes(u),Math.round(su)+" s ÷ 60 ≈ "+minutes(u)+" min"+L(" ; 7 jours d’avant : "," ; 7 days before: ")+minutes(v)+" min",minutes(u)-minutes(v))
+      +carte("serie",L("Série actuelle / record","Current / best streak"),s.cur+" / "+s.best,s.cur+L(" jours d’affilée aujourd’hui, record ",  " days in a row today, record ")+s.best+L(" jours"," days")+(s.joker?L(" (joker de la semaine déjà utilisé)"," (this week’s joker already used)"):""))
       +activiteStats()+suiviStats(true)+blocsForme(0);
   }
   if(i===1) {
     const B=J.length?batterie(J.at(-1),f,h):null, dl=J.filter(d=>f[d].dl).length;
-    contenu=carte(L("Dernière batterie du matin · 14 jours","Latest morning battery · 14 days"),B?B.v+"/100":"—",B?B.parts.map(p=>p[0]+" "+p[1].toFixed(1)).join(" · ")+" ≈ "+B.v:L("Remplis le questionnaire du matin.","Complete a morning check-in."),L("Somme des contributions, limitée à 0–100. Une baisse peut signaler de la fatigue.","Sum of contributions limited to 0–100. A drop can suggest fatigue."),repos)
-      +carte(L("Douleur ou gêne · 14 jours","Pain or discomfort · 14 days"),dl+" / "+J.length,L("Matins avec une gêne ou douleur parmi les réponses.","Mornings with reported pain or discomfort among check-ins.")+" "+dl+" / "+J.length,L("Les jours sans réponse sont exclus.","Missing days are excluded."),L("Évite les gestes douloureux.","Avoid painful movements."))+blocsForme(1)+graphiquesStats(1);
+    contenu=carte("batterie",L("Dernière batterie du matin","Latest morning battery"),B?B.v+" / 100":"—",B?B.parts.map(p=>p[0]+" "+(p[1]>=0?"+":"")+fx(p[1])).join(" ; ")+" → "+B.v+L(" (borné entre 0 et 100)"," (kept between 0 and 100)"):L("Remplis le questionnaire du matin (carte Ma forme de l’accueil) pour voir ta batterie.","Fill in the morning check-in (My fitness card on the home screen) to see your battery."))
+      +carte("douleur",L("Douleur ou gêne · 14 jours","Pain or discomfort · 14 days"),dl+" / "+J.length,J.length?dl+L(" matins avec une gêne ou une douleur, sur "," mornings with discomfort or pain, out of ")+J.length+L(" matins où tu as répondu"," mornings you answered"):L("Aucun questionnaire du matin ces 14 derniers jours.","No morning check-in over the last 14 days."))+blocsForme(1)+graphiquesStats(1);
   }
-  if(i===2) contenu=carte(L("Charge des 7 jours / moyenne hebdomadaire","7-day load / weekly average"),r==null?"—":"× "+r.toFixed(2),a+" ÷ ("+b+" ÷ 4) "+(r==null?L("· 4 semaines et moyenne ≥ 20 requises","· needs 4 weeks and average ≥ 20"):"≈ "+r.toFixed(2)),L("Sous 0,8 en baisse, de 0,8 à 1,3 habituelle, au-delà hausse à surveiller.","Below 0.8 lower, 0.8–1.3 usual, above 1.3 watch the increase."),repos)+suiviStats()+graphiquesStats(2);
+  if(i===2) contenu=carte("ratio",L("Charge · 7 jours comparés à l’habitude","Load · 7 days vs usual"),r==null?"—":"× "+fx(r),r==null?L("Charge des 7 derniers jours ","Load of the last 7 days ")+a+L(" ; le ratio apparaît après 4 semaines de suivi, avec une moyenne d’au moins 20 par semaine."," ; the ratio appears after 4 weeks of tracking, with an average of at least 20 a week."):a+" ÷ ("+b+" ÷ 4) ≈ "+fx(r)+L(" : charge des 7 derniers jours divisée par la moyenne d’une semaine sur 4 semaines."," : load of the last 7 days divided by the average week over 4 weeks."))+suiviStats()+graphiquesStats(2);
   if(i===3) {
     const rec=recordsPerso();
-    contenu=carte(L("Records personnels","Personal records"),rec.length,rec.length?rec[0].join(" · "):vide,L("Chaque ligne conserve ta meilleure performance enregistrée.","Each row keeps your best recorded performance."),L("Refais le même test dans les mêmes conditions.","Repeat the same test under the same conditions."))+graphiquesStats(3)+sectionCharges()+`<button class="primary" id="stTests">${L("Tests de forme","Fitness tests")}</button><button class="primary" id="stCorps">${L("Suivi du corps","Body tracking")}</button>`;
+    contenu=(rec.length?graphiquesStats(3):`<div class="carte"><h2>${L("Records personnels","Personal records")}</h2><p class="vide">${L("Termine une séance pour voir tes premiers records.","Complete a workout to see your first records.")}</p></div>`)+sectionCharges()+`<button class="primary" id="stTests">${L("Tests de forme","Fitness tests")}</button><button class="primary" id="stCorps">${L("Suivi du corps","Body tracking")}</button>`;
   }
   if(i===4) {
     const m=maitrises()[0];
-    contenu=carte(L("Maîtrise par sport","Sport mastery"),m?m.xp+" XP":"—",m?L("XP cumulés, maximum 150 par sport et par jour.","Total XP, up to 150 per sport per day.")+" "+m.n+L(" séances → "," workouts → ")+m.xp+" XP":vide,L("Le sport en tête a le plus de points.","The top sport has the most points."),L("Explore la fiche du sport.","Explore the sport details."))+vueMaitrise()+blocsForme(4);
+    contenu=carte("maitrise",L("Maîtrise par sport","Sport mastery"),m?nomM(m.c)+" · "+m.xp+" XP":"—",m?m.n+L(" séances de "," workouts of ")+nomM(m.c)+" → "+m.xp+L(" XP (150 au plus par jour) → niveau "," XP (150 max a day) → level ")+m.niv.n:L("Termine une séance de sport pour commencer ta maîtrise.","Complete a sport workout to start your mastery."))+vueMaitrise()+blocsForme(4);
   }
-  if(i===5) contenu=carte(L("Niveau","Level"),n.n+" · "+n.xp+" XP","75 × "+n.n+" × "+(n.n-1)+" = "+seuilXp(n.n)+" XP",L("Seuil du niveau actuel. Le niveau ne baisse pas si tu dépenses des ◆.","Current level threshold. Spending ◆ never reduces your level."),L("Ouvre l’aventure pour voir les défis.","Explore Adventure for challenges."))
-    +carte(L("Rang de saison","Season rank"),nomRang(c.idx,c.pr),c.base+" + "+c.gain+" = "+c.pr,L("Points de départ et gains de saison.","Starting points plus seasonal gains."),repos)
-    +carte(L("◆ gagnés","◆ earned"),n.xp+piecesIle(),n.xp+" XP + "+piecesIle()+" ◆",L("Avant achats. Solde actuel","Before purchases. Current balance")+" "+solde(),L("Consulte la boutique dans Moi.","Visit the shop in Me."))+`<button class="primary" data-arene="accueil">${L("Aventure","Adventure")}</button><button class="toggle contour" id="stBadges">${L("Badges","Badges")} · ${Object.keys(lireJSON("trophees",{})).length}</button>`;
+  if(i===5) contenu=carte("niveau",L("Niveau","Level"),n.n+" · "+n.xp+" XP",L("Niveau ","Level ")+n.n+L(" atteint à 75 × "," reached at 75 × ")+n.n+" × "+(n.n-1)+" = "+seuilXp(n.n)+" XP ; "+L("niveau ","level ")+(n.n+1)+L(" à "," at ")+seuilXp(n.n+1)+" XP")
+    +carte("rang",L("Rang de saison","Season rank"),nomRang(c.idx,c.pr),c.base+L(" PR de départ + "," starting RP + ")+c.gain+L(" PR gagnés cette saison = "," RP earned this season = ")+c.pr+" PR")
+    +carte("diamants",L("◆ gagnés","◆ earned"),n.xp+piecesIle(),n.xp+" XP + "+piecesIle()+L(" ◆ de l’île = "," ◆ from the island = ")+(n.xp+piecesIle())+" ◆ ; "+L("solde actuel ","current balance ")+solde()+" ◆")+`<button class="primary" data-arene="accueil">${L("Aventure","Adventure")}</button><button class="toggle contour" id="stBadges">${L("Badges","Badges")} · ${Object.keys(lireJSON("trophees",{})).length}</button>`;
   outil(L("Mes statistiques","My statistics"),titres[i],`<nav style="display:flex;gap:6px;overflow:auto;padding:6px">${titres.map((t,k)=>`<button class="toggle ${k===i?"":"contour"}" style="flex:none;min-height:44px" data-rub="${k}" aria-pressed="${i===k}">${t}</button>`).join("")}</nav>${contenu}`,retourStats);
   const z=$("oCorps");
   z.querySelectorAll("[data-rub]").forEach(el=>el.onclick=()=>ouvrirMesStats(+el.dataset.rub,retourStats));
   z.querySelector('[aria-pressed=true]')?.scrollIntoView({block:"nearest",inline:"center"});
-  // Chaque graphique conserve ses unités et sa période dans la fiche de lecture.
-  const expGraph=(el,definition,exemple,lire,agir)=>{
-    if(!el)return;
-    const k=infos.push([definition,exemple,lire,agir])-1;
-    const b=document.createElement("button");
-    b.dataset.exp=k; b.className="toggle contour"; b.textContent="ⓘ";
-    b.style.cssText="min-width:44px;min-height:44px";
-    b.setAttribute("aria-label",el.textContent+" · "+L("Explication","Explanation"));
+  // ⓘ des graphiques : même fiche que les cartes, avec les valeurs affichées
+  const expGraph=(el,cle,calcul)=>{
+    if(!el||el.querySelector("[data-exp]"))return;
+    const k=infos.push([el.textContent.trim(),cle,calcul])-1, b=document.createElement("button");
+    b.dataset.exp=k; b.className="toggle contour"; b.textContent="ⓘ"; b.style.cssText="min-width:44px;min-height:44px";
+    b.setAttribute("aria-label",el.textContent.trim()+" · "+L("Explication","Explanation"));
     el.appendChild(b);
   };
-  const aideChart=(sel,d,x,l=contexte,act=repos)=>expGraph(z.querySelector(sel),d,x,l,act);
-  const somme=(v,unite)=>v.join(" + ")+" = "+v.reduce((t,y)=>t+y,0)+" "+unite;
+  const aide=(sel,cle,calcul)=>expGraph(z.querySelector(sel),cle,calcul);
+  const somme=(v,unite)=>v.join(" + ")+" = "+v.reduce((t,y)=>t+y,0)+(unite?" "+unite:"");
   const jours=(fin,n)=>Array.from({length:n},(_,k)=>decaler(fin,k+1-n));
-  const arrondi=x=>Math.round(x*10)/10;
   const minutesJour=d=>minutes(h.filter(x=>x.j===d));
-  const nouveau=L("Ajoute une séance pour commencer.","Log a workout to get started.");
+  const aucune=L("Pas encore de données sur cette période.","No data for this period yet.");
   if(i===0) {
-    const sem=jours(decaler(lundiDe(),6),7).map(minutesJour);
-    const calendrier=jours(decaler(lundiDe(),6),126).filter(d=>minutesJour(d));
-    const reg=z.querySelector(".stat-forme .fm-duo");
-    const nb=reg?.querySelector("small")?.textContent.split(" ").slice(0,3).join(" ");
-    const intro=L("Minutes des séances terminées par jour.","Minutes of completed workouts per day.");
-    aideChart(".carte:has(.barres) h2",intro,somme(sem,"min"));
-    aideChart(".carte:has(.chaleur) h2",intro,calendrier.slice(-3).map(d=>d+" · "+minutesJour(d)+" min").join(", ")||vide,L("Plus la case est foncée, plus tu as bougé.","Darker cells mean more minutes."));
-    z.querySelector(".chaleur")?.setAttribute("aria-label",calendrier.map(d=>d+" "+minutesJour(d)+" min").join(", ")||vide);
+    const sem=jours(decaler(lundiDe(),6),7).map(minutesJour), cal=jours(decaler(lundiDe(),6),126).filter(d=>minutesJour(d)), reg=z.querySelector(".stat-forme .fm-duo");
+    aide(".carte:has(.barres) h2","semaine",L("Lundi → dimanche : ","Monday → Sunday: ")+somme(sem,"min"));
+    aide(".carte:has(.chaleur) h2","calendrier",cal.length?cal.length+L(" jours actifs sur 18 semaines ; derniers : "," active days over 18 weeks; latest: ")+cal.slice(-3).map(d=>d+" · "+minutesJour(d)+" min").join(", "):aucune);
+    z.querySelector(".chaleur")?.setAttribute("aria-label",cal.map(d=>d+" "+minutesJour(d)+" min").join(", ")||aucune);
     z.querySelector(".barres")?.setAttribute("aria-label",sem.join(", ")+" min");
-    aideChart(".stat-forme:has(.fm-duo) h2",L("Part des séances prévues et confirmées comme faites.","Share of planned sessions confirmed as completed."),nb?nb+" × 100 ≈ "+reg.querySelector("b").textContent:nouveau,L("Les séances sans réponse ne comptent pas.","Unanswered sessions are excluded."),L("Valide tes séances le lendemain.","Confirm your workouts the following day."));
-    aideChart(".stat-forme:has(.barres) h2",L("Nombre de séances par jour de la semaine.","Workouts by weekday."),L("Séances en 56 jours","Workouts in 56 days")+" · "+h.filter(x=>x.j>=decaler(j,-55)).length);
+    expGraph([...z.querySelectorAll(".stat-forme h2")].find(e=>/Régularité|Consistency/.test(e.textContent)),"regularite",reg?reg.querySelector("small").textContent+" → "+reg.querySelector("b").textContent:L("Aucune séance prévue validée sur 4 semaines.","No planned session confirmed over 4 weeks."));
+    aide(".stat-forme:has(.barres) h2","jours",h.filter(x=>x.j>=decaler(j,-55)).length+L(" séances en 8 semaines"," workouts in 8 weeks"));
   }
   if(i===1) {
-    const p=h.filter(x=>f[x.j]&&effortX(x)!=null),court=p.filter(x=>f[x.j].h<7);
-    const matins=J.map(d=>d+" · "+f[d].h+" h · "+batterie(d,f,h).v+"/100");
-    z.querySelector(".fm-courbe")?.setAttribute("aria-label",matins.join(", "));
-    aideChart(".carte:has(.fm-courbe) h2",L("Sommeil déclaré et batterie au réveil.","Reported sleep and morning battery."),matins.slice(-2).join(" · "),L("Les mesures manquantes sont exclues.","Missing values are excluded."),L("Note ton sommeil au réveil.","Log your sleep on waking."));
-    const titresForme=[...z.querySelectorAll(".stat-forme h2")].filter(x=>!x.querySelector("button"));
-    expGraph(titresForme.at(-1),L("Effort moyen après moins de 7 h ou au moins 7 h de sommeil.","Average effort after less than or at least 7 hours of sleep."),L("Séances associées à une nuit courte / plus longue","Workouts paired with a shorter / longer night")+" · "+court.length+" / "+(p.length-court.length),L("Au moins trois séances par groupe. Ce lien ne prouve pas une cause.","At least three per group. An association does not establish cause."),repos);
+    const p=h.filter(x=>f[x.j]&&effortX(x)!=null), court=p.filter(x=>f[x.j].h<7), matins=J.map(d=>d+" · "+f[d].h+" h · "+batterie(d,f,h).v+"/100");
+    z.querySelector(".fm-courbe")?.setAttribute("aria-label",matins.join(", ")||aucune);
+    aide(".carte:has(.fm-courbe) h2","sommeil",matins.length?matins.slice(-3).join(" ; "):aucune);
+    expGraph([...z.querySelectorAll(".stat-forme h2")].filter(x=>!x.querySelector("button")).at(-1),"effortSommeil",court.length+L(" séances après une nuit de moins de 7 h, "," workouts after a night under 7 h, ")+(p.length-court.length)+L(" après 7 h ou plus"," after 7 h or more"));
     const ef=h.filter(x=>x.ef!==undefined).slice(-12).map(x=>x.ef);
-    aideChart(".carte:has(svg.courbe:not(.fm-courbe)) h2",L("Effort enregistré sur les douze dernières séances notées.","Effort for up to twelve rated workouts."),ef.length?"("+ef.join(" + ")+") ÷ "+ef.length+" ≈ "+arrondi(moyenne(ef)):vide);
+    aide(".carte:has(svg.courbe:not(.fm-courbe)) h2","effort",ef.length?"("+ef.join(" + ")+") ÷ "+ef.length+" ≈ "+fx(moyenne(ef))+L(" de moyenne"," on average"):aucune);
   }
   if(i===2) {
-    const details=jours(j,7).map(d=>chargeEntre(h,d,d)),semaines=[3,2,1,0].map(t=>chargeEntre(h,decaler(j,-7*t-6),decaler(j,-7*t)));
-    const charge=L("Charge des séances dans l’appli, en club et hors appli.","Combined load from app, club and outside workouts.");
-    z.querySelectorAll(".sv-col").forEach((g,k)=>expGraph(g.previousElementSibling,charge,somme(k?semaines:details,""),contexte,repos));
+    const det=jours(j,7).map(d=>chargeEntre(h,d,d)), sems=[3,2,1,0].map(t=>chargeEntre(h,decaler(j,-7*t-6),decaler(j,-7*t)));
+    const regle=L(" (appli : minutes × 3 en Tabata, × 2 en sport ou salle, × 1 sinon ; club et hors appli : minutes × effort ÷ 4)"," (app: minutes × 3 for Tabata, × 2 for sport or gym, × 1 otherwise; club and outside: minutes × effort ÷ 4)");
+    z.querySelectorAll(".sv-col").forEach((g,k)=>expGraph(g.previousElementSibling,k?"charge4":"charge7",somme(k?sems:det,"")+regle));
     const mois=h.filter(x=>x.j>=decaler(j,-27));
-    aideChart(".carte:has(.fm-barres) h2",L("Minutes par activité, club et appli compris.","Minutes by activity including clubs and app workouts."),L("Dans l’appli","In the app")+" · "+mois.length+" → "+minutes(mois)+" min");
-    const valeurs=Array.from({length:8},(_,k)=>statsSemaine(decaler(lundiDe(),(k-7)*7),h).charge);
-    aideChart(".carte:has(.b8) h2",L("Charge des séances dans l’appli uniquement, du lundi au dimanche.","App-only workout load, Monday to Sunday."),L("XP par séance moins 10, additionnés par semaine","Workout XP minus 10, summed by week")+" · "+valeurs.join(", "));
-    z.querySelector(".b8")?.setAttribute("aria-label",valeurs.join(", "));
+    aide(".carte:has(.fm-barres) h2","repartition",L("Dans l’appli : ","In the app: ")+mois.length+L(" séances, "," workouts, ")+minutes(mois)+L(" min ; clubs et activités hors appli ajoutés à leurs minutes"," min; clubs and outside activities added at their minutes"));
+    const val=Array.from({length:8},(_,k)=>statsSemaine(decaler(lundiDe(),(k-7)*7),h).charge);
+    aide(".carte:has(.b8) h2","charge8",L("XP de chaque séance moins 10, additionnés par semaine : ","Each workout’s XP minus 10, summed per week: ")+val.join(", "));
+    z.querySelector(".b8")?.setAttribute("aria-label",val.join(", "));
+  }
+  if(i===3) {
+    const rec=recordsPerso(), ch=lireCharges();
+    expGraph(z.querySelector(".carte h2"),"records",rec.length?rec.map(x=>x[1]+" : "+x[0]).join(" ; "):L("Aucun record pour l’instant : ils apparaissent après ta première séance.","No records yet: they appear after your first workout."));
+    expGraph([...z.querySelectorAll("h2.sec")].find(x=>/charges|weights/i.test(x.textContent)),"charges",ch.length+L(" séries notées sur "," sets logged across ")+new Set(ch.map(x=>x.id)).size+L(" exercices ; exemple : 60 kg × 8 → 60 × (1 + 8 ÷ 30) ≈ 76 kg"," exercises; example: 60 kg × 8 → 60 × (1 + 8 ÷ 30) ≈ 76 kg"));
   }
   if(i===4) {
-    const m=h.filter(x=>x.j>=decaler(j,-27)),x=exosMaitrises()[0];
-    const g=z.querySelectorAll(".stat-forme:has(.fm-barres) h2");
-    if(g.length===2) expGraph(g[0],L("Groupes musculaires associés aux exercices enregistrés.","Muscle groups associated with logged exercises."),L("Somme des contributions sur 28 jours, exercices enregistrés","Sum of contributions over 28 days, exercises logged")+" · "+m.flatMap(q=>q.e||[]).length,L("Une occurrence peut solliciter plusieurs groupes.","One occurrence may involve multiple groups."),L("Alterne les zones travaillées.","Alternate muscle groups."));
-    expGraph([...g].at(-1),L("Minutes de séances dans l’appli par activité.","App workout minutes per activity."),m.length+" → "+minutes(m)+" min",contexte,repos);
-    if(x) aideChart(".ar-sec:last-of-type",L("Exercices les plus fréquents de l’historique.","Most frequent exercises in your history."),EXERCICES[x[0]].nom+" × "+x[1]);
+    const m=h.filter(x=>x.j>=decaler(j,-27)), x=exosMaitrises()[0], g=z.querySelectorAll(".stat-forme:has(.fm-barres) h2");
+    if(g.length===2) expGraph(g[0],"muscles",m.flatMap(q=>q.e||[]).length+L(" exercices notés sur 28 jours, chacun compté pour ses groupes musculaires"," exercises logged over 28 days, each counted for its muscle groups"));
+    expGraph([...g].at(-1),"activites",m.length+L(" séances, "," workouts, ")+minutes(m)+" min");
+    if(x) expGraph([...z.querySelectorAll("h3")].find(e=>/Exercices maîtrisés|Mastered exercises/.test(e.textContent)),"exos",EXERCICES[x[0]].nom+" × "+x[1]+L(" (le plus fait)"," (most done)"));
   }
   z.querySelectorAll("[data-exp]").forEach(el=>el.onclick=()=>{
-    const v=infos[el.dataset.exp];
-    ouvrirFeuilleInfo(echap(v[0]),[L("C’est quoi ?","What is it?"),L("Comment c’est calculé ?","How is it calculated?"),L("Comment la lire ?","How to read it?"),L("Que faire ?","What can I do?")].map((t,k)=>`<h3>${t}</h3><p>${echap(String(v[k]))}</p>`).join(""));
+    const [t,cle,calcul]=infos[el.dataset.exp], I=INFO_ST[cle], e=LANGUE==="en"?3:0;
+    ouvrirFeuilleInfo(echap(t),[[L("C’est quoi ?","What is it?"),I[e]],[L("Comment c’est calculé ?","How is it calculated?"),calcul],[L("Comment la lire ?","How to read it?"),I[e+1]],[L("Que faire ?","What can I do?"),I[e+2]]].map(([q,r])=>`<h3>${q}</h3><p>${echap(String(r))}</p>`).join(""));
   });
   z.querySelectorAll("[data-v]").forEach(el=>el.textContent=el.dataset.v);
   z.querySelectorAll("[data-ch]").forEach(el=>el.onclick=()=>courbeCharge(el.dataset.ch));

@@ -324,51 +324,24 @@ const PHASES_ECH = [
   ["Activation musculaire","Muscle activation","Contracte sans bloquer le souffle.","Engage muscles without holding your breath."],
   ["Préparation du geste","Movement preparation","Du geste lent au geste vif, sans forcer.","Start slow and build speed without straining."],
   ["Mise en action","Ready for action","Deux à quatre répétitions courtes. Récupère complètement entre elles.","Two to four short repetitions. Recover fully between efforts."]];
-const ECH_SANS_PC = ["pilates","yoga","escalade","cyclisme","natation"];
+// sans mise en action chronométrée : gestes lents (Pilates, yoga, grimpe), échauffement fini sur le vélo, dans l'eau ou sur la piste, et renforcement (séries d'approche)
+const ECH_SANS_PC = ["pilates","yoga","escalade","cyclisme","natation","ski","haut","bas","complet"];
 const ECHS_VAR = {}, ECHS_RES = {};
-const AXE_ECH = "ankles echGenoux legfwd legside echBassin twist armcircles armcross rotEpaule echMains".split(" ");
-function definirEch(sp, gestes, haut, activation) {
-  const axes = {
-    course:"ankles legfwd legside echGenoux echBassin",
-    trail:"ankles legfwd echGenoux legside echBassin armcircles",
-    ski:"ankles echGenoux legside echBassin twist legfwd",
-    cyclisme:"ankles echGenoux echBassin legfwd twist armcircles",
-    surf:"echBassin twist armcircles rotEpaule legside echMains",
-    escalade:"rotEpaule echMains armcircles armcross echBassin twist",
-    natation:"twist armcircles rotEpaule echMains armcross ankles",
-    tennis:"ankles twist rotEpaule echMains armcircles legside",
-    padel:"ankles twist rotEpaule echMains armcircles legside",
-    boxe:"ankles twist armcircles echMains armcross rotEpaule"
-  };
-  const mob = (axes[sp] || (haut ? "ankles armcircles rotEpaule echMains legside twist" : "ankles legfwd echBassin echGenoux legside twist")).split(" ");
-  const act = activation || (haut ? "echDos echPresse echCentre equilibre calfraise" : "calfraise equilibre echCentre echFessiers echDos").split(" ");
-  const liste = gestes.split(" "), action = ECH_SANS_PC.includes(sp) ? [] : ["echVif"+sp];
-  const phases = [mob,act,liste,action];
-  ECHS_RES[sp] = phases.flat();
-  const tourner = (l,n) => l.slice(n).concat(l.slice(0,n));
-  const variante = haut ? ["echCentre","equilibre","echFessiers","calfraise","echDos"] : ["echCentre","echFessiers","echPresse","echDos","equilibre"];
-  // La version longue doit aussi varier une fois les réserves du sport épuisées.
-  const mobB = {
-    course:"ankles legside legfwd echBassin",
-    trail:"ankles legside twist armcircles echBassin",
-    ski:"ankles legfwd twist echGenoux armcircles",
-    tennis:"legside echBassin twist armcircles echMains",
-    padel:"legside echBassin twist armcircles echMains",
-    surf:"legside echMains armcross twist rotEpaule",
-    natation:"ankles echBassin rotEpaule armcross echMains",
-    boxe:"legside echBassin armcross rotEpaule echMains"
-  };
-  if(sp==="course") variante.splice(0,5,"echCentre","echFessiers","calfraise");
-  const mobilisation = (mobB[sp] || (haut ? "echBassin twist rotEpaule armcross echMains" : "ankles legside twist armcircles echBassin")).split(" ");
-  ECHS_VAR[sp] = [phases,[mobilisation,variante,tourner(liste,1),action]];
-  ECHS_RES[sp].push(...mobilisation);
-  mobilisation.forEach(x=>NIV_EX[x]=1);
-  ECHS[sp].splice(0,4,...phases);
-  mob.forEach(x=>NIV_EX[x]=1);
-  ECHS_RES[sp].push(...variante);
-  [...act,...variante].forEach(x=>NIV_EX[x]=2);
-  liste.forEach(x=>NIV_EX[x] ??= 3);
-  action.forEach(x=>NIV_EX[x]=4);
+// mobilité des pieds à la tête (règle de l'éditeur) : rang de chaque articulation, les autres exercices restent à leur place
+const AXE_ECH = "ankles eqTalonBas echGenoux legfwd legside echBassin twist armcircles armcross rotEpaule echMains eqNuque".split(" ");
+// « avec|sans » : le 1er exercice possible avec le matériel coché du sport (ou du profil), sinon le dernier, toujours sans matériel
+const matEch = sp => [...new Set([].concat(typeof SP !== "undefined" && SP[sp] && typeof spPref === "function" ? spPref(sp).mat || [] : [], typeof monMatos === "function" ? monMatos() : []))];
+// n exercices répartis sur toute la liste (le 1er, le dernier et entre les deux) : même en Express, la mobilité va des pieds à la tête et le geste du lent au vif
+const etale = (l, n) => l.length <= n ? l : n < 2 ? l.slice(0, n) : Array.from({ length: n }, (_, i) => l[Math.round(i * (l.length - 1) / (n - 1))]);
+const resEch = (e, mat) => { const l = e.split("|"); return l.find(id => EXERCICES[id] && (MAT_EX[id] || "").split(" ").every(m => !m || mat.includes(m))) || l[l.length - 1]; };
+/* Échauffement d'un sport : versions = [[mobilité, activation, geste, mise en action], …], chaque phase en « id id|id … ».
+   Mobilité au niveau 1, activation au niveau 2 (sauf niveau déjà fixé) ; les gestes et la mise en action ont leur niveau dans NIV_EX. */
+function definirEch(sp, versions, niv = {}) {
+  const V = versions.map(v => v.map(ph => ph ? ph.split(" ") : []));
+  Object.assign(NIV_EX, niv);
+  V.forEach(v => { v[0].forEach(e => e.split("|").forEach(x => NIV_EX[x] = 1)); v[1].forEach(e => e.split("|").forEach(x => NIV_EX[x] ??= 2)); });
+  ECHS_VAR[sp] = V; (ECHS[sp] = ECHS[sp] || [[], [], [], []]).splice(0, 4, ...V[0]);
+  ECHS_RES[sp] = [...new Set(V.flat(2).flatMap(e => e.split("|")))];
 }
 // Le choix d’intensité appartient à la séance, même quand on change de version.
 function phasesEch(cle,v) {
@@ -388,15 +361,16 @@ function phasesEch(cle,v) {
 }
 function seanceEch(cle, fmt, v, intense=false) {
   const V = ECHS_VAR[cle], nv = V ? V.length : 1; v = V ? (v ?? varSuivante(x => x.k === "ech" && x.c === ROUTINES[cle].cat, nv)) % nv : 0;
-  const R = ROUTINES[cle], E = ECHS[cle], P4 = V ? phasesEch(cle,v) : E, [, fFr, fEn, nb, dur] = FMT_ECH.find(f => f[0] === fmt), ok = l => l.filter(e => EXERCICES[e]), flux = ORDRE_SP.has(cle);
+  const R = ROUTINES[cle], E = ECHS[cle], P4 = V ? phasesEch(cle,v) : E, [, fFr, fEn, nb, dur] = FMT_ECH.find(f => f[0] === fmt), ok = l => l.filter(e => EXERCICES[e]), flux = ORDRE_SP.has(cle), mat = matEch(cle);
   const plan = [], blocs = [];
   PHASES_ECH.forEach(([nFr, nEn, dFr, dEn], p) => {
     if (!nb[p] || (p===3 && !intense)) return;
-    const choix = ok(P4[p]).slice(0,nb[p]);
+    const choix = etale([...new Set(ok(P4[p].map(e => resEch(e, mat))))], nb[p]);
     if (!choix.length) return;
     const l = p===3 ? Array(nb[p]).fill(choix[0]) : trierFlux(choix,p===0?"echauff":"niv");
     const n = L(nFr,nEn), pc = p<2 || ECH_SANS_PC.includes(cle) ? [] : l.map((_,i)=>p===2?45+i*10:80+i*5);
-    const temps = cle==="equitation" ? ({express:45,standard:35,complet:35})[fmt] : Math.min(60,Math.round(dur[p]*nb[p]/l.length));
+    // moins d'exercices que prévu par le format : chacun dure plus, arrondi à 5 s
+    const temps = Math.min(60, Math.round(dur[p] * nb[p] / l.length / 5) * 5);
     const items = l.map((x, k) => { const u = !!(changements(x) || {}).double, cote = Math.min(30, Math.round(temps * .75 / 5) * 5), d = u ? cote * 2 : temps;
       plan.push({ id: x, d, r: p === 3 ? 60 : 0, bn: n, lab: `${n} · ${k + 1}/${l.length}${pc[k] ? " · " + pc[k] + " %" : ""}` });
       return [x, (u ? "2 × " + cote : DEUX_PASSAGES.includes(x) ? "2 × " + d : d) + " s" + (pc[k] ? " · " + pc[k] + " %" : "")]; });

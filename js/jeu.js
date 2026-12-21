@@ -174,13 +174,10 @@ function nouvelObjectif(refaire) {
 }
 
 /* --- Mes progrès : niveau, défis, charge des 8 dernières semaines, effort ressenti, records --- */
+// Mes progrès : défis, objectifs et joker ; le niveau, la ligue et les chiffres sont dans Moi → Mes statistiques (pas de doublon)
 function blocsJeu() {
-  const h = lireHist(), N = niveauXp(), l = lundiDe(), D = defisSemaine(l, h), sr = series(h);
-  const sems = Array.from({ length: 8 }, (_, k) => statsSemaine(decaler(l, (k - 7) * 7), h)), mx = Math.max(60, ...sems.map(s => s.charge)), moy = Math.round(sems.slice(0, 7).reduce((t, s) => t + s.charge, 0) / 7);
-  const ef = h.filter(x => x.ef !== undefined).slice(-12), pts = ef.map((x, k) => [10 + k * (280 / Math.max(1, ef.length - 1)), 92 - x.ef * 8.4]);
-  const rec = recordsPerso(h, sr);
-  return `${typeof carteLigue === "function" ? carteLigue() : ""}<div id="jeuBloc" class="carte jeu-carte"><h2>${L("Niveau", "Level")} ${N.n} · ${N.nom}</h2>${barreXp(N)}<p class="sh-aide">${N.dans} / ${N.pour} XP · ${L("encore", "another")} ${N.pour - N.dans} XP ${L("pour le niveau", "to reach level")} ${N.n + 1}. ${L("Chaque séance rapporte 10 XP, plus ses minutes multipliées par son intensité.", "Each workout earns 10 XP, plus its minutes multiplied by its intensity.")}</p>
-      <p class="joker">🛡️ ${sr.joker ? L("Joker de la semaine utilisé : ta série a survécu à un jour sans séance.", "This week’s joker is used: your streak survived a day without a workout.") : L("Joker de la semaine disponible : un jour sans séance ne cassera pas ta série.", "This week’s joker is available: one day without a workout will not break your streak.")}</p></div>
+  const h = lireHist(), D = defisSemaine(lundiDe(), h), sr = series(h);
+  return `<p class="joker">🛡️ ${sr.joker ? L("Joker de la semaine utilisé : ta série a survécu à un jour sans séance.", "This week’s joker is used: your streak survived a day without a workout.") : L("Joker de la semaine disponible : un jour sans séance ne cassera pas ta série.", "This week’s joker is available: one day without a workout will not break your streak.")}</p>
     ${carteDefis(D, `<button class="toggle contour" id="voirBilan">${L("Voir le bilan de ma semaine", "See my weekly summary")}</button>`)}
     ${carteObjectifs()}
 `;
@@ -193,7 +190,7 @@ function graphiquesStats(rubrique) {
   if (rubrique===2) return `    <div class="carte"><h2>${L("Charge d’entraînement · 8 semaines", "Training load · 8 weeks")}</h2><div class="barres b8">${sems.map((s, k) => `<div class="${k === 7 ? "auj" : ""}"><b>${s.charge || ""}</b><i style="--h:${s.charge / mx * 100}%;--k:${k}"></i>${dateCourte(s.l).replace(/\D+$/, "").trim()}</div>`).join("")}</div>
       <p class="sh-aide">${L("Charge = minutes × intensité de la séance. Moyenne des 7 semaines précédentes : ", "Load = minutes × session intensity. Average of the 7 previous weeks: ")}${moy}. ${moy && sems[7].charge > moy * 1.5 ? L("Cette semaine est nettement au-dessus : prévois une journée de récupération.", "This week is well above it: plan a recovery day.") : ""}</p></div>
 `;
-  if (rubrique===1) return `    ${ef.length > 1 ? `<div class="carte"><h2>${L("Effort ressenti · séances cardio", "Perceived effort · cardio sessions")}</h2><svg class="courbe" viewBox="0 0 300 100" role="img" aria-label="${L("Effort ressenti des dernières séances", "Perceived effort of recent sessions")} : ${ef.map(x => x.ef).join(", ")}">
+  if (rubrique===1) return `    ${ef.length > 1 ? `<div class="carte"><h2>${L("Effort ressenti · 12 dernières séances", "Perceived effort · last 12 workouts")}</h2><svg class="courbe" viewBox="0 0 300 100" role="img" aria-label="${L("Effort ressenti des dernières séances", "Perceived effort of recent sessions")} : ${ef.map(x => x.ef).join(", ")}">
       ${[0, 5, 10].map(v => `<line x1="10" x2="290" y1="${92 - v * 8.4}" y2="${92 - v * 8.4}"/><text x="0" y="${95 - v * 8.4}">${v}</text>`).join("")}<polyline points="${pts.map(p => p.join(",")).join(" ")}"/>${pts.map((p, k) => `<circle cx="${p[0]}" cy="${p[1]}" r="3.5"><title>${dateCourte(ef[k].j)} · ${ef[k].ef}/10</title></circle>`).join("")}</svg>
       <p class="sh-aide">${L("Moyenne", "Average")} : ${(ef.reduce((t, x) => t + x.ef, 0) / ef.length).toFixed(1)}/10 ${L("sur", "over")} ${ef.length} ${L("séances", "sessions")}.</p></div>` : ""}
 `;

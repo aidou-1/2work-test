@@ -26,15 +26,22 @@ AUDIT = r'''(sp) => {
     if (/par côté|par jambe|chaque jambe|par bras|par main/i.test(d) && !changements(id) && !DEUX_PASSAGES.includes(id) && !alterneEx(id) && !GESTES.has(id)) dit('côté', `${nom(id)} (${id}) : travail par côté sans changement annoncé`);
     if (EXERCICES[id].mat && !MAT_EX[id]) dit('matériel', `${nom(id)} (${id}) demande du matériel mais n’a pas de code MAT_EX : choisi même sans matériel`); };
   const formats = [];
-  function verifierEch(plan,k) {
-    let n=0,m=false,a=false; const phases=ECHS_VAR[sp].map((_,v)=>phasesEch(sp,v));
-    for(const q of plan) {
-      const id=q.id, v=NIV_EX[id];
-      if (!v || !EXERCICES[id] || !ECHS_RES[sp].includes(id)) dit("hors liste ou niveau absent",k+" "+id);
-      if(v<n || (v>=3 && !(m&&a))) dit("progression",k+" "+id);
-      m ||= phases.some(e=>e[0].includes(id));
-      a ||= m && phases.some(e=>e[1].includes(id));
-      n=v;
+  // préfixes des exercices propres à un sport : interdits dans l'échauffement des autres (contrôle c), comme les gestes de boxe ou le cardio générique
+  const PROPRES = { rn: 'course trail athle', tr: 'trail', at: 'athle', ft: 'foot', gd: 'foot', bk: 'basket', hb: 'handball', vb: 'volley', tn: 'tennis padel', pd: 'padel', rq: 'tennis padel handball volley natation escalade surf', bx: 'boxe', bf: 'boxe', kx: 'boxe', es: 'escalade', cy: 'cyclisme', na: 'natation', sk: 'ski', sf: 'surf', eq: 'equitation' };
+  const GENERIQUES_INTERDITS = ['jumpingJack', 'climbers', 'squatsaute', 'burpees'], BOXE_SEULE = ['footwork', 'slips', 'shadow'];
+  const autreSport = id => { const m = id.match(/^([a-z]{2})[A-Z]/), e = id.match(/^ech([a-z]+)$/);
+    return m && PROPRES[m[1]] ? !PROPRES[m[1]].split(' ').includes(sp) : e ? e[1] !== sp : GENERIQUES_INTERDITS.includes(id) || sp !== 'boxe' && BOXE_SEULE.includes(id); };
+  // seance : mise en route d'une séance, après sa propre mobilité (bloc « Mobilité ») ; sa liste vient du sport (G.rampe ou échauffement)
+  function verifierEch(plan, k, seance = false) {
+    let n = 0, m = seance, a = false; const phases = ECHS_VAR[sp].map((_, v) => phasesEch(sp, v).map(ph => ph.flatMap(e => e.split('|'))));
+    for (const q of plan) {
+      const id = q.id, v = NIV_EX[id];
+      if (!v || !EXERCICES[id] || !seance && !ECHS_RES[sp].includes(id)) dit("hors liste ou niveau absent", k + " " + id);
+      if (autreSport(id)) dit("exercice d’un autre sport ou cardio générique", k + " " + id);
+      if (v < n || (v >= 3 && !(m && a))) dit("progression", k + " " + id);
+      m ||= phases.some(e => e[0].includes(id));
+      a ||= m && (phases.some(e => e[1].includes(id)) || seance && q.bn === L(...PHASES_ECH[1].slice(0, 2)));
+      n = v;
     }
   }
   for(const [f] of FMT_ECH) for(const v of ECHS_VAR[sp].keys()) for (const intense of [false,true]) verifierEch(seanceEch(sp,f,v,intense).plan,f+v);
@@ -43,7 +50,7 @@ AUDIT = r'''(sp) => {
     spGarder(sp, { ...spPref(sp), ...(disc && { disc }), dur, mat });
     for (const code of Object.keys(G.S)) { const S = G.S[code], ens = [];
       const nv = spSeance(sp, code).nv || 1; for (let v = 0; v < nv; v++) { const s = spSeance(sp, code, { v }), k = `${disc ? disc + ' ' : ''}${code}${nv > 1 ? ' ' + 'ABC'[v] : ''} ${dur} min ${mat.length ? 'matériel' : 'sans matériel'}`;
-        verifierEch(s.plan.filter(q=>PHASES_ECH.slice(0,3).some(p=>p.includes(q.bn))),k);
+        verifierEch(s.plan.filter(q => [1, 2].some(p => q.bn === L(...PHASES_ECH[p].slice(0, 2)))), k, s.plan.some(q => /^(Mobilité|Mobility)$/.test(q.bn)));
         s.plan.forEach(q => verifEx(q.id)); ens.push(new Set(s.plan.filter(q => !cardio(q.id)).map(q => q.id)));
         // 2. doublons entre blocs principaux (rounds techniques et cardio exclus ; l'activation qui prépare le 1er bloc est permise)
         // un même exercice repris d'un bloc progressif (mise en route) au bloc principal, ou d'un tour à l'autre, est voulu
