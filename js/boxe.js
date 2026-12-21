@@ -193,10 +193,6 @@ const PIEDS_EX = [
     "kneeup", "En garde.|Lève la jambe, genou vers l’extérieur, tibia face au coup, puis repose et contre.|Reste droit sur la jambe d’appui. Les mains ne bougent pas.", "Guard up.|Lift the leg, knee out, shin facing the kick, then land and counter.|Stay tall on the standing leg. Hands don’t move."]];
 {
   exosSp(BX_EX); exosSp(PIEDS_EX);
-  // échauffement de boxe en 3 versions (phases : température, mobilité, activation, gestes) ; l'ordre de jeu est rétabli par trierFlux
-  if (typeof ECHS !== "undefined") { ECHS.boxe.splice(0, 4, ["jumpingJack", "footwork", "bxAli", "kneeup"], ["openbook", "thread", "armcircles", "hip9090", "bxAigle", "wgs", "legfwd"], ["scap", "planchetouch", "pont", "tspin", "calfraise"], ["bxJab", "bxDirect", "slips", "bxRoule", "shadow"]);
-    ECHS_VAR.boxe = [ECHS.boxe.slice(0, 4), [["kneeup", "footwork", "bxAli", "heelkick"], ["catcow", "scorpion", "armcross", "lungetwist", "wipers", "cossack", "legside"], ["pont", "bird", "scap", "planchetouch", "calfraise"], ["bxJab", "slips", "bxCrochetAv", "bxDirect", "shadow"]],
-      [["jumpingJack", "heelkick", "footwork", "bxAli"], ["bxMoulin", "thread", "hip9090", "armcircles", "bxGlisses", "wgs", "legside"], ["scap", "pontuni", "deadbug", "tspin", "calfraise"], ["bxJab", "bxDirect", "bxRoule", "slips", "chasseGarde"]]]; }
   TESTS.push(["bxSaut", "Saut vertical", "Vertical jump", "cm", "cm", "Debout de côté contre un mur, marque le plus haut point atteint bras tendu, puis saute en touchant le mur le plus haut possible : la différence en centimètres est ta détente. Garde le meilleur de 3 essais.", "Standing side-on to a wall, mark the highest point you reach with your arm up, then jump and touch the wall as high as you can: the difference in centimetres is your jump height. Keep the best of 3 tries."],
     ["bxPieds", "Coups de pied en 30 secondes", "Kicks in 30 seconds", "coups", "kicks", "Au sac ou dans le vide, coups de pied circulaires (fouetté ou middle kick) de la même jambe le plus vite possible pendant 30 s, en reposant le pied en garde à chaque coup : compte-les. Teste la jambe arrière, puis la jambe avant un autre jour, toujours dans le même ordre.", "On the bag or in the air, roundhouse kicks (fouetté or middle kick) with the same leg as fast as you can for 30 s, landing back in your guard each time: count them. Test the rear leg, then the lead leg on another day, always in the same order."],
     ["bxCoups", "Coups en 30 secondes", "Punches in 30 seconds", "coups", "punches", "Au sac ou en shadow, jab-direct le plus vite possible pendant 30 s en revenant en garde à chaque coup : compte les coups (ou fais-les compter). Mesure de vitesse et d’endurance des bras.", "On the bag or shadow boxing, jab-cross as fast as you can for 30 s, returning to guard each time: count the punches (or have them counted). Measures arm speed and endurance."]);
@@ -256,17 +252,6 @@ const CALME_V = [["murPecs", "figure4", "fenteBasse", "enfantStat", "relaxation"
 const CALME_PIEDS_V = [["figure4", "papillon", "ischioCouche", "fenteBasse", "relaxation"], ["fenteBasse", "fenteLatTenue", "ischioCouche", "figure4", "relaxation"], ["quadDebout", "papillon", "torsionAllongee", "figure4", "relaxation"]];
 const mobBx = (P, v = 0) => (piedsBx(P) ? MOB_PIEDS_V : MOB_BX_V)[v % 3], calmeBx = (P, v = 0) => (piedsBx(P) ? CALME_PIEDS_V : CALME_V)[v % 3];
 
-/* --- Mise en route des séances (hors cardio, mobilité et avant-combat) : 2 à 3 min de montée en température AVANT la mobilité (on ne
-   mobilise pas un corps froid), puis une activation courte APRÈS (fessiers, omoplates, deux sauts à 70 % avant les séances de sauts ;
-   shadow léger avant la technique) : jamais d'effort maximal à froid. Rangées du plus facile au plus vif (js/catalogue.js, trierFlux). */
-function rampeBx(code, x) {
-  const v = x.v || 0, tech = /^t(ech|bf|kx)_/.test(code), saut = /force|puissance|affutage/.test(code), court = x.dur === 20 && !BXS[code].fixe;   // format 20 min : mise en route resserrée
-  return [["Monter en température", "Raise", "Facile et progressif : tu dois pouvoir parler.", "Easy and progressive: you should be able to talk.", 1, 0,
-      [[["bxCorde", ["jumpingJack", "kneeup", "jumpingJack"][v % 3]], court ? 45 : 60, 0, RPE_BX(3, L("facile", "easy")), court ? "45 s" : "1 min"], ["footwork", 45, court ? 15 : 0, RPE_BX(4, ""), "45 s"], ...(court ? [] : [[tech ? "shadow" : ["bxAli", "shadow", "bxAli"][v % 3], 30, 15, RPE_BX(5, L("de plus en plus vif", "getting sharper")), "30 s"]])]],
-    // technique : le 1er round (garde, gestes de base à allure modérée) sert d'activation, pas de bloc en plus qui prendrait un round au plan
-    tech ? null : ["Activer", "Activate", saut ? "Fessiers et omoplates réveillés, puis deux sauts à 70 % : jamais d’effort maximal à froid." : "Fessiers et omoplates réveillés avant le gainage.", saut ? "Glutes and shoulder blades switched on, then two jumps at 70%: never a max effort when cold." : "Glutes and shoulder blades switched on before the core work.", 1, 0,
-        [[["pont", "pontuni", "pont"][v % 3], 30, 0, "", "30 s"], ...(court && saut ? [] : [["scap", 30, saut ? 0 : 15, "", "30 s"]]), ...(saut ? [["receptionSaut", 20, 30, L("3 sauts à 70 %, réception silencieuse", "3 jumps at 70%, quiet landing"), "3"]] : [])]]];
-}
 /* --- Les séances. Bloc = [nom FR, EN, texte FR, EN, tours, récup entre tours (s), éléments], élément = [exercice ou liste d'alternatives, durée (s), repos (s), consigne FR, EN, résumé].
    f(k, x) reçoit le volume k (cherché pour tenir dans la durée choisie) et le contexte x (matériel, durée, sac oui/non, profil). */
 const RPE_BX = (a, b) => L(`Effort ${a}/10 · `, `Effort ${a}/10 · `) + b;
@@ -474,7 +459,7 @@ ouvrirProgs = (...a) => {
 SP.boxe = { nom: ["Boxe", "Boxing"], sous: ["Boxe anglaise, boxe française ou kick-boxing : choisis ta discipline, puis une séance à la carte ou ton parcours.", "Boxing, savate or kickboxing: pick your discipline, then any session or your plan."],
   resume: ["Anglaise, française, kick-boxing : parcours, technique, force, puissance, cardio, récup", "Boxing, savate, kickboxing: plan, technique, strength, power, cardio, recovery"],
   c: "#C8283C", cle: "boxe", pre: "bx_", def: { niv: "club", date: "", cycle: 0 }, mat: ["gants", "corde", "elastique", "medecine", "kb", "barre", "box", "traction"],
-  S: BXS, get mob() { return mobBx(); }, get calme() { return calmeBx(); }, mobDe: x => mobBx(x.P, x.v), calmeDe: x => calmeBx(x.P, x.v), rampe: rampeBx,
+  S: BXS, get mob() { return mobBx(); }, get calme() { return calmeBx(); }, mobDe: x => mobBx(x.P, x.v), calmeDe: x => calmeBx(x.P, x.v),
   // en tête de chaque onglet : la discipline, qui change technique, combinaisons, mobilité, compléments de force, règles et tests
   entete: h => { const Z = $("oCorps"); Z.querySelector(".bx-disc")?.remove(); Z.querySelector(".bx-onglets").insertAdjacentHTML("beforebegin", `<div class="carnet bx-disc"><span class="champ-titre">${L("Ma discipline", "My discipline")}</span>${chips("bxdi", Object.entries(DISC_BX).map(([k, [n]]) => [k, ...n]), discBx(h.P))}</div>`);
     brancherChips("bxdi", v => { bxGarder({ ...bxPref(), disc: v }); h.rendu(); }); }, mobTxt: ["Haut du dos, hanches, épaules : on prépare la rotation.", "Upper back, hips, shoulders: prepare the rotation."],
@@ -500,3 +485,6 @@ SP.boxe = { nom: ["Boxe", "Boxing"], sous: ["Boxe anglaise, boxe française ou k
       bouton(h.C(), L("Noter mes tests", "Log my tests"), piedsBx(h.P) ? L("Saut vertical, coups de poing et de pied en 30 s, pompes, gainage… avec leur courbe", "Vertical jump, punches and kicks in 30 s, push-ups, plank… with their chart") : L("Saut vertical, coups en 30 s, pompes, gainage… avec leur courbe", "Vertical jump, punches in 30 s, push-ups, plank… with their chart"), "#2563EB", () => ouvrirTests(() => ouvrirBoxe("tests")));
       bouton(h.C(), L("Test de rounds au sac", "Bag rounds test"), L("Sprints répétés au sac : note ensuite ton effort ressenti", "Repeated sprints on the bag: then rate your perceived effort"), "#BE123C", () => lancerBx("rsa")); }, 1],
     ["savoir", "Savoir", "Knowledge", h => h.html(savoirBx().map(i => ficheSp("boxe", i)).join("")), 1]] };
+ECHS_VAR.boxe.push([["echMains","twist","armcross","rotEpaule","echBassin"],["equilibre","calfraise","echPresse","echDos"],["bxGarde","bxJab","bxAli","bxCombo"],["echVifboxe"]]);
+ECHS_RES.boxe.push("echBassin","bxGarde","bxJab","bxAli");
+NIV_EX.bxGarde=NIV_EX.bxJab=2;

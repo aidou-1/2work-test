@@ -25,8 +25,8 @@ with sync_playwright() as p:
               ok(xpParrain() === 100, 'bonus filleul');
               stocker('charges', JSON.stringify([{ j: '2026-11-01', id: 'squat', kg: 40, r: 8, s: 3 }, { j: '2026-11-08', id: 'squat', kg: 42.5, r: 8, s: 3 }, { j: '2026-11-15', id: 'squat', kg: 45, r: 6, s: 3 }]));
               ouvrirProgres(); ok($('parInvit') && $('parMerci'), 'boutons parrainage');
-              document.querySelector('[data-ch="squat"]').click(); ok(document.querySelector('.courbe-ch') && document.querySelectorAll('.ch-histo li').length === 3, 'courbe');
-              fermerFeuille(); return coderLien({ p: 'abcd1234', f: codeParrain() }); }""")
+              ouvrirMesStats(3); document.querySelector('[data-ch="squat"]').click(); ok(document.querySelector('.courbe-ch') && document.querySelectorAll('.ch-histo li').length === 3, 'courbe');
+              fermerFeuille(); ouvrirProgres(); return coderLien({ p: 'abcd1234', f: codeParrain() }); }""")
             pg.locator('#parInvit').scroll_into_view_if_needed(); pg.wait_for_timeout(200)
             if len(sys.argv) > 1: pg.screenshot(path=f'{sys.argv[1]}/parrain-{lang}-{theme}.png')
             # le parrain (autre téléphone) ouvre le merci : +100 XP, une seule fois

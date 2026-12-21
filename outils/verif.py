@@ -51,6 +51,7 @@ JS_SPORTS = r"""() => {
     (G.objectif?.objs || []).forEach(o => essais.push({ obj: o[0] }));
     (G.saison?.prat || []).forEach(o => essais.push({ prat: o[0] }));
     if (sp === "pilates") ["fond", "inter", "avance"].forEach(n => ["posture", "gainage", "souplesse", "sportif"].forEach(o => essais.push({ niv: n, obj: o })));
+    if (sp === "equitation") G.disciplines.forEach(([disc])=>["debutant","inter","confirme"].forEach(niv=>essais.push({disc,niv})));
     if (sp === "escalade") ["bloc", "voie", "falaise", "debut"].forEach(p => essais.push({ prat: p, cot: 10 }));
     if (["ski", "surf"].includes(sp)) ["debutant", "inter", "confirme"].forEach(n => essais.push({ niv: n }));
     for (const e of essais) for (const mat of [[], tous]) for (const dur of [20, 35, 50]) {

@@ -200,10 +200,10 @@ const POSTURE = Object.fromEntries(["bxAigle bxGlisses figure4 ischioCouche pont
   "openbook bxMoulin bxClam planchelat copenhague", "cobra superman scorpion", "thread catcow bird enfantStat enfant hydrant donkeyKick",
   "hip9090 papillon russian straddle flexionAssise", "fenteBasse bxLancerGenoux", "scap planchetouch tspin inchworm dogpedal ours pompes chien bxPompeYoga"].flatMap((l, r) => l.split(" ").map(id => [id, r])));
 const postureDe = id => id === "relaxation" ? -1 : id in POSTURE ? POSTURE[id] : (([, r] = [[/^(allongé )?sur le dos/i, 0], [/sur le côté/i, 1], [/sur le ventre/i, 2], [/quatre pattes/i, 3], [/^assis/i, 4], [/genou au sol|à genoux/i, 5], [/planche|position de pompe/i, 6]].find(([x]) => x.test((EXERCICES[id] || {}).description || "")) || [0, 7]) => r)();
-const NIV_EX = { jumpingJack: 1, bxGarde: 1, bxJab: 1, lungetwist: 1, bfGarde: 1, kneeup: 2, heelkick: 2, footwork: 2, bxCorde: 2, bxDirect: 2, slips: 2, bxAli: 3, climbers: 3, bxRoule: 3, shadow: 3, chasseGarde: 3, askip: 3, skater: 3, squatsaute: 4, bxCombo: 4, bfCombo: 4 };
+const NIV_EX = { jumpingJack: 1, bxGarde: 1, bxJab: 1, lungetwist: 2, bfGarde: 1, kneeup: 2, heelkick: 2, footwork: 2, bxCorde: 2, bxDirect: 2, slips: 2, bxAli: 3, climbers: 3, bxRoule: 3, shadow: 3, chasseGarde: 3, askip: 3, skater: 3, squatsaute: 4, bxCombo: 4, bfCombo: 4 };
 // sens : "sol" (posture croissante), "calme" (décroissante, respiration à la fin), "niv" (intensité croissante)
-const trierFlux = (ids, sens) => ids.map((x, i) => [x, i]).sort(([a, i], [b, j]) => (sens === "niv" ? (NIV_EX[a] || 2) - (NIV_EX[b] || 2) : sens === "calme" ? postureDe(b) - postureDe(a) : postureDe(a) - postureDe(b)) || i - j).map(([x]) => x);
-const sensBloc = n => /calme|cool|étire|stretch/i.test(n) ? "calme" : /temp|raise|montée|build|vif|sharp|geste|action/i.test(n) ? "niv" : "sol";
+const trierFlux = (ids, sens) => ids.map((x, i) => [x, i]).sort(([a, i], [b, j]) => (sens === "echauff" ? AXE_ECH.indexOf(a)-AXE_ECH.indexOf(b) : sens === "niv" ? (NIV_EX[a] || 2) - (NIV_EX[b] || 2) : sens === "calme" ? postureDe(b) - postureDe(a) : postureDe(a) - postureDe(b)) || i - j).map(([x]) => x);
+const sensBloc = n => /mobilité articulaire|joint mobility/i.test(n) ? "echauff" : /calme|cool|étire|stretch/i.test(n) ? "calme" : /temp|raise|montée|build|vif|sharp|geste|action/i.test(n) ? "niv" : "sol";
 function bandeauCote(t, flash) { const b = $("cote"); b.textContent = t; b.classList.toggle("hidden", !t); b.classList.toggle("flash", !!flash); }
 function changerCote(e, j) {   // j-ième changement de l'exercice e
   const c = changements(e.id), [, fr, en] = c.t[j]; bandeauCote("↔ " + L(fr, en), 1); parler(langueVoix === "fr" ? fr : en, 0, 1);
@@ -255,99 +255,158 @@ function vueCalme() {
    Élever la température, mobiliser, activer, puis préparer au geste à intensité croissante.
    Revue de 32 études : l'échauffement améliore la performance dans 79 % des critères étudiés.
    Étirements statiques < 60 s par muscle intégrés à un échauffement dynamique = effet négligeable sur la performance.
-   ECHS[clé de routine] = [élever, mobiliser, activer, préparer au geste, conseil FR, conseil EN, pourquoi FR, pourquoi EN] */
+   ECHS[clé de routine] = [mobiliser, activer, préparer au geste, mettre en action, conseil FR, conseil EN, pourquoi FR, pourquoi EN] */
 const ECHS = {
-  athle: [["footwork", "rn_marche"], ["ankles", "hip9090", "legfwd", "rotEpaule"], ["pont", "calfraise", "equilibre"], ["atMarcheHaies", "rnBras", "atHaieVide", "atRotationLancer"],
+  athle: [[], [], [], [],
     ["Prépare les appuis sans sauts supplémentaires ; accélérations progressives ensuite si tu es prêt.", "Prepare foot placement without extra jumps; add progressive accelerations afterwards if ready."],
     ["Hanches et chevilles mobiles, ischios activés, épaules préparées sans engin réel.", "Mobile hips and ankles, active hamstrings, shoulders prepared without throwing implements."]],
-  course: [["footwork", "heelkick", "kneeup", "rnBras"], ["ankles", "legfwd", "legside", "hip9090", "wgs"], ["pont", "calfraise", "hydrant", "squat", "bird"], ["askip", "rnEquilibre", "rdl", "lungetwist"],
-    ["Commence par marcher ou trottiner. Avant une séance rapide, ajoute seulement si tu en as l’habitude 2 accélérations de 10 s à 6–7/10, avec au moins 1 min de marche. Un footing facile n’en a pas besoin.", "Start walking or jogging. Before a fast session, only if familiar, add 2 builds of 10 s at 6–7/10, with at least 1 min walking. An easy run does not need them."],
+  course: [[], [], [], [],
+    ["Commence par les chevilles et les hanches. Par grand froid, tu peux marcher une à deux minutes avant. Garde les accélérations pour une séance rapide.", "Start with ankles and hips. In very cold weather you can walk for a minute or two beforehand. Save accelerations for speed sessions."],
     ["Genou, tibia, pied et tendon d’Achille sont souvent concernés chez les coureurs. Mobilité et activation préparent l’effort ; ce court échauffement ne garantit pas l’absence de blessures. Adapte le volume à tes sorties récentes et reste sans douleur.", "Knee, shin, foot and Achilles tendon are often affected in runners. Mobility and activation prepare for effort; this short warm-up does not guarantee injury prevention. Adapt volume to recent runs and stay pain-free."]],
-  foot: [["footwork", "heelkick", "kneeup"], ["ankles", "legfwd", "legside", "hip9090", "wgs"], ["pont", "calfraise", "equilibre"], ["pasChasse", "frappeVide", "receptionSaut"],
+  foot: [[], [], [], [],
     ["Commence doucement. Termine par deux accélérations progressives sur terrain dégagé et quelques passes si tu as un ballon. Pour les réceptions, deux ou trois sauts puis repos ; yeux ouverts pour l’équilibre. Aucun exercice nouveau ou fatigant juste avant le match.", "Start gently. Finish with two progressive accelerations on clear ground and a few passes if you have a ball. For landings, two or three jumps then rest; keep eyes open for balance. No new or fatiguing exercise just before a match."],
     ["Le football sollicite cuisses, adducteurs, genoux et chevilles. Un échauffement progressif prépare les appuis ; un travail régulier de force, d’équilibre et de réceptions contrôlées complète la prévention. Cette routine courte n’est pas un programme de prévention complet et aucun pourcentage de réduction des blessures ne lui est attribué.", "Football loads thighs, adductors, knees and ankles. A progressive warm-up prepares footwork; regular strength, balance and controlled landings complement prevention. This short routine is not a complete injury-prevention programme and no injury-reduction percentage is attributed to it."]],
-  basket: [["footwork", "jumpingJack", "kneeup"], ["ankles", "legside", "legfwd", "wgs", "hip9090"], ["calfraise", "lateral", "equilibre"], ["pasChasse", "skater", "sautContre", "sautTir"],
+  basket: [[], [], [], [],
     ["Travaille les réceptions : genoux dans l’axe des pieds, atterrissage silencieux.", "Focus on landings: knees in line with your feet, land quietly."],
     ["L’entorse de cheville est la blessure la plus fréquente au basket. L’équilibre et des réceptions de sauts bien contrôlées préparent la cheville et le genou aux changements d’appui.", "Ankle sprains are the most common basketball injury. Balance work and well-controlled jump landings prepare your ankle and knee for changes of direction."]],
-  handball: [["footwork", "footwork", "kneeup"], ["armcircles", "rotEpaule", "legfwd", "legside", "thread"], ["scap", "lateral", "pont"], ["lancer", "pasDefensifs", "pasChasse", "askip"],
+  handball: [[], [], [], [],
     ["Finis par des tirs avec ballon à 50 %, puis 75 %, avant de tirer à fond.", "Finish with shots at 50%, then 75%, before shooting at full power."],
     ["L’épaule du tireur et le genou (réceptions, pivots) sont les zones les plus exposées. Prépare progressivement les rotations de l’épaule et les omoplates, puis les passes et tirs, sans douleur ni promesse de protection.", "The thrower’s shoulder and the knee (landings, pivots) are the most exposed areas. Prepare shoulder rotation and shoulder blades progressively, then passes and shots, pain-free and without a protection guarantee."]],
-  volley: [["footwork", "pasChasse", "kneeup"], ["armcircles", "rotEpaule", "thread", "legside", "ankles"], ["scap", "calfraise", "lateral"], ["vbDefense", "pasChasse", "lancer", "sautContre"],
+  volley: [[], [], [], [],
     ["Avant le match, enchaîne quelques attaques et services à intensité croissante.", "Before the match, do a few spikes and serves at increasing intensity."],
     ["Les sauts répétés sollicitent le tendon rotulien et les chevilles, les smashs et les services sollicitent l’épaule : on prépare les deux.", "Repeated jumps load the patellar tendon and ankles, while spikes and serves load the shoulder: we prepare both."]],
-  tennis: [["footwork", "jumpingJack", "kneeup"], ["armcircles", "rotEpaule", "twist", "openbook", "legside"], ["scap", "lateral", "planchelat"], ["pasChasse", "lungetwist", "coupDroit", "splitStep"],
+  tennis: [[], [], [], [],
     ["Commence l’échange près du filet, recule progressivement et garde les services pour la fin.", "Start rallying close to the net, move back gradually and save serves for the end."],
     ["Le service et le coup droit font tourner l’épaule et le tronc très vite, et les déplacements latéraux sollicitent adducteurs et mollets. Épaule, coude et tronc doivent être chauds avant de frapper fort.", "Serves and forehands rotate the shoulder and trunk very fast, and lateral movement loads the adductors and calves. Shoulder, elbow and trunk must be warm before hitting hard."]],
-  padel: [["footwork", "jumpingJack", "kneeup"], ["armcircles", "rotEpaule", "twist", "cossack", "legside"], ["scap", "lateral", "planchelat"], ["pasChasse", "lungetwist", "coupDroit", "splitStep"],
+  padel: [[], [], [], [],
     ["Échange d’abord en douceur au fond du court, puis monte au filet pour les volées.", "Rally gently from the back of the court first, then move up to the net for volleys."],
     ["Les blessures les plus fréquentes au padel touchent le coude, l’épaule, le mollet et la cheville : on les prépare aux frappes et aux démarrages rapides.", "The most common padel injuries affect the elbow, shoulder, calf and ankle: we prepare them for shots and quick starts."]],
-  boxe: [["footwork", "jumpingJack", "kneeup"], ["armcircles", "thread", "openbook", "wipers", "cossack"], ["scap", "planchetouch", "tspin"], ["slips", "shadow", "squatsaute"],
+  boxe: [[], [], [], [],
     ["Termine par un round de shadow : technique au début, vitesse à la fin.", "Finish with a round of shadow boxing: technique first, speed at the end."],
     ["La puissance des coups vient des jambes et de la rotation du tronc ; les épaules doivent tenir la garde longtemps. On prépare la chaîne complète, des chevilles aux poings.", "Punching power comes from the legs and trunk rotation, and the shoulders must hold the guard for a long time. We prepare the whole chain, from ankles to fists."]],
-  escalade: [["jumpingJack", "climbers"], ["armcircles", "rotEpaule", "catcow", "thread", "hip9090", "wgs"], ["scap", "bird", "planche"], ["pompes", "tspin", "suspension"],
+  escalade: [[], [], [], [],
     ["Fais ensuite 2 ou 3 voies faciles, sur grosses prises, avant d’attaquer ton niveau.", "Then climb 2 or 3 easy routes on big holds before tackling your level."],
     ["Doigts (poulies), épaules et coudes encaissent les plus fortes charges. Ils se préparent progressivement : jamais de petites prises à froid.", "Fingers (pulleys), shoulders and elbows take the biggest loads. Prepare them progressively: never small holds while cold."]],
-  cyclisme: [["pedalage", "kneeup", "jumpingJack"], ["catcow", "openbook", "hip9090", "legfwd", "scorpion"], ["pont", "bird", "calfraise"], ["fente", "bird", "pedalage"],
+  cyclisme: [[], [], [], [],
     ["Sur le vélo, roule ensuite 10 minutes en souplesse avant d’appuyer.", "On the bike, then ride easy for 10 minutes before pushing."],
     ["La position assise et penchée raidit le dos et l’avant des hanches, et les fessiers travaillent peu à vélo : on mobilise le dos, on ouvre les hanches et on réveille les fessiers.", "The seated, bent-over position stiffens the back and the front of the hips, and the glutes do little on a bike: we mobilise the back, open the hips and wake up the glutes."]],
-  natation: [["jumpingJack", "kneeup"], ["armcircles", "armcross", "rotEpaule", "thread", "openbook", "ankles"], ["scap", "superman", "deadbug"], ["crawlSec", "streamline", "scap", "battements"],
+  natation: [[], [], [], [],
     ["Dans l’eau, nage ensuite 200 à 400 m tranquille en variant les nages.", "In the water, then swim 200 to 400 m easy, mixing strokes."],
     ["L’« épaule du nageur » est la plainte la plus fréquente : chaque séance compte des centaines de rotations du bras. La coiffe des rotateurs et les omoplates doivent être activées avant d’entrer dans l’eau.", "“Swimmer’s shoulder” is the most common complaint: each session involves hundreds of arm rotations. The rotator cuff and shoulder blades must be switched on before getting in the water."]],
-  ski: [["jumpingJack", "kneeup", "heelkick"], ["ankles", "legfwd", "legside", "twist", "cossack"], ["skisquat", "lateral", "equilibre"], ["lateral", "skisquat", "skater", "skihop"],
+  ski: [[], [], [], [],
     ["Fais la première descente sur une piste facile, à vitesse modérée.", "Make your first run on an easy slope at moderate speed."],
     ["Le genou est la zone la plus touchée au ski, et il fait souvent froid au pied des pistes. On prépare quadriceps, fessiers et équilibre avant la première descente.", "The knee is the most commonly injured area in skiing, and it is often cold at the bottom of the slopes. We prepare quads, glutes and balance before the first run."]],
-  surf: [["jumpingJack", "paddle", "kneeup"], ["armcircles", "thread", "cobra", "hip9090", "cossack"], ["superman", "surfsquat", "scap"], ["paddle", "rotationSurf", "surfsquat", "popup"],
+  surf: [[], [], [], [],
     ["Échauffe-toi sur la plage : l’eau froide refroidit vite les muscles.", "Warm up on the beach: cold water quickly cools your muscles."],
     ["Rame, pop-up et position basse sollicitent les épaules, le bas du dos et les hanches. Un pop-up rapide et précis se prépare à sec.", "Paddling, pop-ups and the low stance load the shoulders, lower back and hips. A quick, precise pop-up is prepared on dry land."]],
-  yoga: [["grandissement", "catcow"], ["thread", "cobra", "dogpedal", "hip9090", "enfant"], ["bird", "pont", "planche"], ["wgs", "cascade", "inchworm"],
+  yoga: [[], [], [], [],
     ["Synchronise chaque mouvement avec ta respiration, sans jamais forcer.", "Sync every movement with your breath, never forcing."],
     ["Préparer la colonne, les hanches et la respiration permet d’aborder les postures plus profondes en sécurité.", "Preparing your spine, hips and breathing lets you approach deeper poses safely."]],
-  pilates: [["grandissement", "catcow"], ["rollUp", "cercleJambe", "thread", "hip9090", "twist"], ["bird", "pont", "deadbug"], ["hundred", "bird", "deadbug"],
+  pilates: [[], [], [], [],
     ["Garde le bassin stable et le nombril rentré pendant tout l’échauffement.", "Keep your pelvis stable and your belly button drawn in throughout the warm-up."],
     ["Le Pilates demande un centre actif (transverse, plancher pelvien) et une colonne mobile vertèbre par vertèbre : on prépare les deux.", "Pilates needs an active core (transverse abdominis, pelvic floor) and a spine that moves one vertebra at a time: we prepare both."]],
-  haut: [["jumpingJack", "kneeup"], ["armcircles", "armcross", "thread", "openbook", "catcow"], ["scap", "superman", "planchetouch"], ["pompesMur", "inchworm", "pompes"],
+  haut: [[], [], [], [],
     ["Avant de charger, fais 1 ou 2 séries légères du premier exercice de ta séance.", "Before loading up, do 1 or 2 light sets of the first exercise of your session."],
     ["Épaules, omoplates et haut du dos doivent être mobiles et actifs avant de pousser ou de tirer lourd : c’est la meilleure protection de l’épaule.", "Shoulders, shoulder blades and upper back must be mobile and active before heavy pushing or pulling: it is the best protection for the shoulder."]],
-  bas: [["jumpingJack", "kneeup", "heelkick"], ["hip9090", "legfwd", "legside", "wgs", "ankles"], ["pont", "hydrant", "calfraise"], ["squat", "fente", "sumo", "rdl"],
+  bas: [[], [], [], [],
     ["Avant de charger, fais 1 ou 2 séries légères du premier exercice de ta séance.", "Before loading up, do 1 or 2 light sets of the first exercise of your session."],
     ["Hanches, chevilles et fessiers mobiles et actifs = des squats et des fentes plus profonds, mieux placés et plus sûrs pour le dos et les genoux.", "Mobile, active hips, ankles and glutes = deeper, better-positioned squats and lunges that are safer for your back and knees."]],
-  complet: [["jumpingJack", "kneeup"], ["armcircles", "catcow", "wgs", "hip9090", "thread"], ["pont", "scap", "bird"], ["squat", "inchworm", "lungetwist", "pompesMur"],
+  complet: [[], [], [], [],
     ["Avant de charger, fais 1 ou 2 séries légères du premier exercice de ta séance.", "Before loading up, do 1 or 2 light sets of the first exercise of your session."],
     ["Une séance complète sollicite toutes les articulations : on les passe en revue, des chevilles aux épaules, avant de monter en intensité.", "A full-body session works every joint: we go through them all, from ankles to shoulders, before increasing intensity."]]
 };
 // [id, nom FR, nom EN, exercices par phase, durées par phase (s), usage FR, usage EN]
-const FMT_ECH = [["express", "Express", "Express", [2, 3, 2, 2], [40, 35, 40, 30], "Quand tu es pressé : l’essentiel avant de te lancer.", "When you are short on time: the essentials before you start."],
-  ["standard", "Standard", "Standard", [3, 5, 3, 3], [40, 35, 40, 30], "Le bon équilibre avant un entraînement.", "The right balance before a training session."],
-  ["complet", "Complet", "Full", [4, 7, 5, 4], [40, 35, 40, 30], "Avant un match, une compétition ou par temps froid.", "Before a match, a competition or in cold weather."]];
-const PHASES_ECH = [["Élever la température", "Raise your temperature", "Cardio léger et progressif : le cœur accélère, les muscles se réchauffent. Tu dois pouvoir parler.", "Light, progressive cardio: your heart rate rises and your muscles warm up. You should still be able to talk."],
-  ["Mobiliser les articulations", "Mobilise your joints", "Mouvements amples et contrôlés, sans à-coups, dans toute l’amplitude disponible.", "Wide, controlled movements, no jerking, through your full available range."],
-  ["Activer les muscles clés", "Activate key muscles", "On réveille les muscles qui stabilisent et protègent les articulations les plus sollicitées par ton sport.", "Wake up the muscles that stabilise and protect the joints your sport loads the most."],
-  ["Préparer au geste", "Prepare for action", "Gestes de ton sport et exercices dynamiques à intensité croissante, jusqu’à presque 100 % sur le dernier.", "Sport-specific and dynamic moves at increasing intensity, up to almost 100% on the last one."]];
-const INTENS = { 2: [70, 90], 3: [60, 80, 95], 4: [60, 75, 85, 95] };
-// sports sans sauts en fin d'échauffement (bassin mouillé, cales, Pilates, poulies des doigts) et sans pourcentage d'intensité pour les gestes lents
-const ECH_SANS_SAUT = ["natation", "cyclisme", "escalade", "pilates", "yoga"], ECH_SANS_PC = ["course", "pilates", "yoga", "escalade", "cyclisme", "natation"];
-// exercices génériques par phase, ajoutés après ceux du sport quand le format en demande plus (jamais en double)
-const ECH_PLUS = [["footwork", "kneeup", "heelkick", "climbers"], ["armcircles", "hip9090", "wgs", "legfwd", "legside", "openbook", "thread", "catcow", "inchworm", "cossack"], ["pont", "calfraise", "squat", "planche", "deadbug", "lateral", "bird"], ["askip", "skater", "squatsaute", "lungetwist"]];
-/* Versions d'un même échauffement (ECHS_VAR[clé] = listes des 4 phases, la 1re est ECHS) : mêmes objectifs, autres exercices.
-   Proposées à tour de rôle (la suivante de la dernière faite), au choix dans l'aperçu. */
-const ECHS_VAR = {};
-function seanceEch(cle, fmt, v) {
+const FMT_ECH = [["express", "Express", "Express", [3, 2, 2, 0], [35, 35, 30, 10], "Quand tu es pressé : l’essentiel avant de te lancer.", "When you are short on time: the essentials before you start."],
+  ["standard", "Standard", "Standard", [4, 3, 3, 2], [35, 35, 30, 10], "Le bon équilibre avant un entraînement.", "The right balance before a training session."],
+  ["complet", "Complet", "Full", [5, 4, 4, 3], [35, 35, 30, 10], "Avant un match, une compétition ou par temps froid.", "Before a match, a competition or in cold weather."]];
+const PHASES_ECH = [
+  ["Mobilité articulaire","Joint Mobility","Des pieds à la tête, augmente doucement l’amplitude. Par grand froid, marche 1 à 2 min avant.","From feet to head, increase range gently. In very cold weather walk for 1–2 min first."],
+  ["Activation musculaire","Muscle activation","Contracte sans bloquer le souffle.","Engage muscles without holding your breath."],
+  ["Préparation du geste","Movement preparation","Du geste lent au geste vif, sans forcer.","Start slow and build speed without straining."],
+  ["Mise en action","Ready for action","Deux à quatre répétitions courtes. Récupère complètement entre elles.","Two to four short repetitions. Recover fully between efforts."]];
+const ECH_SANS_PC = ["pilates","yoga","escalade","cyclisme","natation"];
+const ECHS_VAR = {}, ECHS_RES = {};
+const AXE_ECH = "ankles echGenoux legfwd legside echBassin twist armcircles armcross rotEpaule echMains".split(" ");
+function definirEch(sp, gestes, haut, activation) {
+  const axes = {
+    course:"ankles legfwd legside echGenoux echBassin",
+    trail:"ankles legfwd echGenoux legside echBassin armcircles",
+    ski:"ankles echGenoux legside echBassin twist legfwd",
+    cyclisme:"ankles echGenoux echBassin legfwd twist armcircles",
+    surf:"echBassin twist armcircles rotEpaule legside echMains",
+    escalade:"rotEpaule echMains armcircles armcross echBassin twist",
+    natation:"twist armcircles rotEpaule echMains armcross ankles",
+    tennis:"ankles twist rotEpaule echMains armcircles legside",
+    padel:"ankles twist rotEpaule echMains armcircles legside",
+    boxe:"ankles twist armcircles echMains armcross rotEpaule"
+  };
+  const mob = (axes[sp] || (haut ? "ankles armcircles rotEpaule echMains legside twist" : "ankles legfwd echBassin echGenoux legside twist")).split(" ");
+  const act = activation || (haut ? "echDos echPresse echCentre equilibre calfraise" : "calfraise equilibre echCentre echFessiers echDos").split(" ");
+  const liste = gestes.split(" "), action = ECH_SANS_PC.includes(sp) ? [] : ["echVif"+sp];
+  const phases = [mob,act,liste,action];
+  ECHS_RES[sp] = phases.flat();
+  const tourner = (l,n) => l.slice(n).concat(l.slice(0,n));
+  const variante = haut ? ["echCentre","equilibre","echFessiers","calfraise","echDos"] : ["echCentre","echFessiers","echPresse","echDos","equilibre"];
+  // La version longue doit aussi varier une fois les réserves du sport épuisées.
+  const mobB = {
+    course:"ankles legside legfwd echBassin",
+    trail:"ankles legside twist armcircles echBassin",
+    ski:"ankles legfwd twist echGenoux armcircles",
+    tennis:"legside echBassin twist armcircles echMains",
+    padel:"legside echBassin twist armcircles echMains",
+    surf:"legside echMains armcross twist rotEpaule",
+    natation:"ankles echBassin rotEpaule armcross echMains",
+    boxe:"legside echBassin armcross rotEpaule echMains"
+  };
+  if(sp==="course") variante.splice(0,5,"echCentre","echFessiers","calfraise");
+  const mobilisation = (mobB[sp] || (haut ? "echBassin twist rotEpaule armcross echMains" : "ankles legside twist armcircles echBassin")).split(" ");
+  ECHS_VAR[sp] = [phases,[mobilisation,variante,tourner(liste,1),action]];
+  ECHS_RES[sp].push(...mobilisation);
+  mobilisation.forEach(x=>NIV_EX[x]=1);
+  ECHS[sp].splice(0,4,...phases);
+  mob.forEach(x=>NIV_EX[x]=1);
+  ECHS_RES[sp].push(...variante);
+  [...act,...variante].forEach(x=>NIV_EX[x]=2);
+  liste.forEach(x=>NIV_EX[x] ??= 3);
+  action.forEach(x=>NIV_EX[x]=4);
+}
+// Le choix d’intensité appartient à la séance, même quand on change de version.
+function phasesEch(cle,v) {
+  const phases=ECHS_VAR[cle][v];
+  if(cle!=="athle") return phases;
+  const obj=spPref(cle).obj;
+  const gammes={
+    sprint:["atMarcheHaies","atHaieVide","rnBras","askip"],
+    fond:["echcourse","rnBras","heelkick","askip"],
+    sauts:["echathle","rnBras","atBondsAlternes","atImpulsion"],
+    lancers:["echDos","echPresse","atRotationLancer"]
+  };
+  if(obj==="lancers" && v===1) return [["legside","armcross","rotEpaule","echMains","echBassin"],["calfraise","equilibre","echCentre"],["echPresse","atRotationLancer"],[]];
+  return [obj==="lancers"?["echBassin","twist","armcircles","rotEpaule","echMains"]:phases[0],
+    obj==="lancers"?["echCentre","echFessiers","equilibre","calfraise"]:phases[1],
+    gammes[obj]||phases[2],obj==="lancers"?[]:phases[3]];
+}
+function seanceEch(cle, fmt, v, intense=false) {
   const V = ECHS_VAR[cle], nv = V ? V.length : 1; v = V ? (v ?? varSuivante(x => x.k === "ech" && x.c === ROUTINES[cle].cat, nv)) % nv : 0;
-  const R = ROUTINES[cle], E = ECHS[cle], P4 = V ? V[v] : E, [, fFr, fEn, nb, dur] = FMT_ECH.find(f => f[0] === fmt), ok = l => l.filter(e => EXERCICES[e]), flux = ORDRE_SP.has(cle);
+  const R = ROUTINES[cle], E = ECHS[cle], P4 = V ? phasesEch(cle,v) : E, [, fFr, fEn, nb, dur] = FMT_ECH.find(f => f[0] === fmt), ok = l => l.filter(e => EXERCICES[e]), flux = ORDRE_SP.has(cle);
   const plan = [], blocs = [];
   PHASES_ECH.forEach(([nFr, nEn, dFr, dEn], p) => {
-    const l0 = [...new Set(ok([...P4[p], ...(p === 3 && ECH_SANS_SAUT.includes(cle) ? [] : ECH_PLUS[p])]))].filter(x => !plan.some(q => q.id === x)).slice(0, nb[p]);
-    const l = flux ? trierFlux(l0, p % 3 ? "sol" : "niv") : l0, n = L(nFr, nEn), pc = p === 3 && !ECH_SANS_PC.includes(cle) ? INTENS[l.length] || [] : [];
-    const items = l.map((x, k) => { const u = !!(changements(x) || {}).double, cote = Math.min(30, Math.round(dur[p] * .75 / 5) * 5), d = u ? cote * 2 : dur[p];
-      plan.push({ id: x, d, r: p === 3 ? 10 : 0, bn: n, lab: `${n} · ${k + 1}/${l.length}${pc[k] ? " · " + pc[k] + " %" : ""}` });
+    if (!nb[p] || (p===3 && !intense)) return;
+    const choix = ok(P4[p]).slice(0,nb[p]);
+    if (!choix.length) return;
+    const l = p===3 ? Array(nb[p]).fill(choix[0]) : trierFlux(choix,p===0?"echauff":"niv");
+    const n = L(nFr,nEn), pc = p<2 || ECH_SANS_PC.includes(cle) ? [] : l.map((_,i)=>p===2?45+i*10:80+i*5);
+    const temps = cle==="equitation" ? ({express:45,standard:35,complet:35})[fmt] : Math.min(60,Math.round(dur[p]*nb[p]/l.length));
+    const items = l.map((x, k) => { const u = !!(changements(x) || {}).double, cote = Math.min(30, Math.round(temps * .75 / 5) * 5), d = u ? cote * 2 : temps;
+      plan.push({ id: x, d, r: p === 3 ? 60 : 0, bn: n, lab: `${n} · ${k + 1}/${l.length}${pc[k] ? " · " + pc[k] + " %" : ""}` });
       return [x, (u ? "2 × " + cote : DEUX_PASSAGES.includes(x) ? "2 × " + d : d) + " s" + (pc[k] ? " · " + pc[k] + " %" : "")]; });
-    blocs.push([`${p + 1}. ${n}`, items, cle === "course" && p === 3 ? L("Éducatifs légers à 3–5/10, sans sauts imposés ni effort maximal. Marche si nécessaire.", "Light drills at 3–5/10, without mandatory jumps or maximal effort. Walk if needed.") : L(dFr, dEn)]);
+    blocs.push([`${p + 1}. ${n}`, items, cle === "course" && p === 3 ? L("En ligne droite sur terrain plat, accélère sur 60 à 80 m au maximum, puis marche jusqu’à récupération complète.","On flat ground, build speed over at most 60–80 m, then walk until fully recovered.") : cle === "course" && p === 2 ? L("Éducatifs légers à 3–5/10, sans sauts imposés ni effort maximal. Marche si nécessaire.", "Light drills at 3–5/10, without mandatory jumps or maximal effort. Walk if needed.") : L(dFr, dEn)]);
   });
   const total = Math.round(plan.reduce((s, q) => s + q.d * (DEUX_PASSAGES.includes(q.id) ? 2 : 1) + q.r, 0) / 60), lv = V ? " · " + "ABC"[v] : "", titre = L(fFr, fEn) + " · " + R.titre + lv;
   const html = `<li class="etude prog-carte-jour" style="--accent:${R.couleur}"><div><small><b>${R.detail}</b></small><small>💡 ${L(E[4][0], E[4][1])}</small>${chipsVar(nv, v)}</div></li>`
     + blocs.map(([n, l, d]) => `<li class="bloc-titre"><div><b>${n}</b><small>${d}</small></div></li>` + l.map(([x, a]) => `<li class="bloc-ex">${vignette(x)}<div><b>${EXERCICES[x].nom}</b><small>${EXERCICES[x].muscles}</small></div><span class="duree">${a}</span></li>`).join("")).join("");
   return { cat: R.cat, fixe: true, ramp: 1, couleur: R.couleur, plan, exercices: plan.map(q => q.id), listeHtml: html, rpe: "3–6", total, titre, titreFr: fFr + " · " + (R.titreFr || R.titre) + lv, detail: R.detail,
-    ...(V && { v, nv, relancer: w => { ROUTINES.ech = seanceEch(cle, fmt, w); CONSEILLES.ech = ROUTINES.ech.exercices; ouvrirRoutine("ech"); } }) };
+    ...(V && { v, nv, relancer: w => { ROUTINES.ech = seanceEch(cle, fmt, w, intense); CONSEILLES.ech = ROUTINES.ech.exercices; ouvrirRoutine("ech"); } }) };
 }
 function ficheEch() {
   return `<details class="prog-info" style="--c:#1A3BC2"><summary>${L("Bien s’échauffer : le guide", "Warming up well: the guide")}</summary>
@@ -366,12 +425,16 @@ function ficheEch() {
     <h3>${L("Ce que dit la science", "What the science says")}</h3><p>${L("Selon une revue de 32 études, l’échauffement améliore la performance dans 79 % des critères mesurés. Les échauffements neuromusculaires structurés réduisent nettement les blessures chez les footballeurs dans les études. Les étirements statiques de plus de 60 secondes par muscle peuvent diminuer la force et la vitesse, alors que des étirements courts intégrés à un échauffement dynamique n’ont presque pas d’effet.", "A review of 32 studies found that warming up improved performance in 79% of the criteria measured. Structured neuromuscular warm-ups clearly reduce injuries in footballers in studies. Static stretches held for more than 60 seconds per muscle can reduce strength and speed, while short stretches within a dynamic warm-up have almost no effect.")}</p></details>`;
 }
 let echCle = "";
-function vueEch(cle) {
+function vueEch(cle,intense=false) {
   echCle = cle; const R = ROUTINES[cle], E = ECHS[cle];
-  vue("choicesE", "ech", R.titre, L("Échauffement en 4 phases, construit pour ton sport. Choisis ta durée.", "4-phase warm-up built for your sport. Choose your length."), () => {
+  vue("choicesE", "ech", R.titre, L("Mobilité, activation et geste sportif. Choisis ta durée.", "Joint mobility, activation and sport drills. Choose a duration."), () => {
     $("choicesE").innerHTML = `<div class="etude ech-fiche" style="--accent:${R.couleur}"><b>${L("Ce qu’on prépare", "What we prepare")} : ${R.detail}</b><p>${L(E[5][0], E[5][1])}</p></div><h2 class="sec">${L("Choisis ta durée", "Choose your length")}</h2>`;
-    FMT_ECH.forEach(([f, nFr, nEn, , , uFr, uEn]) => { const s = seanceEch(cle, f);
-      bouton($("choicesE"), `${L(nFr, nEn)} · ${s.total} min`, `${L(uFr, uEn)} ${s.exercices.length} ${L("exercices", "exercises")}`, R.couleur, () => { ROUTINES.ech = seanceEch(cle, f); CONSEILLES.ech = ROUTINES.ech.exercices; ouvrirRoutine("ech"); }); });
+    $("choicesE").insertAdjacentHTML("beforeend",`<label style="display:block;padding:14px"><input type="checkbox" id="echIntense" ${ECH_SANS_PC.includes(cle)?"disabled":""}> ${L("Match ou séance intense (Standard et Complet)","Match or intense workout (Standard and Full)")}</label>`);
+    const options = $("echIntense");
+    options.onchange = () => { const actif=options.checked; vueEch(cle,actif); };
+    options.checked=intense;
+    FMT_ECH.forEach(([f, nFr, nEn, , , uFr, uEn]) => { const s = seanceEch(cle, f, undefined, intense);
+      bouton($("choicesE"), `${L(nFr, nEn)} · ${s.total} min`, `${L(uFr, uEn)} ${s.exercices.length} ${L("exercices", "exercises")}`, R.couleur, () => { ROUTINES.ech = seanceEch(cle, f, undefined, intense); CONSEILLES.ech = ROUTINES.ech.exercices; ouvrirRoutine("ech"); }); });
     $("choicesE").insertAdjacentHTML("beforeend", `<h2 class="sec">${L("Personnaliser", "Customise")}</h2>`);
     bouton($("choicesE"), L("Version libre", "Free version"), L(`${R.exercices.length} exercices à modifier : ajoute, retire, règle la durée et enregistre-la`, `${R.exercices.length} exercises to edit: add, remove, set the length and save it`), R.couleur, () => ouvrirRoutine(cle));
   });
@@ -379,8 +442,8 @@ function vueEch(cle) {
 // liste des sports regroupée par famille, guide en tête
 [...$("choices").children].forEach(b => { if (ECHS[b.dataset.cle]) b.onclick = () => vueEch(b.dataset.cle); });
 const parCat = {}; [...$("choicesC").children].forEach(b => parCat[b.dataset.k] = b);
-const GROUPES_ECH = [["Sports collectifs", "Team sports", "foot basket handball volley"], ["Raquettes", "Racket sports", "tennis padel"], ["Endurance", "Endurance", "course athle cyclisme natation"],
-  ["Combat et grimpe", "Combat and climbing", "boxe escalade"], ["Glisse", "Board sports", "ski surf"], ["Corps et esprit", "Mind and body", "yoga pilates"], ["Avant la musculation", "Before strength training", "renfo"]];
+const GROUPES_ECH = [["Sports collectifs", "Team sports", "foot basket handball volley"], ["Raquettes", "Racket sports", "tennis padel"], ["Endurance", "Endurance", "course trail athle cyclisme natation"],
+  ["Combat et grimpe", "Combat and climbing", "boxe escalade"], ["Glisse", "Board sports", "ski surf"], ["Corps et esprit", "Mind and body", "yoga pilates equitation"], ["Avant la musculation", "Before strength training", "renfo"]];
 /* Les sports pratiqués le plus souvent ces 90 derniers jours (toutes séances de l'historique confondues) passent en tête des listes, sous « Tes sports » */
 function sportsFrequents(dispo, max = 4) {   // d'abord les sports pratiqués ou qui te tentent (questionnaire d'accueil), puis les plus pratiqués dans l'appli
   const depuis = jourCle(new Date(Date.now() - 90 * 864e5)), n = {};
@@ -388,7 +451,7 @@ function sportsFrequents(dispo, max = 4) {   // d'abord les sports pratiqués ou
   return [...new Set([...dispo.filter(k => scorePref(k) >= 6).sort(triPref), ...Object.keys(n).sort((a, b) => n[b] - n[a])])].slice(0, max + 2);
 }
 /* Préférences du questionnaire d'accueil : environnements et style de chaque sport. Score : pratiqué 10, me tente 6, environnement 2 chacun, style 2 */
-const SP_PREF = { athle: "ext salle|seul", foot: "ext salle|equipe", basket: "salle ext|equipe", handball: "salle|equipe", volley: "salle ext|equipe", tennis: "ext salle|duel", padel: "ext salle|duel", course: "ext|seul", trail: "ext montagne|seul",
+const SP_PREF = { equitation: "ext salle|seul", athle: "ext salle|seul", foot: "ext salle|equipe", basket: "salle ext|equipe", handball: "salle|equipe", volley: "salle ext|equipe", tennis: "ext salle|duel", padel: "ext salle|duel", course: "ext|seul", trail: "ext montagne|seul",
   cyclisme: "ext maison|seul", natation: "eau|seul", boxe: "salle maison|combat", escalade: "salle montagne|seul", ski: "montagne|seul", surf: "eau|seul", yoga: "maison salle|seul", pilates: "maison salle|seul", renfo: "maison salle|seul" };
 const scorePref = k => { const p = lireProfil(), [env, st] = (SP_PREF[k] || "|").split("|");
   return ((p.sportsPratiques || []).includes(k) ? 10 : 0) + ((p.sportsEnvie || []).includes(k) ? 6 : 0) + (p.envs || []).filter(e => env.split(" ").includes(e)).length * 2 + ((p.styles || []).includes(st) ? 2 : 0); };
@@ -486,7 +549,7 @@ function ficheRenfo() {
     <h3>${L("Ce que dit la science", "What the science says")}</h3><p>${L("Les études qui comparent les méthodes montrent que le renforcement musculaire fait nettement mieux que les étirements pour réduire le risque de blessure, surtout quand il est pratiqué régulièrement toute la saison. Cette courte routine s’en inspire, sans pouvoir garantir le même effet.", "Studies comparing methods show that strength training does much better than stretching at lowering injury risk, especially when done regularly all season. This short routine draws on them but cannot guarantee the same effect.")}</p></details>`;
 }
 const GROUPES_RENFO = [["Sports collectifs", "Team sports", "foot basket handball volley"], ["Raquettes", "Racket sports", "tennis padel"], ["Endurance", "Endurance", "course trail athle cyclisme natation"],
-  ["Combat et grimpe", "Combat and climbing", "boxe escalade"], ["Glisse", "Board sports", "ski surf"], ["Corps et esprit", "Mind and body", "pilates"]];
+  ["Combat et grimpe", "Combat and climbing", "boxe escalade"], ["Glisse", "Board sports", "ski surf"], ["Corps et esprit", "Mind and body", "pilates equitation"]];
 function listeRenfo() {
   const C = $("choicesCS"); C.innerHTML = ficheRenfo();
   const F = sportsFrequents(GROUPES_RENFO.flatMap(g => g[2].split(" "))), ajout = k => bouton(C, CATS[k].titre, SP[k] ? L(...SP[k].resume) : L(RENFOS[k][0], RENFOS[k][1]), CATS[k].couleur, () => vueMode(k)); tesSports(C, F, ajout);

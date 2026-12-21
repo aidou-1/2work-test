@@ -28,6 +28,7 @@ export const maPrev = async () => null, prevSemaines = async () => ({}), prevNom
 export const invitation = async () => "abcdefghj", nouvelleInvitation = invitation, accordSauvegarde = rien, infoSauvegarde = async () => null, purgerAnciens = rien, envoyerRetour = rien, retirerRetour = rien, modifierClub = rien, modifierPlanning = rien, marquerFait = rien, mesRetoursEffacer = rien, publier = rien;
 '''
 PREPARE = '''([lang, theme]) => { localStorage.clear(); stocker('langue', lang); stocker('theme', theme === 'dark' ? 'sombre' : 'clair'); sessionStorage.setItem('guideInstall', '1');
+  stocker("saisonVue", String(kCourant()));
   stocker('bienvenue', '1'); stocker('bienvenue2', '1'); stocker('guideVu', JSON.stringify(GUIDE.map(g => g[0])));
   stocker('historique', JSON.stringify(Array.from({ length: 20 }, (_, i) => ({ j: decaler(jourCle(), i - 21), t: 'Étirements ' + i, m: 'seance', s: 1500, n: 8, c: 'complet', ef: 5 })))); }'''
 # contraste entre la couleur d'un texte et le fond réellement affiché derrière lui (texte rendu transparent le temps de la capture)
@@ -75,6 +76,7 @@ with sync_playwright() as p:
         # l'annonce de saison, déjà vue, ne doit pas couvrir les mesures
         page.evaluate("() => { const c = etatJeu().cur; stocker('saisonVue', String(c.k)); stocker('rangVu', c.k + ':' + c.idx); }")
         # le buste de la vitalité est le personnage 3D, la légende du calendrier suit les couleurs des cases
+        page.evaluate("() => ouvrirMesStats(0)")
         verif(page.evaluate("() => { const f = s => getComputedStyle(document.querySelector(s)).backgroundColor; return [1, 2, 3, 4].every(n => !document.querySelector('.chaleur i.n' + n) || f('.chaleur i.n' + n) === f('.legende-ch i.n' + n)); }"), 'légende du calendrier')
         page.evaluate("() => ecran('menu')"); page.wait_for_timeout(1200)
         for g in ['g', 'f']:

@@ -21,7 +21,7 @@ const PREV_NIV = [
   [["planchetouch", 45], ["planchelat", 60], ["nordique", 45], ["copenhague", 60], ["equilibre", 80], ["squatUni", 80], ["fenteSautee", 40], ["bkSautUni", 40]]];
 const PREV_ZONE = { epaule: [["Épaule", "Shoulder"], [["bandRotExt", 60], ["bandPullApart", 40], ["rotEpaule", 30], ["scap", 30]]], genou: [["Genou (tendon rotulien)", "Knee (patellar tendon)"], [["squatFreine", 40], ["chaise", 45]]],
   mollet: [["Mollets et tendon d’Achille", "Calves and Achilles"], [["mollet1", 60], ["soleaire", 60]]], hanche: [["Hanches et fessiers", "Hips and glutes"], [["pontuni", 60], ["bandWalk", 40]]] };
-const PREV_SP_ZONES = { foot: [], handball: ["epaule"], basket: ["genou", "mollet"], volley: ["genou", "epaule"], tennis: ["epaule", "mollet"], padel: ["epaule", "mollet"], course: ["mollet", "hanche"],
+const PREV_SP_ZONES = { equitation:["hanche","genou"], foot: [], handball: ["epaule"], basket: ["genou", "mollet"], volley: ["genou", "epaule"], tennis: ["epaule", "mollet"], padel: ["epaule", "mollet"], course: ["mollet", "hanche"],
   natation: ["epaule"], escalade: ["epaule"], boxe: ["epaule"], cyclisme: ["hanche"], ski: ["hanche"], surf: ["epaule"] };
 const prevOk = l => l.filter(([x]) => EXERCICES[x] && faisable(x, monMatos()));   // sans élastique, on garde les exercices sans matériel
 const prevNiveau = p => Math.min(3, 1 + Math.floor(Math.max(0, (new Date(jourCle()) - new Date(p.depuis || jourCle())) / 864e5) / 28));

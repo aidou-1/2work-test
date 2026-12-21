@@ -152,3 +152,6 @@ OBJECTIF_TR.semaine = trSemaine;
 [SP.course, SP.trail].forEach(G => G.onglets.forEach(O => {
   const rendre = O[3]; O[3] = h => { h.C().querySelector(".sp-refonte")?.remove(); rendre(h); };
 }));
+ROUTINES.trail = {type:"ech",...CATS.trail,cat:"trail",exercices:ECHS.trail.slice(0,3).flat()};
+parCat.trail=bouton($("choicesC"),CATS.trail.titre,CATS.trail.detail,SP.trail.c,()=>vueEch("trail"));
+parCat.trail.dataset.k="trail";

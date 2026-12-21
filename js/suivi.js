@@ -12,7 +12,7 @@ const stockerActs = l => stocker("activites", JSON.stringify(l.filter(a => a.j >
 const SV_AUTRES = [["marche", "Marche", "Walk"], ["rando", "Randonnée", "Hike"], ["velo", "Vélo (trajet, balade)", "Bike ride"], ["muscu", "Musculation", "Gym"], ["autre", "Autre", "Other"]];
 const nomSpSv = sp => SP[sp] ? L(...SP[sp].nom) : L(...(SV_AUTRES.find(x => x[0] === sp) || SV_AUTRES[4]).slice(1));
 const nomAct = a => a.sp ? nomSpSv(a.sp) : L("Séances prévues", "Planned sessions");
-const SV_DIST = /^(course|trail|athle|cyclisme|natation|marche|rando|velo)$/;   // sports avec distance, dénivelé et import GPX
+const SV_DIST = /^(course|trail|athle|cyclisme|natation|marche|rando|velo|equitation)$/;   // sports avec distance, dénivelé et import GPX
 const efDe = s => { const m = String(s.s || "").match(/effort (\d+)(?:[–-](\d+))?/); return m ? Math.round((+m[1] + +(m[2] || m[1])) / 2) : s.dur ? 7 : 4; };
 const dateSv = j => { const auj = jourCle(); return j === auj ? L("Aujourd’hui", "Today") : j === decaler(auj, -1) ? L("Hier", "Yesterday") : new Date(j + "T12:00").toLocaleDateString(L("fr-FR", "en-GB"), { weekday: "long", day: "numeric", month: "short" }); };
 const nomItem = e => e.type === "club" ? nomSpSv(e.sp) + " · " + L(...e.c.nom) + " (club)" : e.type === "coach" ? "📣 " + echap(e.s.titre) : echap(e.s.t);
@@ -157,7 +157,8 @@ function lireGpx(txt) {
 }
 
 /* --- « Mon suivi » : charge des 7 jours et des 4 semaines, régularité, répartition par sport, activités enregistrées --- */
-function feuilleSuivi() {
+function feuilleSuivi() { ouvrirMesStats(2); }
+function suiviStats(activite=false) {
   const auj = jourCle(), h = lireHist(), A = lireActs(), Pv = lirePrevu(), C = lireClubs(), r = ratioCharge(auj, h), w = L(",", ".");
   const jours = Array.from({ length: 7 }, (_, k) => decaler(auj, k - 6)), chJ = jours.map(j => chargeEntre(h, j, j)), mJ = Math.max(1, ...chJ);
   const sem = [3, 2, 1, 0].map(k => chargeEntre(h, decaler(auj, -7 * k - 6), decaler(auj, -7 * k))), mS = Math.max(1, ...sem);
@@ -177,18 +178,137 @@ function feuilleSuivi() {
   const zone = r === null ? null : r < .8 ? [L("En baisse", "Dropping"), "var(--muted)"] : r <= 1.3 ? [L("Zone idéale", "Sweet spot"), "var(--feu-vert)"] : r <= 1.5 ? [L("Attention", "Careful"), "var(--ambre)"] : [L("Surcharge", "Overload"), "var(--rouge)"];
   const colonnes = (l, mx, lab) => `<div class="sv-col" role="img" aria-label="${l.map((x, i) => lab[i] + " " + x).join(", ")}">${l.map((x, i) => `<div><b>${x || ""}</b><i style="--h:${Math.round(x / mx * 100)}%"></i><small>${lab[i]}</small></div>`).join("")}</div>`;
   const liste = A.filter(x => x.j >= decaler(auj, -30)).sort((a, b) => a.j < b.j ? 1 : -1);
-  ouvrirFeuilleInfo(L("Mon suivi", "My log"), `
-    <div class="carte stat-forme"><h2>${L("Charge · 7 derniers jours", "Load · last 7 days")}</h2>${colonnes(chJ, mJ, jours.map(j => JOURS_LONGS()[(new Date(j + "T12:00").getDay() + 6) % 7].slice(0, 3)))}
+  if (activite) return `    <div class="carte stat-forme"><h2>${L("Régularité · 4 semaines", "Consistency · 4 weeks")}</h2>${fa + ma ? `<div class="fm-duo"><div><b>${Math.round(fa / (fa + ma) * 100)} %</b><small>${fa} / ${fa + ma} ${L("séances prévues faites", "planned sessions done")}</small></div><div><b>${at}</b><small>${L("en attente de validation", "awaiting confirmation")}</small></div></div>` : `<p class="sh-aide">${L("Valide tes séances prévues (clubs, Ma semaine) pour voir ta régularité.", "Confirm your planned sessions (clubs, My week) to see your consistency.")}</p>`}
+      <p class="sh-aide">${L("Seules les séances prévues avec une réponse comptent ; sans réponse après 7 jours, elles sortent des statistiques.", "Only planned sessions with an answer count; with no answer after 7 days, they leave the statistics.")}</p></div>
+`;
+  return `    <div class="carte stat-forme"><h2>${L("Charge · 7 derniers jours", "Load · last 7 days")}</h2>${colonnes(chJ, mJ, jours.map(j => JOURS_LONGS()[(new Date(j + "T12:00").getDay() + 6) % 7].slice(0, 3)))}
       ${zone ? `<p><b style="color:${zone[1]}">× ${r.toFixed(2).replace(".", w)} · ${zone[0]}</b> ${L("par rapport à ta moyenne des 4 semaines", "vs your 4-week average")}</p>` : `<p class="sh-aide">${L("Le ratio avec ton habitude apparaît après 4 semaines de suivi.", "The ratio with your usual load appears after 4 weeks of tracking.")}</p>`}
-      <p class="sh-aide"><b>${L("Pourquoi ?", "Why?")}</b> ${L("Charge = minutes × effort ressenti, pour tes séances de l’appli, tes clubs et tes activités. Ce sont les hausses brutales (au-delà de × 1,3 à 1,5) qui exposent le plus aux blessures.", "Load = minutes × perceived effort, for your app workouts, clubs and activities. Sudden jumps (beyond × 1.3 to 1.5) are what expose you most to injury.")}</p></div>
+      <p class="sh-aide"><b>${L("Pourquoi ?", "Why?")}</b> ${L("Dans l’appli, minutes × 3 en Tabata, × 2 en sport ou salle, × 1 sinon. Club et activités hors appli : minutes × effort / 4. Ce sont les hausses brutales (au-delà de × 1,3 à 1,5) qui exposent le plus aux blessures.", "App minutes × 3 for Tabata, × 2 for sport or gym, × 1 otherwise. Clubs and outside activities use minutes × effort / 4. Sudden jumps (beyond × 1.3 to 1.5) are what expose you most to injury.")}</p></div>
     <div class="carte stat-forme"><h2>${L("Charge · 4 semaines", "Load · 4 weeks")}</h2>${colonnes(sem, mS, [L("S-3", "W-3"), L("S-2", "W-2"), L("S-1", "W-1"), L("Cette sem.", "This wk")])}
       <p class="sh-aide">${L("Chaque colonne = 7 jours glissants. Monte de semaine en semaine sans dépasser +10 à 20 %, avec une semaine plus légère toutes les 3 à 4 semaines.", "Each bar = 7 rolling days. Build week by week by no more than +10 to 20%, with a lighter week every 3 to 4 weeks.")}</p></div>
-    <div class="carte stat-forme"><h2>${L("Régularité · 4 semaines", "Consistency · 4 weeks")}</h2>${fa + ma ? `<div class="fm-duo"><div><b>${Math.round(fa / (fa + ma) * 100)} %</b><small>${fa} / ${fa + ma} ${L("séances prévues faites", "planned sessions done")}</small></div><div><b>${at}</b><small>${L("en attente de validation", "awaiting confirmation")}</small></div></div>` : `<p class="sh-aide">${L("Valide tes séances prévues (clubs, Ma semaine) pour voir ta régularité.", "Confirm your planned sessions (clubs, My week) to see your consistency.")}</p>`}
-      <p class="sh-aide">${L("Seules les séances prévues avec une réponse comptent ; sans réponse après 7 jours, elles sortent des statistiques.", "Only planned sessions with an answer count; with no answer after 7 days, they leave the statistics.")}</p></div>
     ${rep.length ? `<div class="carte stat-forme"><h2>${L("Répartition · 4 semaines", "Breakdown · 4 weeks")}</h2><ul class="fm-barres">${rep.slice(0, 8).map(([k, m]) => `<li><span>${k}</span><i style="--p:${m / mR * 100}%"></i><b>${Math.round(m / totR * 100)} %</b></li>`).join("")}</ul><p class="sh-aide">${Math.round(totR / 60 * 10) / 10} h ${L("au total", "in total")}</p></div>` : ""}
     <h2 class="sec">${L("Activités notées · 30 jours", "Logged activities · 30 days")}</h2>
     ${liste.length ? `<ul class="list sv-liste">${liste.map(a => `<li><button class="jr-opt" data-act="${echap(a.id)}"><span><b>${echap(a.t || nomAct(a))}${a.src === "club" ? " (club)" : ""}</b><small>${dateSv(a.j)}${a.min ? " · " + a.min + " min" : ""}${a.km ? " · " + String(a.km).replace(".", w) + " km" : ""}${a.ef ? " · " + L("effort", "effort") + " " + a.ef + "/10" : ""}${a.pl ? " · " + ["😖", "🙁", "😐", "🙂", "🤩"][a.pl - 1] : ""}${a.dl ? " · 🩹" : ""}</small></span><i aria-hidden="true">›</i></button></li>`).join("")}</ul>` : `<p class="vide">${L("Rien pour l’instant.", "Nothing yet.")}</p>`}
-    <button class="primary" id="svAjout">+ ${L("Ajouter une activité faite sans l’appli", "Add an activity done without the app")}</button>`);
+    <button class="primary" id="svAjout">+ ${L("Ajouter une activité faite sans l’appli", "Add an activity done without the app")}</button>`;
+
+}
+function brancherSuiviStats() {
+  const auj=jourCle(), A=lireActs();
   $("svAjout").onclick = () => feuilleValid({ type: "hors", j: auj }, "hors", feuilleSuivi);
   document.querySelectorAll("[data-act]").forEach(b => b.onclick = () => { const a = A.find(x => x.id === b.dataset.act); feuilleValid({ type: a.src, j: a.j, sp: a.sp, act: a }, "edit", () => { majSv(); feuilleSuivi(); }); });
+}
+
+// Les cartes utilisent les mêmes calculs que les bilans et la fiche du personnage.
+document.addEventListener("click",e=>{
+  const b=e.target.closest("[data-stats]");
+  if (b) ouvrirMesStats(+b.dataset.stats,ecranCourant==="progres"?ouvrirProgres:ouvrirMoi);
+});
+function ouvrirMesStats(i=0,retourStats=ouvrirMoi) {
+  const titres=[L("Activité","Activity"),L("Forme","Fitness"),L("Charge","Load"),L("Progrès","Progress"),L("Sports","Sports"),L("Jeu","Game")];
+  const h=lireHist(), j=jourCle(), f=lireForme(), J=Object.keys(f).filter(d=>d>=decaler(j,-13)&&d<=j).sort();
+  const n=niveauXp(), c=etatJeu().cur, s=series(h), a=chargeEntre(h,decaler(j,-6),j), b=chargeEntre(h,decaler(j,-27),j), r=ratioCharge(j,h);
+  const recent=k=>h.filter(x=>x.j>=decaler(j,-6-k)&&x.j<=decaler(j,-k));
+  const infos=[], vide=L("Termine une séance pour voir tes données.","Complete a workout to see your data.");
+  function carte(t,v,calcul,lecture,action,delta) {
+    const k=infos.push([t+" · "+v,calcul,lecture,action])-1;
+    return `<div class="carte stat-forme"><h2>${t} <button class="toggle contour" style="min-width:44px;min-height:44px" data-exp="${k}" aria-label="${t} · ${L("Explication","Explanation")}">ⓘ</button></h2><strong style="font-size:1.55rem">${v}</strong>
+      ${delta==null?"":`<small style="color:${delta<0?"var(--rouge)":"var(--feu-vert)"}"> ${delta<0?"▼":delta>0?"▲":"="} ${Math.abs(delta)} ${L("par rapport aux 7 jours précédents","vs previous 7 days")}</small>`}</div>`;
+  }
+  const repos=L("Garde des jours de repos.","Keep rest days in your schedule."), contexte=L("Compare des périodes de même durée.","Compare periods of equal length.");
+  let contenu="";
+  if(i===0) {
+    const u=recent(0),v=recent(7);
+    contenu=carte(L("Séances dans l’appli · 7 jours","App workouts · 7 days"),u.length,L("Entrées de l’historique sur 7 jours","History entries over 7 days")+" = "+u.length,contexte,repos,u.length-v.length)
+      +carte(L("Minutes · 7 jours","Minutes · 7 days"),minutes(u),u.reduce((t,x)=>t+x.s,0)+" s ÷ 60 ≈ "+minutes(u)+" min",contexte,repos,minutes(u)-minutes(v))
+      +carte(L("Série actuelle / record","Current / best streak"),s.cur+" / "+s.best,L("Jours actifs distincts, avec un jour de pause permis par semaine.","Distinct active days, allowing one day off per week.")+" "+s.cur+" / "+s.best,L("Le record conserve la plus longue série.","Your record keeps the longest streak."),repos)
+      +activiteStats()+suiviStats(true)+blocsForme(0);
+  }
+  if(i===1) {
+    const B=J.length?batterie(J.at(-1),f,h):null, dl=J.filter(d=>f[d].dl).length;
+    contenu=carte(L("Dernière batterie du matin · 14 jours","Latest morning battery · 14 days"),B?B.v+"/100":"—",B?B.parts.map(p=>p[0]+" "+p[1].toFixed(1)).join(" · ")+" ≈ "+B.v:L("Remplis le questionnaire du matin.","Complete a morning check-in."),L("Somme des contributions, limitée à 0–100. Une baisse peut signaler de la fatigue.","Sum of contributions limited to 0–100. A drop can suggest fatigue."),repos)
+      +carte(L("Douleur ou gêne · 14 jours","Pain or discomfort · 14 days"),dl+" / "+J.length,L("Matins avec une gêne ou douleur parmi les réponses.","Mornings with reported pain or discomfort among check-ins.")+" "+dl+" / "+J.length,L("Les jours sans réponse sont exclus.","Missing days are excluded."),L("Évite les gestes douloureux.","Avoid painful movements."))+blocsForme(1)+graphiquesStats(1);
+  }
+  if(i===2) contenu=carte(L("Charge des 7 jours / moyenne hebdomadaire","7-day load / weekly average"),r==null?"—":"× "+r.toFixed(2),a+" ÷ ("+b+" ÷ 4) "+(r==null?L("· 4 semaines et moyenne ≥ 20 requises","· needs 4 weeks and average ≥ 20"):"≈ "+r.toFixed(2)),L("Sous 0,8 en baisse, de 0,8 à 1,3 habituelle, au-delà hausse à surveiller.","Below 0.8 lower, 0.8–1.3 usual, above 1.3 watch the increase."),repos)+suiviStats()+graphiquesStats(2);
+  if(i===3) {
+    const rec=recordsPerso();
+    contenu=carte(L("Records personnels","Personal records"),rec.length,rec.length?rec[0].join(" · "):vide,L("Chaque ligne conserve ta meilleure performance enregistrée.","Each row keeps your best recorded performance."),L("Refais le même test dans les mêmes conditions.","Repeat the same test under the same conditions."))+graphiquesStats(3)+sectionCharges()+`<button class="primary" id="stTests">${L("Tests de forme","Fitness tests")}</button><button class="primary" id="stCorps">${L("Suivi du corps","Body tracking")}</button>`;
+  }
+  if(i===4) {
+    const m=maitrises()[0];
+    contenu=carte(L("Maîtrise par sport","Sport mastery"),m?m.xp+" XP":"—",m?L("XP cumulés, maximum 150 par sport et par jour.","Total XP, up to 150 per sport per day.")+" "+m.n+L(" séances → "," workouts → ")+m.xp+" XP":vide,L("Le sport en tête a le plus de points.","The top sport has the most points."),L("Explore la fiche du sport.","Explore the sport details."))+vueMaitrise()+blocsForme(4);
+  }
+  if(i===5) contenu=carte(L("Niveau","Level"),n.n+" · "+n.xp+" XP","75 × "+n.n+" × "+(n.n-1)+" = "+seuilXp(n.n)+" XP",L("Seuil du niveau actuel. Le niveau ne baisse pas si tu dépenses des ◆.","Current level threshold. Spending ◆ never reduces your level."),L("Ouvre l’aventure pour voir les défis.","Explore Adventure for challenges."))
+    +carte(L("Rang de saison","Season rank"),nomRang(c.idx,c.pr),c.base+" + "+c.gain+" = "+c.pr,L("Points de départ et gains de saison.","Starting points plus seasonal gains."),repos)
+    +carte(L("◆ gagnés","◆ earned"),n.xp+piecesIle(),n.xp+" XP + "+piecesIle()+" ◆",L("Avant achats. Solde actuel","Before purchases. Current balance")+" "+solde(),L("Consulte la boutique dans Moi.","Visit the shop in Me."))+`<button class="primary" data-arene="accueil">${L("Aventure","Adventure")}</button><button class="toggle contour" id="stBadges">${L("Badges","Badges")} · ${Object.keys(lireJSON("trophees",{})).length}</button>`;
+  outil(L("Mes statistiques","My statistics"),titres[i],`<nav style="display:flex;gap:6px;overflow:auto;padding:6px">${titres.map((t,k)=>`<button class="toggle ${k===i?"":"contour"}" style="flex:none;min-height:44px" data-rub="${k}" aria-pressed="${i===k}">${t}</button>`).join("")}</nav>${contenu}`,retourStats);
+  const z=$("oCorps");
+  z.querySelectorAll("[data-rub]").forEach(el=>el.onclick=()=>ouvrirMesStats(+el.dataset.rub,retourStats));
+  z.querySelector('[aria-pressed=true]')?.scrollIntoView({block:"nearest",inline:"center"});
+  // Chaque graphique conserve ses unités et sa période dans la fiche de lecture.
+  const expGraph=(el,definition,exemple,lire,agir)=>{
+    if(!el)return;
+    const k=infos.push([definition,exemple,lire,agir])-1;
+    const b=document.createElement("button");
+    b.dataset.exp=k; b.className="toggle contour"; b.textContent="ⓘ";
+    b.style.cssText="min-width:44px;min-height:44px";
+    b.setAttribute("aria-label",el.textContent+" · "+L("Explication","Explanation"));
+    el.appendChild(b);
+  };
+  const aideChart=(sel,d,x,l=contexte,act=repos)=>expGraph(z.querySelector(sel),d,x,l,act);
+  const somme=(v,unite)=>v.join(" + ")+" = "+v.reduce((t,y)=>t+y,0)+" "+unite;
+  const jours=(fin,n)=>Array.from({length:n},(_,k)=>decaler(fin,k+1-n));
+  const arrondi=x=>Math.round(x*10)/10;
+  const minutesJour=d=>minutes(h.filter(x=>x.j===d));
+  const nouveau=L("Ajoute une séance pour commencer.","Log a workout to get started.");
+  if(i===0) {
+    const sem=jours(decaler(lundiDe(),6),7).map(minutesJour);
+    const calendrier=jours(decaler(lundiDe(),6),126).filter(d=>minutesJour(d));
+    const reg=z.querySelector(".stat-forme .fm-duo");
+    const nb=reg?.querySelector("small")?.textContent.split(" ").slice(0,3).join(" ");
+    const intro=L("Minutes des séances terminées par jour.","Minutes of completed workouts per day.");
+    aideChart(".carte:has(.barres) h2",intro,somme(sem,"min"));
+    aideChart(".carte:has(.chaleur) h2",intro,calendrier.slice(-3).map(d=>d+" · "+minutesJour(d)+" min").join(", ")||vide,L("Plus la case est foncée, plus tu as bougé.","Darker cells mean more minutes."));
+    z.querySelector(".chaleur")?.setAttribute("aria-label",calendrier.map(d=>d+" "+minutesJour(d)+" min").join(", ")||vide);
+    z.querySelector(".barres")?.setAttribute("aria-label",sem.join(", ")+" min");
+    aideChart(".stat-forme:has(.fm-duo) h2",L("Part des séances prévues et confirmées comme faites.","Share of planned sessions confirmed as completed."),nb?nb+" × 100 ≈ "+reg.querySelector("b").textContent:nouveau,L("Les séances sans réponse ne comptent pas.","Unanswered sessions are excluded."),L("Valide tes séances le lendemain.","Confirm your workouts the following day."));
+    aideChart(".stat-forme:has(.barres) h2",L("Nombre de séances par jour de la semaine.","Workouts by weekday."),L("Séances en 56 jours","Workouts in 56 days")+" · "+h.filter(x=>x.j>=decaler(j,-55)).length);
+  }
+  if(i===1) {
+    const p=h.filter(x=>f[x.j]&&effortX(x)!=null),court=p.filter(x=>f[x.j].h<7);
+    const matins=J.map(d=>d+" · "+f[d].h+" h · "+batterie(d,f,h).v+"/100");
+    z.querySelector(".fm-courbe")?.setAttribute("aria-label",matins.join(", "));
+    aideChart(".carte:has(.fm-courbe) h2",L("Sommeil déclaré et batterie au réveil.","Reported sleep and morning battery."),matins.slice(-2).join(" · "),L("Les mesures manquantes sont exclues.","Missing values are excluded."),L("Note ton sommeil au réveil.","Log your sleep on waking."));
+    const titresForme=[...z.querySelectorAll(".stat-forme h2")].filter(x=>!x.querySelector("button"));
+    expGraph(titresForme.at(-1),L("Effort moyen après moins de 7 h ou au moins 7 h de sommeil.","Average effort after less than or at least 7 hours of sleep."),L("Séances associées à une nuit courte / plus longue","Workouts paired with a shorter / longer night")+" · "+court.length+" / "+(p.length-court.length),L("Au moins trois séances par groupe. Ce lien ne prouve pas une cause.","At least three per group. An association does not establish cause."),repos);
+    const ef=h.filter(x=>x.ef!==undefined).slice(-12).map(x=>x.ef);
+    aideChart(".carte:has(svg.courbe:not(.fm-courbe)) h2",L("Effort enregistré sur les douze dernières séances notées.","Effort for up to twelve rated workouts."),ef.length?"("+ef.join(" + ")+") ÷ "+ef.length+" ≈ "+arrondi(moyenne(ef)):vide);
+  }
+  if(i===2) {
+    const details=jours(j,7).map(d=>chargeEntre(h,d,d)),semaines=[3,2,1,0].map(t=>chargeEntre(h,decaler(j,-7*t-6),decaler(j,-7*t)));
+    const charge=L("Charge des séances dans l’appli, en club et hors appli.","Combined load from app, club and outside workouts.");
+    z.querySelectorAll(".sv-col").forEach((g,k)=>expGraph(g.previousElementSibling,charge,somme(k?semaines:details,""),contexte,repos));
+    const mois=h.filter(x=>x.j>=decaler(j,-27));
+    aideChart(".carte:has(.fm-barres) h2",L("Minutes par activité, club et appli compris.","Minutes by activity including clubs and app workouts."),L("Dans l’appli","In the app")+" · "+mois.length+" → "+minutes(mois)+" min");
+    const valeurs=Array.from({length:8},(_,k)=>statsSemaine(decaler(lundiDe(),(k-7)*7),h).charge);
+    aideChart(".carte:has(.b8) h2",L("Charge des séances dans l’appli uniquement, du lundi au dimanche.","App-only workout load, Monday to Sunday."),L("XP par séance moins 10, additionnés par semaine","Workout XP minus 10, summed by week")+" · "+valeurs.join(", "));
+    z.querySelector(".b8")?.setAttribute("aria-label",valeurs.join(", "));
+  }
+  if(i===4) {
+    const m=h.filter(x=>x.j>=decaler(j,-27)),x=exosMaitrises()[0];
+    const g=z.querySelectorAll(".stat-forme:has(.fm-barres) h2");
+    if(g.length===2) expGraph(g[0],L("Groupes musculaires associés aux exercices enregistrés.","Muscle groups associated with logged exercises."),L("Somme des contributions sur 28 jours, exercices enregistrés","Sum of contributions over 28 days, exercises logged")+" · "+m.flatMap(q=>q.e||[]).length,L("Une occurrence peut solliciter plusieurs groupes.","One occurrence may involve multiple groups."),L("Alterne les zones travaillées.","Alternate muscle groups."));
+    expGraph([...g].at(-1),L("Minutes de séances dans l’appli par activité.","App workout minutes per activity."),m.length+" → "+minutes(m)+" min",contexte,repos);
+    if(x) aideChart(".ar-sec:last-of-type",L("Exercices les plus fréquents de l’historique.","Most frequent exercises in your history."),EXERCICES[x[0]].nom+" × "+x[1]);
+  }
+  z.querySelectorAll("[data-exp]").forEach(el=>el.onclick=()=>{
+    const v=infos[el.dataset.exp];
+    ouvrirFeuilleInfo(echap(v[0]),[L("C’est quoi ?","What is it?"),L("Comment c’est calculé ?","How is it calculated?"),L("Comment la lire ?","How to read it?"),L("Que faire ?","What can I do?")].map((t,k)=>`<h3>${t}</h3><p>${echap(String(v[k]))}</p>`).join(""));
+  });
+  z.querySelectorAll("[data-v]").forEach(el=>el.textContent=el.dataset.v);
+  z.querySelectorAll("[data-ch]").forEach(el=>el.onclick=()=>courbeCharge(el.dataset.ch));
+  if(i===1) brancherForme();
+  if(i===2) brancherSuiviStats();
+  if(i===3) { $("stTests").onclick=()=>ouvrirTests(); $("stCorps").onclick=ouvrirCorps; }
+  if(i===4) brancherAventure();
+  if(i===5) $("stBadges").onclick=ouvrirProgres;
 }

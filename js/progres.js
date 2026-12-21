@@ -228,17 +228,10 @@ function ouvrirProgres() {
   $("prCorps").innerHTML = `
     <button class="recap-banniere" data-m="${mc}"><span class="play">▶</span><span><strong>${L("Ton mois en sport", "Your month in sport")}</strong><span>${nomMois(mc)} · ${L("ton récap en images", "your recap in pictures")}</span></span></button>
     ${moisDispo.filter(m => m !== mc).length ? `<div class="recap-mois-prec">${moisDispo.filter(m => m !== mc).slice(0, 6).map(m => `<button class="toggle contour" data-m="${m}">${nomMois(m)}</button>`).join("")}</div>` : ""}
-    <div class="hero-serie"><span class="flamme emoji" aria-hidden="true">🔥</span><b data-v="${S.serie}">0</b><span>${L(S.serie > 1 ? "jours d’affilée" : "jour d’affilée", S.serie > 1 ? "days in a row" : "day in a row")}</span><small>${L("Meilleure série", "Best streak")} : ${S.best}</small></div>
-    <div class="kpis">${[[S.n, L("séances", "workouts"), "#2F5BFF", "🏋️"], [S.min, L("minutes", "minutes"), "#10B981", "⏱️"], [S.defis, L("défis réussis", "challenges"), "#F59E0B", "🎯"], [nbT + "/" + TROPHEES.length, L("badges", "badges"), "#E11D48", "🏅"]]
-      .map(([v, t, c, ic]) => `<div class="kpi" style="--c:${c}"><i class="emoji" aria-hidden="true">${ic}</i><b${typeof v === "number" ? ` data-v="${v}"` : ""}>${typeof v === "number" ? 0 : v}</b><span>${t}</span></div>`).join("")}</div>
-    <div class="carte"><h2><i class="emoji" aria-hidden="true">📅</i>${L("Cette semaine", "This week")}</h2><div class="barres">${sem.map((m, k) => `<div class="${k === (auj.getDay() + 6) % 7 ? "auj" : ""}"><b>${m || ""}</b><i style="--h:${m / mx * 100}%;--k:${k}"></i>${JOURS()[k]}</div>`).join("")}</div></div>
-    <div class="carte"><h2><i class="emoji" aria-hidden="true">🗓️</i>${L("4 derniers mois", "Last 4 months")}</h2><div class="chaleur">${cases}</div>
-      <div class="legende-ch">${L("Moins", "Less")} ${["", "n1", "n2", "n3", "n4"].map(n => `<i class="${n}"></i>`).join("")} ${L("Plus", "More")}</div></div>
+    <button class="primary" data-stats="0">📊 ${L("Mes statistiques","My statistics")}</button>
     ${blocsJeu()}
     ${blocParrain()}
-    ${blocsForme()}
     ${typeof blocApercus === "function" ? blocApercus() : ""}
-    ${sectionCharges()}
     <h2 class="sec"><i class="emoji" aria-hidden="true">🏅</i>${L("Badges", "Badges")} · ${nbT}/${TROPHEES.length}</h2>
     <div class="badges">${TROPHEES.map(t => [t, !!deja[t[0]], AVANCE[t[0]] ? Math.min(1, AVANCE[t[0]](S)) : 0]).sort((x, y) => y[1] - x[1] || y[2] - x[2]).map(([t, ok, p], k) => `<button class="badge${ok ? "" : " verrou"}" data-tr="${t[0]}" style="--k:${k}">${medaille(t, "p", ok, p)}<b>${L(t[1], t[2])}</b><small>${ok ? L("Récupéré", "Earned") : p ? Math.round(p * 100) + " %" : L("À débloquer", "To unlock")}</small></button>`).join("")}</div>
     ${dernieres ? `<h2 class="sec"><i class="emoji" aria-hidden="true">🕒</i>${L("Dernières séances", "Recent workouts")}</h2><ul class="list historique">${dernieres}</ul>${h.length > 6 ? `<button class="toggle contour" id="histTout">${L("Tout l’historique", "Full history")} (${h.length})</button>` : ""}` : `<p class="vide">${L("Termine ta première séance pour allumer la flamme !", "Finish your first workout to light the flame!")}</p>`}`;
@@ -800,3 +793,22 @@ function feuilleHistorique() {
   const f = e.target.closest("[data-fiche]"), hi = e.target.closest("[data-hist]"), tout = e.target.closest("#histTout");
   if (f || hi || tout) { if (t === "keydown") e.preventDefault(); f ? ficheExercice(f.dataset.fiche) : hi ? feuilleFaits(+hi.dataset.hist) : feuilleHistorique(); }
 }));
+
+function activiteStats() {
+  const nbT=Object.keys(lireJSON("trophees",{})).length;
+  const S = statsGlobales(), h = S.h, parJour = {};
+  h.forEach(x => parJour[x.j] = (parJour[x.j] || 0) + x.s / 60);
+  const auj = new Date(), lundi = new Date(auj); lundi.setDate(auj.getDate() - ((auj.getDay() + 6) % 7));
+  const debut = new Date(lundi); debut.setDate(lundi.getDate() - 17 * 7);
+  let cases = "";
+  for (let k = 0; k < 18 * 7; k++) { const d = new Date(debut); d.setDate(debut.getDate() + k); const m = parJour[jourCle(d)] || 0;
+    cases += `<i style="--k:${k}" class="${m ? "n" + (m < 10 ? 1 : m < 20 ? 2 : m < 40 ? 3 : 4) : ""}${jourCle(d) === jourCle() ? " auj" : ""}${d > auj ? " futur" : ""}" title="${jourCle(d)}"></i>`; }
+  const sem = Array.from({ length: 7 }, (_, k) => { const d = new Date(lundi); d.setDate(lundi.getDate() + k); return Math.round(parJour[jourCle(d)] || 0); }), mx = Math.max(10, ...sem);
+  return `    <div class="hero-serie"><span class="flamme emoji" aria-hidden="true">🔥</span><b data-v="${S.serie}">0</b><span>${L(S.serie > 1 ? "jours d’affilée" : "jour d’affilée", S.serie > 1 ? "days in a row" : "day in a row")}</span><small>${L("Meilleure série", "Best streak")} : ${S.best}</small></div>
+    <div class="kpis">${[[S.n, L("séances", "workouts"), "#2F5BFF", "🏋️"], [S.min, L("minutes", "minutes"), "#10B981", "⏱️"], [S.defis, L("défis réussis", "challenges"), "#F59E0B", "🎯"], [nbT + "/" + TROPHEES.length, L("badges", "badges"), "#E11D48", "🏅"]]
+      .map(([v, t, c, ic]) => `<div class="kpi" style="--c:${c}"><i class="emoji" aria-hidden="true">${ic}</i><b${typeof v === "number" ? ` data-v="${v}"` : ""}>${typeof v === "number" ? 0 : v}</b><span>${t}</span></div>`).join("")}</div>
+    <div class="carte"><h2><i class="emoji" aria-hidden="true">📅</i>${L("Cette semaine", "This week")}</h2><div class="barres">${sem.map((m, k) => `<div class="${k === (auj.getDay() + 6) % 7 ? "auj" : ""}"><b>${m || ""}</b><i style="--h:${m / mx * 100}%;--k:${k}"></i>${JOURS()[k]}</div>`).join("")}</div></div>
+    <div class="carte"><h2><i class="emoji" aria-hidden="true">🗓️</i>${L("4 derniers mois", "Last 4 months")}</h2><div class="chaleur">${cases}</div>
+      <div class="legende-ch">${L("Moins", "Less")} ${["", "n1", "n2", "n3", "n4"].map(n => `<i class="${n}"></i>`).join("")} ${L("Plus", "More")}</div></div>
+`;
+}

@@ -25,6 +25,22 @@
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="description" content="Échauffements par sport, renfo, salle, Tabata, programmes et retour au calme, guidés à la voix.">
 <style>
+.ar-nav { display:grid; gap:8px; margin:12px 0 }
+.ar-nav div,.ar-defile { display:flex; gap:6px; overflow:auto }
+.ar-nav button,.ar-defile p { flex:1; padding:12px 8px; min-height:46px; border:1px solid color-mix(in srgb,var(--ink) 20%,transparent); background:var(--surface); color:var(--ink); border-radius:16px; line-height:1.45 }
+.ar-nav button[aria-pressed=true] { box-shadow:inset 0 0 0 2px var(--brand) }
+.ar-nav strong { font-size:1.1rem }
+.ar-defile { scroll-snap-type:x mandatory }
+.ar-defile p { flex:0 0 85%; scroll-snap-align:start }
+.rg-coffre .primary { min-height:46px }
+.rg-coffre .primary[hidden],.rg-coffre:not(.choc) :is(p,h2) { display:none }
+@media(prefers-reduced-motion:no-preference) {
+.rg-fete.rg-coffre .rg-visuel { animation:arrivee .55s both; filter:drop-shadow(0 10px 6px #0005) }
+@keyframes arrivee { from { transform:translateY(-45vh) } 60% { transform:translateY(0) } 78% { transform:translateY(-24px) } to { transform:none } }
+.rg-coffre.choc .rg-cof .cof-couvercle { transform:perspective(220px) rotateX(-120deg); transition-duration:var(--effet) }
+.rg-coffre.choc .rg-cof .cof-lumiere { animation-duration:var(--effet) }
+}
+@media(prefers-reduced-motion:reduce) { .rg-fete.rg-coffre * { animation:none!important; transition:none!important } .rg-fete.rg-coffre :is(.rg-visuel,small,h2,p,button,.rg-scene) {opacity:1!important;transform:none!important} .rg-coffre .rg-flash { display:none } }
 /* polices hébergées avec l'appli (aucune requête vers Google : RGPD) */
 @font-face { font-family: "Barlow"; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/barlow-latin-400-normal.woff2) format("woff2"); }
 @font-face { font-family: "Barlow"; font-style: normal; font-weight: 500; font-display: swap; src: url(fonts/barlow-latin-500-normal.woff2) format("woff2"); }
@@ -378,6 +394,9 @@ html, body { overflow-x: clip; }   /* filet de sécurité : rien ne doit faire d
 .moi-essai { position: absolute; left: 10px; top: 10px; z-index: 5; padding: 5px 11px; border-radius: 20px; font-size: .75rem; font-weight: 700; line-height: 1.2; color: #fff; background: rgba(255,255,255,.14); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 0 14px -4px var(--brand); }
 .moi-pins { position: absolute; right: 8px; top: 8px; z-index: 5; display: flex; gap: 4px; line-height: normal; }
 .moi-fiche { display: flex; align-items: center; gap: 10px; } .moi-orbe { position: relative; flex: none; width: 58px; height: 58px; } .moi-orbe svg { width: 100%; height: 100%; }
+/* Un fond uni garde le numéro lisible à tout niveau de remplissage de la jauge. */
+.moi-orbe::after { content:""; position:absolute; inset:10px; border-radius:50%; background:var(--surface); pointer-events:none; }
+:root .moi-fiche .moi-orbe b { z-index:1; color:var(--ink); text-shadow:none; }
 .moi-orbe .o-fond { fill: rgba(255,255,255,.08); } .moi-orbe .vague { fill: #FF7448; animation: moiVague 3s linear infinite; } .moi-orbe .vague + .vague { fill: #FDBA74; animation-duration: 4.4s; } @keyframes moiVague { to { transform: translateX(-60px); } }
 .moi-orbe .o-bord { fill: none; stroke: rgba(255,255,255,.7); stroke-width: 2; } .moi-orbe .o-reflet { fill: rgba(255,255,255,.45); } .moi-orbe b { position: absolute; inset: 0; display: grid; place-items: center; font: 800 1.6rem/1 var(--titre); color: #fff; text-shadow: 0 2px 6px rgba(0,0,0,.6); }
 .moi-nom { flex: 1; min-width: 0; display: grid; justify-items: start; gap: 4px; } .moi-nom strong { font: 800 1.2rem/1 var(--titre); } .moi-nom small { font-size: .76rem; color: var(--muted); }
@@ -1022,7 +1041,7 @@ html[data-style="socle"]:is([data-theme]) .media { border-radius: 24px; box-shad
 :root[data-style="socle"][data-theme="light"][data-verre] .moi-onglets .goutte { background: var(--bleu); box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 8px 18px -8px rgba(58,79,198,.7); }
 :root[data-style="socle"][data-theme="light"][data-verre] .moi-onglets button { color: var(--ink); } :root[data-style="socle"][data-theme="light"][data-verre] .moi-onglets button[aria-pressed="true"] { color: #fff; }
 :root[data-style="socle"][data-theme="light"][data-verre] .moi-scene { box-shadow: 0 0 0 1.5px rgba(255,255,255,.9), 0 16px 30px -16px rgba(86,58,170,.45); }
-:root[data-style="socle"][data-theme="light"][data-verre] .moi-orbe .o-fond { fill: rgba(255,255,255,.5); } :root[data-style="socle"][data-theme="light"][data-verre] .moi-orbe b { color: #0E1838; text-shadow: 0 0 6px rgba(255,255,255,.8); } :root[data-style="socle"][data-theme="light"][data-verre] .moi-titre { color: color-mix(in srgb, var(--c) 70%, #0E1838); background: color-mix(in srgb, var(--c) 18%, #fff); }
+:root[data-style="socle"][data-theme="light"][data-verre] .moi-orbe .o-fond { fill: rgba(255,255,255,.5); } :root[data-style="socle"][data-theme="light"][data-verre] .moi-titre { color: color-mix(in srgb, var(--c) 70%, #0E1838); background: color-mix(in srgb, var(--c) 18%, #fff); }
 :root[data-style="socle"][data-theme="light"][data-verre] .article.mis small { color: #047857; } :root[data-style="socle"][data-theme="light"][data-verre] .article.essai small { color: #9A3412; } :root[data-style="socle"][data-theme="light"][data-verre] .article em { color: #B45309; } :root[data-style="socle"][data-theme="light"][data-verre] #moi .lien { color: #C2410C; }
 }}
 @media (prefers-reduced-motion: reduce) { :root[data-verre] body::before { animation: none; } }
@@ -1498,6 +1517,29 @@ button.nouveau-trophee { width: 100%; color: inherit; font: inherit; cursor: poi
 .sv-ms { margin: 8px 0; }
 @media (prefers-reduced-motion: no-preference) { .sv-carte { animation: svEntre .35s ease-out; } }
 @keyframes svEntre { from { opacity: 0; transform: translateY(-6px); } }
+/* Le coffre suit la couleur de sa rareté et reste lisible sur les deux thèmes. */
+.rg-coffre .rg-scene { perspective:700px }
+.rg-coffre .rg-visuel::after { content:""; position:absolute; inset:92% 18% 0; border-radius:50%; background:color-mix(in srgb,var(--c) 35%,transparent); filter:blur(7px) }
+.rg-coffre .rg-scene button { animation:none!important; transform:none; opacity:1 }
+.rg-coffre .rg-scene button[hidden] {display:none!important}
+@media (prefers-reduced-motion:no-preference) {
+  .rg-coffre:not(.choc) .rg-cof { animation:attenteCoffre .65s .55s both }
+  @keyframes attenteCoffre {
+    0% {transform:rotate(0)}
+    23% {transform:rotate(-2deg)}
+    44% {transform:rotate(3deg)}
+    65% {transform:rotate(-5deg)}
+    85% {transform:rotate(6deg);filter:drop-shadow(0 0 16px var(--c))}
+    100% {transform:rotate(0);filter:drop-shadow(0 0 22px var(--c))}
+  }
+  .rg-coffre.choc .cof-img .cof-f { transform-origin:80px 75px; transform:perspective(220px) rotateX(-80deg);transition:transform .4s,opacity .45s }
+  .rg-coffre.choc .cof-img .cof-o {transition-delay:.12s}
+  .rg-coffre.choc .rg-cof .cof-pieces path { animation-duration:var(--effet) }
+  .rg-coffre.choc .rg-scene p { animation:soldeCoffre var(--effet) both }
+  @keyframes soldeCoffre {from {opacity:0;transform:translateY(-28px)} 50%,to {opacity:1;transform:none}}
+  .ar-feuille.ouvre .ar-visuel img {animation:articleCoffre .65s ease-out}
+  @keyframes articleCoffre {from {transform:rotateY(180deg) scale(.4)} to {transform:none}}
+}
 </style>
 <script>/* thème appliqué avant l'affichage pour éviter un flash clair */
 try { const t = localStorage.getItem("theme") || "clair"; document.documentElement.dataset.theme = t === "auto" ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : t === "sombre" ? "dark" : "light"; let s = localStorage.getItem("style") || "socle"; const m = localStorage.getItem("minuteur") || "chiffres"; if (s === "liquide" || s === "actuel") s = "socle"; if (s !== "actuel") document.documentElement.dataset.style = s; if (s === "titane") document.documentElement.dataset.theme = "dark"; if (m !== "chiffres") document.documentElement.dataset.minuteur = m; if (localStorage.getItem("verre") !== "0") document.documentElement.dataset.verre = ""; } catch (e) {}</script>
@@ -1837,48 +1879,49 @@ addEventListener("load", () => setTimeout(() => { const a = document.getElementB
 </main>
 <nav class="nav hidden" id="nav" aria-label="Navigation principale"><button id="nMenu"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d='M3 10.5 12 3l9 7.5'/><path d='M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5'/></svg><span data-en="Home">Accueil</span></button><button id="nProgres"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d='M4 20V10'/><path d='M10 20V4'/><path d='M16 20v-7'/><path d='M22 20H2'/></svg><span data-en="Progress">Progrès</span></button><button id="nProgs"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x='3' y='4' width='18' height='17' rx='3'/><path d='M8 2v4M16 2v4M3 10h18'/><path d='m9 15 2 2 4-4'/></svg><span data-en="Programmes">Programmes</span></button><button id="nOutils"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><path d="M17.5 14v7M14 17.5h7"/></svg><span data-en="Tools">Outils</span></button><button id="nMoi"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.400 3.600-7 8-7s8 2.600 8 7"/></svg><span>Moi</span></button><button id="reglagesBtn"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span data-en="Settings">Réglages</span></button></nav>
 <canvas id="confettis" aria-hidden="true"></canvas>
-<script src="consignes.js?v=2026-12-20b"></script>
-<script src="js/donnees.js?v=2026-12-20b"></script>
-<script src="js/seance.js?v=2026-12-20b"></script>
-<script src="js/progres.js?v=2026-12-20b"></script>
-<script src="js/catalogue.js?v=2026-12-20b"></script>
-<script src="js/profil.js?v=2026-12-20b"></script>
-<script src="js/anatomie.js?v=2026-12-20b"></script>
-<script src="js/evenements.js?v=2026-12-20b"></script>
-<script src="js/outils.js?v=2026-12-20b"></script>
-<script src="js/cardio.js?v=2026-12-20b"></script>
-<script src="js/chronos.js?v=2026-12-20b"></script>
-<script src="js/sports.js?v=2026-12-20b"></script>
-<script src="js/sport.js?v=2026-12-20b"></script>
-<script src="js/boxe.js?v=2026-12-20b"></script>
-<script src="js/foot.js?v=2026-12-20b"></script>
-<script src="js/course.js?v=2026-12-20b"></script>
-<script src="js/trail.js?v=2026-12-20b"></script>
-<script src="js/athle.js?v=2026-12-20b"></script>
-<script src="js/basket.js?v=2026-12-20b"></script>
-<script src="js/tennis.js?v=2026-12-20b"></script>
-<script src="js/padel.js?v=2026-12-20b"></script>
-<script src="js/handball.js?v=2026-12-20b"></script>
-<script src="js/volley.js?v=2026-12-20b"></script>
-<script src="js/cyclisme.js?v=2026-12-20b"></script>
-<script src="js/natation.js?v=2026-12-20b"></script>
-<script src="js/escalade.js?v=2026-12-20b"></script>
-<script src="js/ski.js?v=2026-12-20b"></script>
-<script src="js/surf.js?v=2026-12-20b"></script>
-<script src="js/pilates.js?v=2026-12-20b"></script>
-<script src="js/jeu.js?v=2026-12-20b"></script>
-<script src="js/images-moi.js?v=2026-12-20b"></script>
-<script src="js/moi.js?v=2026-12-20b"></script>
-<script src="js/rangs.js?v=2026-12-20b"></script>
-<script src="js/aventure.js?v=2026-12-20b"></script>
-<script src="js/forme.js?v=2026-12-20b"></script>
-<script src="js/masemaine.js?v=2026-12-20b"></script>
-<script src="js/suivi.js?v=2026-12-20b"></script>
-<script src="js/apercus.js?v=2026-12-20b"></script>
-<script src="js/guide.js?v=2026-12-20b"></script>
-<script src="js/clubs.js?v=2026-12-20b"></script>
-<script src="js/coach.js?v=2026-12-20b"></script>
-<script src="js/semaine1.js?v=2026-12-20b"></script>
-<script src="js/planete.js?v=2026-12-20b"></script>
+<script src="consignes.js?v=2026-12-21c"></script>
+<script src="js/donnees.js?v=2026-12-21c"></script>
+<script src="js/seance.js?v=2026-12-21c"></script>
+<script src="js/progres.js?v=2026-12-21c"></script>
+<script src="js/catalogue.js?v=2026-12-21c"></script>
+<script src="js/profil.js?v=2026-12-21c"></script>
+<script src="js/anatomie.js?v=2026-12-21c"></script>
+<script src="js/evenements.js?v=2026-12-21c"></script>
+<script src="js/outils.js?v=2026-12-21c"></script>
+<script src="js/cardio.js?v=2026-12-21c"></script>
+<script src="js/chronos.js?v=2026-12-21c"></script>
+<script src="js/sports.js?v=2026-12-21c"></script>
+<script src="js/sport.js?v=2026-12-21c"></script>
+<script src="js/boxe.js?v=2026-12-21c"></script>
+<script src="js/foot.js?v=2026-12-21c"></script>
+<script src="js/course.js?v=2026-12-21c"></script>
+<script src="js/trail.js?v=2026-12-21c"></script>
+<script src="js/athle.js?v=2026-12-21c"></script>
+<script src="js/basket.js?v=2026-12-21c"></script>
+<script src="js/tennis.js?v=2026-12-21c"></script>
+<script src="js/padel.js?v=2026-12-21c"></script>
+<script src="js/handball.js?v=2026-12-21c"></script>
+<script src="js/volley.js?v=2026-12-21c"></script>
+<script src="js/cyclisme.js?v=2026-12-21c"></script>
+<script src="js/natation.js?v=2026-12-21c"></script>
+<script src="js/escalade.js?v=2026-12-21c"></script>
+<script src="js/ski.js?v=2026-12-21c"></script>
+<script src="js/surf.js?v=2026-12-21c"></script>
+<script src="js/pilates.js?v=2026-12-21c"></script>
+<script src="js/equitation.js?v=2026-12-21c"></script>
+<script src="js/jeu.js?v=2026-12-21c"></script>
+<script src="js/images-moi.js?v=2026-12-21c"></script>
+<script src="js/moi.js?v=2026-12-21c"></script>
+<script src="js/rangs.js?v=2026-12-21c"></script>
+<script src="js/aventure.js?v=2026-12-21c"></script>
+<script src="js/forme.js?v=2026-12-21c"></script>
+<script src="js/masemaine.js?v=2026-12-21c"></script>
+<script src="js/suivi.js?v=2026-12-21c"></script>
+<script src="js/apercus.js?v=2026-12-21c"></script>
+<script src="js/guide.js?v=2026-12-21c"></script>
+<script src="js/clubs.js?v=2026-12-21c"></script>
+<script src="js/coach.js?v=2026-12-21c"></script>
+<script src="js/semaine1.js?v=2026-12-21c"></script>
+<script src="js/planete.js?v=2026-12-21c"></script>
 </body>
 </html>

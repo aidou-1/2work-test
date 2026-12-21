@@ -665,7 +665,7 @@ const remOrig = (id, rem = {}) => Object.keys(rem).find(k => rem[k] === id) || i
 // prévus pour ce créneau, même famille (plus simple ou plus dur), muscles en commun, même position (debout, au sol…).
 const motsM = id => new Set(String((EXERCICES[id] || {}).muscles || "").toLowerCase().split(/[,·(]/).map(t => t.trim().slice(0, 7)).filter(t => t.length > 3));
 function rolesSp(cat) {
-  const E = [ECHS[cat], ...(ECHS_VAR[cat] || []), ECH_PLUS].filter(Boolean), mob = typeof SP !== "undefined" && SP[cat] && SP[cat].mobDe ? [0, 1, 2].flatMap(v => SP[cat].mobDe({ P: spPref(cat), v })) : [];
+  const E = [ECHS[cat], ...(ECHS_VAR[cat] || [])].filter(Boolean), mob = typeof SP !== "undefined" && SP[cat] && SP[cat].mobDe ? [0, 1, 2].flatMap(v => SP[cat].mobDe({ P: spPref(cat), v })) : [];
   return id => EXERCICES[id] && EXERCICES[id].etir ? "e" : String([0, 1, 2].find(p => E.some(e => (e[p] || []).includes(id))) ?? (mob.includes(id) ? 1 : "r"));   // gestes (phase 3) = renfo
 }
 const gesteSp = x => typeof DISC_BX !== "undefined" && Object.values(DISC_BX).some(D => D[5].includes(x));
@@ -675,7 +675,7 @@ function poolSp(cat) {
   const pre = cat === "boxe" ? /^(bx|bf|kx)[A-Z]/ : null, E = [ECHS[cat], ...(ECHS_VAR[cat] || [])].filter(Boolean).flatMap(e => e.slice(0, 4).flat());
   const C = Object.entries(CONSEILLES).filter(([k]) => /^(renfo(Haut|Bas|Complet)|perso|legDay|etComplet)$/.test(k) || k === cat || k.toLowerCase() === "renfo" + cat).flatMap(([, l]) => l);
   const mob = typeof SP !== "undefined" && SP[cat] && SP[cat].mobDe ? [0, 1, 2].flatMap(v => SP[cat].mobDe({ P: spPref(cat), v })) : [];
-  return new Set([...E, ...C, ...mob, ...ECH_PLUS.flat(), ...FAMILLES_DUR.flat(), ...Object.keys(EXERCICES).filter(x => EXERCICES[x].etir || pre && pre.test(x) || (typeof MATOS !== "undefined" && MATOS.includes(x) && !/^[a-z]{2}[A-Z]/.test(x)))]);
+  return new Set([...E, ...C, ...mob, ...(ECHS_RES[cat] || []), ...FAMILLES_DUR.flat(), ...Object.keys(EXERCICES).filter(x => EXERCICES[x].etir || pre && pre.test(x) || (typeof MATOS !== "undefined" && MATOS.includes(x) && !/^[a-z]{2}[A-Z]/.test(x)))]);
 }
 function candidatsRem(id, alt = [], doux) {
   const mat = Array.isArray(routine && routine.mat) ? routine.mat : [], okMat = x => (MAT_EX[x] || "").split(" ").every(m => !m || mat.includes(m)) && (!EXERCICES[x].mat || MAT_EX[x]);

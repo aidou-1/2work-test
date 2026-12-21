@@ -172,7 +172,7 @@ function feuilleClub(j, sp = "boxe", apres = majForme) {
    et les efforts durs de la semaine. Pour le sport de club du jour (sinon celui de la veille, du lendemain, ou le premier réglé). --- */
 // séances mises de côté selon la zone qui fait mal (motifs des codes de séance des sports)
 const EVITER_SP = { haut: /^tech|^t(bf|kx)_|puiss|specif|rsa|force|affut|frappe|lancer|service|tir/, bas: /^t(bf|kx)_|puiss|sprint|rsa|specif|affut|vitesse|plio|saut|explo|deten/, tronc: /puiss|gainage|force/ };
-const ICO_SP = { boxe: "🥊", foot: "⚽", basket: "🏀", handball: "🤾", volley: "🏐", tennis: "🎾", padel: "🎾", course: "🏃", cyclisme: "🚴", natation: "🏊", escalade: "🧗", ski: "⛷️", surf: "🏄", pilates: "🧘", athle: "🏅", trail: "⛰️" };
+const ICO_SP = { equitation:"🏇", boxe: "🥊", foot: "⚽", basket: "🏀", handball: "🤾", volley: "🏐", tennis: "🎾", padel: "🎾", course: "🏃", cyclisme: "🚴", natation: "🏊", escalade: "🧗", ski: "⛷️", surf: "🏄", pilates: "🧘", athle: "🏅", trail: "⛰️" };
 function propositionsSp(sp) {
   const G = SP[sp], auj = jourCle(), d = (new Date().getDay() + 6) % 7, B = batterie(), BN = batterieMaintenant(), v = BN ? BN.conseil : 60, r = B ? B.r : {}, S = spSemaine(sp), a = jourCle(lundi()), h = lireHist();
   const plusDur = l => l.find(x => x.dur) || l[0] || null, club = plusDur(clubsDu(auj)), hier = plusDur(clubsDu(decaler(auj, -1))), dem = plusDur(clubsDu(decaler(auj, 1)));
@@ -355,7 +355,7 @@ const virgule = v => v.toFixed(1).replace(".", L(",", "."));
 const moyenne = l => l.length ? l.reduce((a, b) => a + b, 0) / l.length : null;
 const effortX = x => x.ef ?? (x.rs ? x.rs * 3 : null);   // effort ressenti sur 10 (cardio), sinon le ressenti de fin de séance (1-3) ramené sur 10
 const carteStat = (titre, corps, pourquoi) => `<div class="carte stat-forme"><h2>${titre}</h2>${corps}<p class="sh-aide"><b>${L("Pourquoi ?", "Why?")}</b> ${pourquoi}</p></div>`;
-function blocsForme() {
+function blocsForme(rubrique=1) {
   const h = lireHist(), F = lireForme(), auj = jourCle(), out = [];
   // 1. batterie et sommeil des 14 derniers jours
   const js = Array.from({ length: 14 }, (_, k) => decaler(auj, k - 13)), pts = js.map((j, k) => [k, batterie(j, F, h), F[j]]).filter(p => p[2]);
@@ -368,22 +368,13 @@ function blocsForme() {
     out.push(carteStat(L("Sommeil et batterie · 14 jours", "Sleep and battery · 14 days"), svg + `<p class="fm-legende"><i class="fm-l-barre"></i>${L("heures de sommeil", "hours of sleep")} (${L("moyenne", "average")} ${virgule(hm)} h) <i class="fm-l-ligne"></i>${L("batterie", "battery")}</p>`,
       L("Le sommeil est le moment où les muscles se réparent et où l’énergie se recharge. Sous 7 h par nuit plusieurs jours de suite, la récupération ralentit et les séances paraissent plus dures.", "Sleep is when muscles repair and energy refills. Under 7 h a night for several days, recovery slows and workouts feel harder.")));
   } else out.push(carteStat(L("Sommeil et batterie", "Sleep and battery"), `<p>${L("Remplis le questionnaire du matin (carte 🔋 de l’accueil) pour voir ta courbe ici.", "Fill in the morning check-in (🔋 card on the home screen) to see your curve here.")}</p><button class="toggle" id="fmStatGo">${L("Remplir maintenant", "Fill it in now")}</button>`, L("Suivre son sommeil et son état chaque matin permet de repérer la fatigue avant qu’elle ne devienne une blessure.", "Tracking sleep and how you feel each morning spots fatigue before it turns into an injury.")));
-  // 2. charge aiguë / chronique
-  const ra = ratioCharge(auj, h);
-  if (ra !== null) {
-    const z = ra < .8 ? [L("En baisse", "Dropping"), L("Tu t’entraînes moins que d’habitude : la forme se perd doucement après 2 à 3 semaines.", "You’re training less than usual: fitness slowly fades after 2 to 3 weeks."), "#94A3B8"]
-      : ra <= 1.3 ? [L("Zone idéale", "Sweet spot"), L("Ta charge reste dans ce que ton corps encaisse : continue sur ce rythme.", "Your load stays within what your body can handle: keep this pace."), "#16A34A"]
-      : ra <= 1.5 ? [L("Attention", "Careful"), L("Semaine plus chargée que d’habitude : garde un jour de récupération.", "Heavier week than usual: keep a recovery day."), "#CA8A04"]
-      : [L("Surcharge", "Overload"), L("Beaucoup plus que d’habitude : c’est la situation où les blessures arrivent le plus. Lève le pied quelques jours.", "Far more than usual: this is when injuries happen most. Ease off for a few days."), "#DC2626"];
-    out.push(carteStat(L("Charge de la semaine / habitude", "This week’s load / usual"), `<div class="fm-jauge" style="--p:${Math.min(100, ra / 2 * 100)}%;--zc:${z[2]}"><i></i><span style="left:40%">0,8</span><span style="left:65%">1,3</span><span style="left:75%">1,5</span></div><p><b style="color:${z[2]}">${ra.toFixed(2).replace(".", L(",", "."))} · ${z[0]}</b> — ${z[1]}</p>`,
-      L("On compare la charge des 7 derniers jours (minutes × intensité) à ta moyenne des 4 dernières semaines. Le corps s’adapte à ce qu’il connaît : ce sont les hausses brutales, plus que la charge elle-même, qui fatiguent et blessent.", "We compare the last 7 days’ load (minutes × intensity) with your 4-week average. Your body adapts to what it knows: sudden jumps, more than the load itself, are what tire and injure.")));
-  }
   // 3. sommeil et ressenti en séance
   const paires = h.filter(x => F[x.j] && effortX(x) != null).map(x => [F[x.j].h, effortX(x)]), court = paires.filter(p => p[0] < 7).map(p => p[1]), bon = paires.filter(p => p[0] >= 7).map(p => p[1]);
   out.push(carteStat(L("Sommeil et effort ressenti", "Sleep and perceived effort"), court.length >= 3 && bon.length >= 3
     ? (d => `<div class="fm-duo"><div><b>${virgule(moyenne(court))}</b><small>${L("après une nuit de moins de 7 h", "after a night under 7 h")}</small></div><div><b>${virgule(moyenne(bon))}</b><small>${L("après 7 h ou plus", "after 7 h or more")}</small></div></div><p>${Math.abs(d) < .5 ? L("Ton sommeil change peu ton ressenti pour l’instant.", "Sleep barely changes how hard workouts feel for you so far.") : d > 0 ? L(`Après une nuit courte, tes séances te paraissent ${virgule(d)} point${d >= 2 ? "s" : ""} plus dures sur 10.`, `After a short night, your workouts feel ${d.toFixed(1)} point${d >= 2 ? "s" : ""} harder out of 10.`) : L("Étonnant : tes nuits courtes ne rendent pas tes séances plus dures. Regarde si ces jours-là tu choisis des séances plus faciles.", "Surprising: short nights don’t make your workouts feel harder. Check whether you pick easier sessions on those days.")}</p>`)(moyenne(court) - moyenne(bon))
     : `<p>${L(`Il faut au moins 3 séances notées après une nuit courte et 3 après une bonne nuit (pour l’instant : ${court.length} et ${bon.length}). Remplis le questionnaire le matin et note ton ressenti en fin de séance.`, `You need at least 3 rated workouts after a short night and 3 after a good one (so far: ${court.length} and ${bon.length}). Fill in the morning check-in and rate how it felt at the end of each workout.`)}</p>`,
     L("Le manque de sommeil augmente l’effort perçu pour un même travail : le cœur, les muscles et la motivation tournent moins bien. C’est souvent l’explication d’une « mauvaise séance ».", "Lack of sleep raises perceived effort for the same work: heart, muscles and motivation run less well. It often explains a “bad session”.")));
+  const forme=out.splice(0);
   // 4. muscles travaillés : 4 dernières semaines contre les 4 d'avant
   const comptes = (de, a) => { const o = {}; h.filter(x => x.j >= de && x.j <= a).forEach(x => (x.e || []).forEach(id => EXERCICES[id] && Object.entries(volMuscles(EXERCICES[id].muscles)).forEach(([g, v]) => o[g] = (o[g] || 0) + v))); return o; };
   const M = comptes(decaler(auj, -27), auj), Mp = comptes(decaler(auj, -55), decaler(auj, -28)), tri = Object.keys(VOL_NOMS).sort((a, b) => (M[b] || 0) - (M[a] || 0)), mx = Math.max(1, ...Object.values(M)), oublies = tri.filter(g => (M[g] || 0) < mx * .15);
@@ -394,6 +385,8 @@ function blocsForme() {
   const S = parSport(decaler(auj, -27), auj), Sp = parSport(decaler(auj, -55), decaler(auj, -28)), nomS = k => CATS[k] ? T(CATS[k].titre) : L(...(MODES_NOMS[k] || [k, k])), smx = Math.max(1, ...Object.values(S));
   if (Object.keys(S).length) out.push(carteStat(L("Temps par activité · 4 semaines", "Time per activity · 4 weeks"), `<ul class="fm-barres">${Object.keys(S).sort((a, b) => S[b] - S[a]).slice(0, 6).map(k => { const d = Sp[k] ? Math.round((S[k] - Sp[k]) / Sp[k] * 100) : null; return `<li><span>${nomS(k)}</span><i style="--p:${S[k] / smx * 100}%"></i><b class="${d > 0 ? "plus" : d < 0 ? "moins" : ""}">${Math.round(S[k])} min${d === null ? "" : " · " + (d > 0 ? "+" : "") + d + " %"}</b></li>`; }).join("")}</ul>`,
     L("Varier les activités répartit l’effort sur des muscles et des articulations différents ; se spécialiser fait progresser plus vite dans un sport. L’idéal : ton sport principal, plus du renfo et de la récup pour le protéger.", "Mixing activities spreads the load across different muscles and joints; specialising improves one sport faster. The ideal: your main sport, plus strength and recovery to protect it.")));
+  if (rubrique===4) return out.join("");
+  out.splice(0);
   // 6. régularité : jour et heure habituels
   const h56 = h.filter(x => x.j >= decaler(auj, -55));
   if (h56.length >= 4) {
@@ -402,7 +395,8 @@ function blocsForme() {
     out.push(carteStat(L("Tes habitudes · 8 semaines", "Your habits · 8 weeks"), `<div class="barres">${jr.map((n, k) => `<div class="${k === top ? "auj" : ""}"><b>${n || ""}</b><i style="--h:${n / Math.max(...jr) * 100}%;--k:${k}"></i>${JOURS()[k]}</div>`).join("")}</div><p>${L(`Ton jour fort : le ${JOURS_LONGS()[top]}${heure === null ? "" : `, vers ${heure} h`}. Active ${sem} semaine${sem > 1 ? "s" : ""} sur 8.`, `Your strongest day: ${JOURS_LONGS()[top]}${heure === null ? "" : `, around ${heure}:00`}. Active ${sem} week${sem > 1 ? "s" : ""} out of 8.`)}</p>`,
       L("Une habitude se construit sur un créneau fixe : même jour, même heure, la décision n’est plus à prendre. La régularité sur plusieurs semaines compte plus que l’intensité d’une seule séance.", "A habit is built on a fixed slot: same day, same time, there’s no decision left to make. Consistency over several weeks matters more than the intensity of any one session.")));
   }
-  return `<h2 class="sec">${L("Forme et statistiques", "Fitness and stats")}</h2>` + out.join("") + (Object.keys(F).length ? `<button class="lien-discret" id="fmEffacer">${L("Effacer mes réponses au questionnaire", "Delete my check-in answers")}</button>` : "");
+  if (rubrique===0) return out.join("");
+  return forme.join("") + (Object.keys(F).length ? `<button class="lien-discret" id="fmEffacer">${L("Effacer mes réponses au questionnaire", "Delete my check-in answers")}</button>` : "");
 }
 // boutons des statistiques, branchés après l'affichage de Mes progrès
 function brancherForme() {

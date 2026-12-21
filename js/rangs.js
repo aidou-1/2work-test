@@ -259,8 +259,29 @@ function coffreSvg(rar) {
 // ouverture d'un coffre : il tremble (plus la rareté est haute, plus longtemps), s'ouvre dans un éclair, puis montre son contenu
 function ouvrirCoffre({ rar, n, sur, apres }) {
   const R = RARETES[rar];
-  fete({ visuel: coffreSvg(rar), c: R[3], fort: rar >= 2, sur, titre: L(R[1], R[2]) + " !", texte: L(`+${n} ◆ ajoutés à ton solde de la boutique.`, `+${n} ◆ added to your shop balance.`), choc: 1100 + rar * 250, son: () => SON_RG.coffreRar(rar) });
+  fete({ visuel: coffreSvg(rar), c: R[3], fort: rar >= 2, sur, titre: L(R[1], R[2]) + " !", texte: L(`+${n} ◆ ajoutés à ton solde de la boutique.`, `+${n} ◆ added to your shop balance.`), choc: 1200, son: () => SON_RG.coffreRar(rar) });
   $("rgFete").classList.add("rg-coffre", "rar-" + R[0]); $("rgFete").style.setProperty("--attente", (1.1 + rar * .25) + "s");
+  const scene = $("rgFete"), ok = $("rgOk"), calme = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  scene.style.setProperty("--effet", (.8 + rar*.4)+"s");
+  scene.style.setProperty("--attente", "0s");
+  scene.setAttribute("aria-label",L("Coffre "+R[1],R[2]+" chest")+" +"+n+" ◆");
+  const ouvrir = document.createElement("button");
+  ouvrir.className="primary"; ouvrir.textContent=L("Ouvrir","Open");
+  ok.before(ouvrir); ok.hidden=true; ouvrir.focus();
+  const montrer = () => {
+    if (!ouvrir.isConnected) return;
+    scene.classList.add("choc"); ouvrir.remove(); ok.hidden=false; ok.focus();
+    const p=scene.querySelector("p"), fin=solde(), debut=performance.now();
+    const compter = t => {
+      const f=calme?1:Math.min(1,Math.max(0,(t-debut)/(800+rar*400)));
+      p.textContent="+"+n+" ◆ · "+L("Solde","Balance")+" "+(Math.max(0,fin-n)+Math.round(Math.min(n,fin)*f))+" ◆";
+      if (f<1 && scene.isConnected) requestAnimationFrame(compter);
+    };
+    requestAnimationFrame(compter);
+  };
+  ouvrir.onclick=montrer;
+  ouvrir.onkeydown=e=>{if(["Tab","Escape"].includes(e.key)){e.stopPropagation();e.preventDefault();if(e.key==="Escape") montrer();}};
+  setTimeout(montrer,calme?0:1200);
   if (apres) $("rgOk").addEventListener("click", () => setTimeout(apres, 340));
 }
 
@@ -271,7 +292,7 @@ function fete({ visuel, sur, titre, texte, c = "#F5B301", fort = false, son = ()
   document.body.insertAdjacentHTML("beforeend", `<div class="rg-fete${fort ? " fort" : ""}" id="rgFete" role="dialog" aria-modal="true" aria-label="${titre}" style="--c:${c}">
     <div class="rg-scene"><div class="rg-rayons" aria-hidden="true"></div><div class="rg-eclats" aria-hidden="true">${Array.from({ length: 28 }, (_, k) => `<i style="--a:${k * 360 / 28 + (k % 3) * 4}deg;--d:${110 + (k * 37) % 90}px;--k:${k % 7}"></i>`).join("")}</div>
       <div class="rg-visuel">${visuel}</div><small>${sur}</small><h2>${titre}</h2><p>${texte}</p><button class="primary" id="rgOk">${L("Continuer", "Continue")}</button></div><div class="rg-flash" aria-hidden="true"></div></div>`);
-  son(); setTimeout(() => $("rgFete") && $("rgFete").classList.add("choc"), calme ? 0 : choc);
+  son(); setTimeout(() => F.classList.add("choc"), calme ? 0 : choc);
   const avant = document.activeElement, F = $("rgFete");
   $("rgOk").focus({ preventScroll: true }); $("rgOk").onclick = () => { F.classList.add("sort"); setTimeout(() => { F.remove(); if (avant && avant.focus && document.contains(avant)) avant.focus({ preventScroll: true }); }, 320); };
   // Échap ferme ; Tab reste sur le seul bouton de la célébration
@@ -357,12 +378,12 @@ function carteIle(c, ouverts) {
 }
 
 /* --- Écran « Ligue et saison » (4 rayons) --- */
-let arVue = "ligue";
+let arVue = "accueil";
 const rayonsAr = () => [["ligue", L("Ligue", "League")], ["ile", L("Île", "Isle")], ["boss", L("Boss", "Boss")], ["missions", L("Quêtes", "Quests")], ["maitrise", L("Maîtrise", "Mastery")], ["vitrine", L("Vitrine", "Showcase")]];
 const lireOuverts = k => (lireJSON("passVu", {})[k] || []);
 const aOuvrir = c => Array.from({ length: Math.min(NB_ETAPES, c.etape) }, (_, i) => i + 1).filter(e => !lireOuverts(c.k).includes(e));
 function ouvrirArene(vue) {
-  if (vue) arVue = vue;
+  arVue = vue || "accueil";
   const E = etatJeu(), c = E.cur, I = c.I, [, , , c1, c2, c3] = LIGUES[ligueDe(c.idx)], M = I.M, prochain = SEUILS_PR[c.idx + 1], dans = prochain ? prochain - c.pr : 0, pctR = prochain ? Math.round((c.pr - SEUILS_PR[c.idx]) / (prochain - SEUILS_PR[c.idx]) * 100) : 100;
   const reste = aOuvrir(c).length, etP = Math.min(NB_ETAPES, c.etape), xpE = c.xp - etP * ETAPE_XP, pctE = c.etape >= NB_ETAPES ? Math.round((c.xp - NB_ETAPES * ETAPE_XP) % 300 / 3) : Math.round(xpE / ETAPE_XP * 100);
   const ban = imJeu("ligues", "banniere-" + LIGUES[ligueDe(c.idx)][0]), fondA = imJeu("fonds", "arene");
@@ -371,8 +392,36 @@ function ouvrirArene(vue) {
       <div class="ar-barre" role="progressbar" aria-label="${L("Vers le rang suivant", "Towards the next rank")}" aria-valuenow="${pctR}" aria-valuemin="0" aria-valuemax="100"><i style="width:${Math.max(4, pctR)}%"></i></div>
       <em>${prochain ? L(`${fmt(dans)} PR avant ${nomRang(c.idx + 1)}`, `${fmt(dans)} RP to ${nomRang(c.idx + 1)}`) : L("Sommet atteint : chaque 500 PR ajoute une étoile.", "Peak reached: every 500 RP adds a star.")}</em></div></div>
     <p class="ar-chrono">${icoRg("temps")} ${L(`Fin de la saison dans ${I.reste} jour${I.reste > 1 ? "s" : ""}`, `Season ends in ${I.reste} day${I.reste > 1 ? "s" : ""}`)} · ${new Date(I.fin + "T12:00").toLocaleDateString(L("fr-FR", "en-GB"), { day: "numeric", month: "long" })}</p>`;
-  const onglets = `<div class="ar-onglets" role="tablist">${rayonsAr().map(([k, t]) => `<button role="tab" data-arv="${k}" aria-selected="${arVue === k}" aria-controls="arVue" tabindex="${arVue === k || (k === "ile" && arVue === "fete") ? 0 : -1}">${icoRg(k)}<span>${t}</span>${k === "ile" && reste ? `<b class="ar-pastille-n">${reste}</b>` : k === "boss" && bossAVoir(c) ? `<b class="ar-pastille-n">!</b>` : ""}</button>`).join("")}</div>`;
+  const groupes = [["ile","boss","missions"],["ligue"],["vitrine","butin","maitrise"]];
+  const titres = [L("Saison","Season"),L("Ligue","League"),L("Récompenses","Rewards")];
+  const boutonAr = (k,t) => `<button data-arv="${k}" aria-pressed="${arVue===k}">${t}</button>`;
+  const groupe = groupes.find(g=>g.includes(arVue)) || [];
+  const onglets = arVue==="accueil" ? "" : `<nav class="ar-nav">${boutonAr("accueil",L("← Accueil de l’aventure","← Adventure home"))}
+    <div>${groupes.map((g,i)=>boutonAr(g===groupe?arVue:g[0],titres[i])).join("")}</div>
+    ${groupe.length>1 ? "<div>"+groupe.map(k=>boutonAr(k,rayonsAr().find(r=>r[0]===k)?.[1] || L("Coffres","Chests"))).join("")+"</div>" : ""}</nav>`;
+  const g = ennemi(c), jour = c.s.filter(x=>x.j===jourCle()).map(x=>xpSeance({...x,bx:0}));
+  const gain = (max,cap)=>Math.max(0,Math.min(50,max-jour.reduce((s,x)=>s+Math.min(x,cap),0)));
+  const prochainLot = etP<NB_ETAPES ? nomRecomp(c.k,recompense(c.k,etP+1)) : "15 ◆";
+  const seuil = etP<NB_ETAPES ? ETAPE_XP-xpE : 300-xpE%300;
+  const resume = `<div class="ar-bloc"><b>${prochainLot} · ${L("dans","in")} ${seuil} XP</b><small> · ≈ ${Math.ceil(seuil/50)} × 20 min</small><p>${L("Aujourd’hui, exemple de 20 min de sport sans bonus","Today, sample 20 min sport session without bonuses")} · +50 XP · +${gain(PR_JOUR,PR_SEANCE)} ${L("PR","RP")} · ${Math.min(g.pv-g.d,gain(DEGATS_JOUR,Infinity))} ${L("dégâts","damage")}</p></div>`;
+  const cartes = [
+    ["ile","🏝️",L("Ma saison","My season"),I.nom+" · "+etP+"/30 · "+nomEnnemi(M,g)+" "+(g.pv-g.d)+" "+L("PV","HP"),L("Tes séances te font avancer sur l’île et frappent le gardien de la semaine puis le boss.","Workouts advance your island journey and hit the weekly guardian, then the boss.")],
+    ["ligue","🏆",L("Ma ligue","My league"),nomRang(c.idx,c.pr)+(dans?" → "+nomRang(c.idx+1):""),L("Ta régularité te fait monter de Bronze à Légende.","Consistency takes you from Bronze to Legend.")],
+    ["butin","🎁",L("Mes récompenses","My rewards"),solde()+" ◆ · "+reste+L(" à ouvrir"," to open"),L("Les coffres donnent des ◆ pour la boutique de l’onglet Moi.","Chests give ◆ for the shop in Me.")]];
+  const aides = [
+    ["XP",L("20 min de sport × 2 + 10 = 50 XP. Ton niveau monte sans plafond quotidien et reste acquis.","20 min of sport × 2 + 10 = 50 XP. Your level rises without a daily cap and stays with you.")],
+    [L("XP de saison","Season XP"),L("50 XP + 50 pour un défi = une étape. Pas de plafond quotidien. Nouvelle île, nouveau départ à zéro.","50 XP + 50 for a challenge = one step. No daily cap. Each island starts at zero.")],
+    [L("Points de rang (PR)","Rank points (RP)"),L(`50 XP hors bonus maison donnent 50 PR, limités à ${PR_SEANCE} par séance et ${PR_JOUR} par jour de séances. Tu repars deux ligues plus bas, au minimum Bronze III. Le meilleur rang reste acquis.`,`50 XP excluding gym boosts give 50 RP, capped at ${PR_SEANCE} per workout and ${PR_JOUR} per day from workouts. Restart two leagues lower, at least Bronze III. Your best rank stays.`)],
+    [L("Points de vie (PV)","Health points (HP)"),L(`50 dégâts retirent 50 PV. Les séances infligent au plus ${DEGATS_JOUR} dégâts par jour. Chaque saison a ses ennemis.`,`50 damage removes 50 HP. Workout damage is capped at ${DEGATS_JOUR} per day. Each season has new enemies.`)],
+    ["◆",L("Un coffre rare ajoute 50 ◆ à dépenser dans Moi. Pas de plafond quotidien ni de remise à zéro.","A rare chest adds 50 ◆ to spend in Me. No daily cap or reset.")]];
+  const detailsAr = aides.map(([t,d],i)=>`<details><summary style="min-height:44px">ⓘ ${t}</summary><p>${d}</p></details>`).join("");
+  const aide = `<div class="ar-defile">${[L("⚡ Séance → XP, XP de saison, PR et dégâts. Défi réussi → bonus.","⚡ Workout → XP, season XP, RP and damage. Completed challenge → bonus."),L("🏝️ Île → étapes. Gardiens vaincus → boss affaibli.","🏝️ Island → steps. Defeated guardians → weaker boss."),L("🏆 PR → ligue. Étapes → coffres → ◆ → boutique.","🏆 RP → league. Steps → chests → ◆ → shop.")].map((t,i)=>`<p tabindex="0">${i+1}/3 · ${t}</p>`).join("")}</div>${detailsAr}<p>${L("Le repos ne te coûte aucun point.","Rest days cost no points.")}</p>`;
   const vues = {
+    accueil: () => `<div class="ar-nav">${infoFete().ouvert?boutonAr("fete",L("🎄 Village d’hiver","🎄 Winter village")):""}
+      ${cartes.map(([k,i,t,v,d])=>boutonAr(k,`<strong>${i} ${t} →</strong><br>${v}<br><small>${d}</small>`)).join("")}
+      <div>${boutonAr("missions",L("Quêtes","Quests"))}${boutonAr("maitrise",L("Maîtrise","Mastery"))}</div>
+      <button id="arInfo">${L("Comment ça marche ?","How does it work?")}</button></div>`,
+    butin: () => `<div class="ar-nav">${reste?boutonAr("ile",L("Voir les récompenses de l’île","See island rewards")+" · "+reste):L("Aucune étape en attente.","No pending steps.")}${boutonAr("boss",L("Coffres des gardiens et du boss","Guardian and boss chests"))}</div>`,
     ligue: () => `<div class="ar-bloc"><h3>${L("XP, ◆, PR : à quoi ça sert ?", "XP, ◆, RP: what are they for?")}</h3><ul class="ar-regles ar-cles">
         <li><b>XP</b><span>${L("Chaque séance en donne : 10, plus 1 par minute (2 par minute en séance de sport ou de salle, 3 en Tabata), plus le bonus de ton home gym. Tes XP font monter ton niveau, qui ne baisse jamais et débloque des articles.", "Every workout gives XP: 10, plus 1 per minute (2 per minute for sport or gym workouts, 3 for Tabata), plus your home gym bonus. XP raises your level, which never drops and unlocks items.")}</span></li>
         <li><b>◆</b><span>${L("Ta monnaie dans la boutique Moi : tes XP, plus les ◆ gagnés sur l’île (étapes, coffres, boss). Acheter ne fait jamais baisser ton niveau.", "Your currency in the Me shop: your XP, plus the ◆ earned on the isle (steps, chests, bosses). Buying never lowers your level.")}</span></li>
@@ -406,9 +455,17 @@ function ouvrirArene(vue) {
         <span>${Math.min(NB_ETAPES, s.etape)}/30 ${L("étapes", "steps")} · ${s.M.filter(x => x.ok).length}/6 missions · ${s.B.G.filter(g => g.ko).length}/6 ${L("gardiens", "guardians")}${s.B.F.ko ? " · " + L("boss vaincu", "boss defeated") : ""}</span></div><div class="ar-ilot-emb">${embleme(s.idx, "rg-xs")}<small>${nomRang(s.idx, s.pr)}</small></div></div>`; }).join("")}
         <div class="ar-ilot suivante"><div class="ar-ilot-txt"><small>${L("Prochaine île", "Next isle")} · ${L(`dans ${I.reste} jour${I.reste > 1 ? "s" : ""}`, `in ${I.reste} day${I.reste > 1 ? "s" : ""}`)}</small><b>${infoSaison(I.k + 1).nom}</b><span>${L("Nouveau décor, nouvelles missions, nouvelle tenue à gagner.", "New scenery, new missions, a new outfit to win.")}</span></div><div class="ar-ilot-emb">${icoRg("verrou")}</div></div></div>`
   };
-  outil(L("Ligue et saison", "League and season"), L("Monte de rang, explore l’île de la saison et gagne des récompenses pour ton personnage.", "Climb the ranks, explore the season’s isle and win rewards for your character."),
-    `<div class="arene${fondA ? " ar-fond" : ""}" style="--m1:${M[5]};--m2:${M[6]};--m3:${M[7]}${fondA ? `;--fond:url(${fondA})` : ""}">${tete}${onglets}<div class="ar-vue" id="arVue" role="tabpanel">${(vues[arVue] || vues.ligue)()}</div></div>`, () => ecran("menu"));
+  outil(L("Aventure", "Adventure"), L("Monte de rang, explore l’île de la saison et gagne des récompenses pour ton personnage.", "Climb the ranks, explore the season’s isle and win rewards for your character."),
+    `<div class="arene${fondA ? " ar-fond" : ""}" style="--m1:${M[5]};--m2:${M[6]};--m3:${M[7]}${fondA ? `;--fond:url(${fondA})` : ""}">${tete}${resume}<div class="ar-nav"><div>${["XP",L("Saison","Season"),L("PR","RP"),L("PV","HP"),"◆"].map((t,i)=>`<button data-compteur="${i}" aria-label="${aides[i][0]}">ⓘ ${t}</button>`).join("")}</div></div>${onglets}<div class="ar-vue" id="arVue" role="region">${(vues[arVue] || vues.ligue)()}</div></div>`, () => ecran("menu"));
   brancherArene(c);
+  $("oCorps").querySelectorAll("[data-compteur]").forEach(b=>b.onclick=()=>{
+    const [titre,texte]=aides[b.dataset.compteur];
+    ouvrirFeuilleInfo(titre,`<p>${texte}</p><p>${L("Une journée de repos ne te retire aucun point.","A rest day costs no points.")}</p>`);
+  });
+  if ($("arInfo")) {
+    $("arInfo").onclick = () => ouvrirFeuilleInfo(L("Mon aventure","My adventure"),aide);
+    if (!lire("aventureIntro2","")) { stocker("aventureIntro2","1"); $("arInfo").click(); }
+  }
   if (arVue === "boss") animerCombat(c);
   if (typeof brancherAventure === "function") brancherAventure();
   // la carte s'ouvre centrée sur ton personnage
@@ -416,7 +473,7 @@ function ouvrirArene(vue) {
 }
 function brancherArene(c) {
   const Z = $("oCorps");
-  Z.querySelectorAll("[data-arv]").forEach(b => b.onclick = () => { SON_RG.tap(); arVue = b.dataset.arv; ouvrirArene(); Z.querySelector(`.ar-onglets [data-arv="${arVue}"]`).focus(); });
+  Z.querySelectorAll("[data-arv]").forEach(b => b.onclick = () => { SON_RG.tap(); ouvrirArene(b.dataset.arv); Z.querySelector(`.ar-nav [data-arv="${arVue}"]`)?.focus(); });
   Z.querySelectorAll(".ar-onglets [data-arv]").forEach((b, i, T) => { b.onkeydown = e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); T[(i + d + T.length) % T.length].click(); } }; });
   if ($("arNiveau")) $("arNiveau").onclick = ouvrirNiveau;
   if ($("arBadges")) $("arBadges").onclick = ouvrirProgres;
@@ -510,7 +567,7 @@ function banniereSaison() {
 function carteLigue() {
   const c = etatJeu().cur;
   const ban = imJeu("ligues", "banniere-" + LIGUES[ligueDe(c.idx)][0]);
-  return `<button class="carte ar-resume${ban ? " ar-ban" : ""}" data-arene="ligue"${ban ? ` style="--ban:url(${ban})"` : ""}>${embleme(c.idx, "rg-m")}<span><small>${L("Saison", "Season")} ${c.I.k} · ${c.I.nom}</small><strong>${nomRang(c.idx, c.pr)}</strong><em>${fmt(c.pr)}${L(" PR", " RP")} · ${L("étape", "step")} ${Math.min(NB_ETAPES, c.etape)}/30 · ${c.M.filter(m => m.ok).length}/6 missions</em></span>›</button>`;
+  return `<button class="carte ar-resume${ban ? " ar-ban" : ""}" data-arene="accueil"${ban ? ` style="--ban:url(${ban})"` : ""}>${embleme(c.idx, "rg-m")}<span><small>${L("Saison", "Season")} ${c.I.k} · ${c.I.nom}</small><strong>${nomRang(c.idx, c.pr)}</strong><em>${fmt(c.pr)}${L(" PR", " RP")} · ${L("étape", "step")} ${Math.min(NB_ETAPES, c.etape)}/30 · ${c.M.filter(m => m.ok).length}/6 missions</em></span>›</button>`;
 }
 // bloc de fin de séance : PR gagnés, étapes franchies, missions réussies ; la montée de rang est fêtée après les confettis du niveau
 function blocLigue(av, h) {
