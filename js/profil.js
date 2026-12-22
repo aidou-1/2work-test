@@ -205,7 +205,7 @@ function exporterIcs() {
   envoyer(new Blob([ics], { type: "text/calendar" }), "2work-planning.ics", "text/calendar", L("Mon planning 2 WORK", "My 2 WORK plan")).then(r => {
     if (r !== "annule") $("plIcsAide").textContent = L("Ouvre le fichier pour ajouter tes séances à ton agenda. Si tu changes tes jours, refais l’export et supprime les anciens rendez-vous.", "Open the file to add your workouts to your calendar. If you change your days, export again and delete the old events."); });
 }
-// ▶ de la séance du jour : sans réponses de forme aujourd'hui, le questionnaire d'abord (passable), puis la séance recalculée
+// ▶︎ de la séance du jour : sans réponses de forme aujourd'hui, le questionnaire d'abord (passable), puis la séance recalculée
 // avec la batterie et les douleurs du jour, montrée avant de partir
 function lancerDuJour(x, D) {
   if (typeof questionnaire !== "function" || lireForme()[jourCle()]) return D.go();
@@ -526,7 +526,7 @@ async function telechargerVideos(maj) {
 /* ============ SAUVEGARDE ET RESTAURATION ============
    Fichier JSON avec toutes les données de l'appli (et seulement elles). Avant une restauration, les données actuelles sont copiées
    dans « sauvegardeAvantRestauration », et « Annuler la dernière restauration » (Réglages → Mes données) les remet. */
-const CLE_APPLI = /^(objectifs|exVus|epingles|forme|verre|mouvement|style|minuteur|tests|corps|cardioSupport|combat|minuteurs|boutique|progPerso|duel|avisDonnes|rappelNotif|avatar|charges|coach|defiSerie|duree\w*|favoris|historique|langue|langueVoix|muscleVu|musclesLus|niveauRenfo|nomVoix|planning|profil|recapVu|recupTabata|repriseAccord|repsTabata|theme|trophees|veille|voix|repos\w*|series\w*|cycles\w*|ouvrirReglages|sauvegardeDate|bienvenue2?|santeSync|banniere\w*|guideVu|bilanVu|boxe|clubJournal|activites|suiviPrevu|suiviDebut|validPlusTard|quickPrefs|semaine1|s1Off|statsAccord|statsInstall|sonsUI|vibrations|volumeSons|forceVib|conseils|musique|ajustSeances|parrainage|rangVu|saisonVue|passVu|saisonsFinies|bossVu|feteVu)$|^(prog_|reprise_|routine_|minutes_|sp_)/;   // sp_ : réglages des écrans de sport (jours, dates, objectifs…)
+const CLE_APPLI = /^(objectifs|exVus|epingles|forme|verre|mouvement|style|minuteur|tests|corps|cardioSupport|combat|minuteurs|boutique|progPerso|duel|avisDonnes|rappelNotif|avatar|charges|coach|defiSerie|duree\w*|favoris|historique|langue|langueVoix|muscleVu|musclesLus|niveauRenfo|nomVoix|planning|profil|recapVu|recupTabata|repriseAccord|repsTabata|theme|trophees|veille|voix|repos\w*|series\w*|cycles\w*|ouvrirReglages|sauvegardeDate|bienvenue2?|santeSync|banniere\w*|guideVu|bilanVu|boxe|clubJournal|activites|suiviPrevu|suiviDebut|validPlusTard|quickPrefs|semaine1|s1Off|statsAccord|statsInstall|sonsUI|vibrations|volumeSons|forceVib|conseils|musique|musiqueCardio|aventureIntro2|ajustSeances|parrainage|rangVu|saisonVue|passVu|saisonsFinies|bossVu|feteVu)$|^(prog_|reprise_|routine_|minutes_|sp_)/;   // sp_ : réglages des écrans de sport (jours, dates, objectifs…)
 function donneesAppli() { const d = {}; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (CLE_APPLI.test(k)) d[k] = localStorage.getItem(k); } } catch (e) {} return d; }
 async function sauvegarder() {
   const j = jourCle(), f = JSON.stringify({ app: "2WORK", version: 1, date: new Date().toISOString(), donnees: donneesAppli() });
@@ -540,7 +540,7 @@ function choisirRestauration() {
 }
 function verifierRestauration(txt, enLigne) {   // enLigne : copie venue de la sauvegarde en ligne (la copie automatique reprend après « Restaurer »)
   let s; try { s = JSON.parse(txt); } catch (e) { s = null; }
-  if (!s || s.app !== "2WORK" || typeof s.donnees !== "object") return renduDonnees(L("⚠️ Ce fichier n’est pas une sauvegarde 2 WORK.", "⚠️ This file is not a 2 WORK backup."));
+  if (!s || s.app !== "2WORK" || !s.donnees || typeof s.donnees !== "object") return renduDonnees(L("⚠️ Ce fichier n’est pas une sauvegarde 2 WORK.", "⚠️ This file is not a 2 WORK backup."));
   const D = Object.fromEntries(Object.entries(s.donnees).filter(([k, v]) => CLE_APPLI.test(k) && typeof v === "string").map(([k, v]) => [k, propre(v)]));
   let nb = 0; try { nb = JSON.parse(D.historique || "[]").length; } catch (e) {}
   ouvrirFeuilleInfo(L("Restaurer cette sauvegarde ?", "Restore this backup?"), `<p>${L(`Sauvegarde du ${new Date(s.date).toLocaleDateString("fr-FR")} : ${nb} séance${nb > 1 ? "s" : ""}, profil, trophées et réglages.`, `Backup from ${new Date(s.date).toLocaleDateString("en-GB")}: ${nb} workout${nb > 1 ? "s" : ""}, profile, trophies and settings.`)}</p>

@@ -265,7 +265,7 @@ function ouvrirCorps() {
     `<div class="carnet"><h3>${L("Nouvelle mesure", "New entry")}</h3><p>${L("Remplis seulement ce que tu veux suivre.", "Fill in only what you want to track.")}</p>
       <div class="champ-duo">${MESURES.map(([k, f, e, u]) => `<label class="champ"><span>${L(f, e)} (${u})</span><input type="number" inputmode="decimal" step="0.1" data-mes="${k}" placeholder="${der[k] || "—"}"></label>`).join("")}</div>
       <button class="primary" id="coOk">${L("Enregistrer la mesure du jour", "Save today’s entry")}</button><p class="pf-ok" id="coEtat"></p></div>
-     ${pds.length ? `<div class="carnet"><h3>${L("Poids", "Weight")}</h3>${courbe(pds.map(x => x.poids), "#DB2777")}<p class="sh-ok">${p1.poids} kg (${dateCourte(p1.j)})${pds.length > 1 ? " · " + (p1.poids - p0.poids >= 0 ? "+" : "") + (p1.poids - p0.poids).toFixed(1) + " kg " + L("depuis le", "since") + " " + dateCourte(p0.j) : ""}</p></div>` : ""}
+     ${pds.length ? `<div class="carnet"><h3>${L("Poids", "Weight")}</h3>${courbe(pds.map(x => x.poids), "#DB2777")}<p class="sh-ok">${p1.poids} kg (${dateCourte(p1.j)})${pds.length > 1 ? " · " + (p1.poids - p0.poids >= 0 ? "+" : "") + virgule(p1.poids - p0.poids) + " kg " + L("depuis le", "since") + " " + dateCourte(p0.j) : ""}</p></div>` : ""}
      ${C.length ? `<div class="carnet"><h3>${L("Historique", "History")}</h3><table class="params"><tr><th></th>${MESURES.map(m => `<th>${L(m[1], m[2]).split(" ").pop()}</th>`).join("")}<th></th></tr>${C.slice(-12).reverse().map(x => `<tr><td>${dateCourte(x.j)}</td>${MESURES.map(m => `<td>${x[m[0]] ?? "·"}</td>`).join("")}<td><button class="suppr" data-del="${x.j}" aria-label="${L("Supprimer", "Delete")}">×</button></td></tr>`).join("")}</table></div>` : ""}`);
   setTimeout(() => {
     $("coOk").onclick = () => { const e = { j: jourCle() }; $("oCorps").querySelectorAll("[data-mes]").forEach(i => { const v = parseFloat(i.value); if (v > 0 && v < 400) e[i.dataset.mes] = Math.round(v * 10) / 10; });
@@ -294,7 +294,7 @@ function ouvrirCalculs() {
     const al = () => { const km = parseFloat($("alKm").value), m = $("alT").value.trim().split(/[:h' ]+/).filter(Boolean).map(Number), t = m.length === 3 ? m[0] * 3600 + m[1] * 60 + m[2] : m.length === 2 ? m[0] * 60 + m[1] : m[0] * 60;
       if (!(km > 0) || !(t > 0) || m.some(isNaN)) { $("alRes").innerHTML = ""; return; }
       const allure = s => mmss(Math.round(s)) + " /km", duree = s => s >= 3600 ? Math.floor(s / 3600) + " h " + String(Math.floor(s % 3600 / 60)).padStart(2, "0") : mmss(Math.round(s)), prev = d => t * Math.pow(d / km, 1.06), a10 = prev(10) / 10, age = lireProfil().age, z = age ? zonesFc(age)[1] : null, fc = i => z ? ` · ${z[i][0]}–${z[i][1]} bpm` : "";
-      $("alRes").innerHTML = `<p class="sh-ok">${L("Allure", "Pace")} : <b>${allure(t / km)}</b> · ${(km / t * 3600).toFixed(1)} km/h</p>
+      $("alRes").innerHTML = `<p class="sh-ok">${L("Allure", "Pace")} : <b>${allure(t / km)}</b> · ${virgule(km / t * 3600)} km/h</p>
         <table class="params"><tr><th>${L("Prévision", "Prediction")}</th><th>${L("Temps", "Time")}</th><th>${L("Allure", "Pace")}</th></tr>${[[5, "5 km"], [10, "10 km"], [21.0975, L("Semi", "Half")], [42.195, "Marathon"]].map(([d, n]) => `<tr><td>${n}</td><td>${duree(prev(d))}</td><td>${allure(prev(d) / d)}</td></tr>`).join("")}</table>
         <table class="params"><tr><th>${L("Séance", "Session")}</th><th>${L("Allure repère", "Guide pace")}</th></tr>
           <tr><td>${L("Footing facile", "Easy run")}</td><td>${allure(a10 + 60)} – ${allure(a10 + 90)}${fc(1)}</td></tr><tr><td>${L("Seuil", "Threshold")}</td><td>${allure(prev(21.0975) / 21.0975)}${fc(3)}</td></tr><tr><td>${L("Fractionné", "Intervals")}</td><td>${allure(prev(5) / 5 - 5)}${fc(4)}</td></tr></table>
@@ -338,12 +338,14 @@ const msgRappel = () => { const n = lireProfil().nom, s = series(lireHist()).cur
 const msgSoir = (v, s) => [L(`⚡ La vitalité de ton avatar est à ${v} %`, `⚡ Your avatar’s vitality is at ${v}%`), L("5 minutes suffisent pour la faire remonter" + (s > 0 ? ` et sauver ta série de ${s} jour${s > 1 ? "s" : ""}` : "") + ". On y va ?", "Just 5 minutes is enough to raise it" + (s > 0 ? ` and save your ${s}-day streak` : "") + ". Shall we?")];
 async function majRappelSW() {   // copie pour le service worker (il n'a pas accès au stockage de la page)
   try { const P = lirePlanning(), c = await caches.open("2work-etat"), s = series(lireHist()).cur;
-    await c.put("rappel.json", new Response(JSON.stringify({ actif: rappelActif(), heure: P && P.heure || "18:00", jours: Object.fromEntries(semaine(1).map(x => [x.j, x.s.t])), fait: lireHist().some(h => h.j === jourCle()) ? jourCle() : "",
+    await c.put("rappel.json", new Response(JSON.stringify({ actif: rappelActif(), heure: P && P.heure || "18:00", jours: Object.fromEntries(semaine(1).map(x => [x.j, x.s.t])), fait: bougeAuj() ? jourCle() : "",
       envoye: lire("rappelEnvoye") || "", titre: msgRappel(), envoyeSoir: lire("rappelSoir") || "", hist: lireHist().slice(-40).map(x => [x.j, x.s]), soir: msgSoir("{v}", 0) })));
   } catch (e) {}
 }
+// séance dans l'appli, ou activité notée hors appli (club, sortie…) : pas de rappel ce jour-là
+const bougeAuj = () => [...lireHist(), ...lireActs()].some(x => x.j === jourCle());
 async function verifierRappel() {
-  if (!rappelActif() || lireHist().some(h => h.j === jourCle())) return;
+  if (!rappelActif() || bougeAuj()) return;
   const P = lirePlanning(), x = semaine().find(s => s.j === jourSemaine()), d = new Date(), hm = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"), s = series(lireHist()).cur;
   const envoyer = async (cle, titre, body, data) => { try { const r = await navigator.serviceWorker.getRegistration(); if (!r) return; await r.showNotification(titre, { body, icon: "icons/icon-192.png", badge: "icons/icon-192.png", tag: "2work-" + cle + "-" + jourCle(), data }); stocker(cle, jourCle()); majRappelSW(); } catch (e) {} };
   if (P && x && hm >= (P.heure || "18:00") && lire("rappelEnvoye") !== jourCle()) envoyer("rappelEnvoye", msgRappel(), x.s.t + " · " + x.s.s, "./?go=semaine");

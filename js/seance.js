@@ -1353,7 +1353,8 @@ function defiDuJour(d) {
   ROUTINES.defi = { type: "seance", defi: true, fixe: true, titre, titreFr: "Défi du jour · " + tFr, detail: EN ? dEn : dFr, couleur: "#F59E0B", duree, repos: rep, exercices: ok };
   CONSEILLES.defi = ok;
 }
-const lireJSON = (k, def) => { try { return JSON.parse(localStorage.getItem(k)) || def; } catch (e) { return def; } };
+// une donnée d'une autre forme que prévu (sauvegarde abîmée) est ignorée au lieu de bloquer l'ouverture de l'appli
+const lireJSON = (k, def) => { try { const v = JSON.parse(localStorage.getItem(k)); return !v || def && typeof def === "object" && (typeof v !== "object" || Array.isArray(v) !== Array.isArray(def)) ? def : v; } catch (e) { return def; } };
 function majEtoile() {
   const fait = lireJSON("defiSerie", {}).jour === jourCle();
   $("defiBtn").classList.toggle("fait", fait); $("defiFait").classList.toggle("hidden", !fait);

@@ -4,7 +4,7 @@
    La vitesse du dernier palier tenu en entier donne une estimation de la vitesse maximale aérobie (VMA), gardée dans « tests » (id « navette »). */
 const vNav = p => 8 + p * .5;
 const derniereVma = () => { const l = lireTests().filter(x => x.id === "navette"); return l.length ? l[l.length - 1].v : 0; };
-const alluresVma = (v = derniereVma()) => v ? L(`Tes allures d’après ton test (VMA ${v} km/h) : facile vers ${(v * .6).toFixed(1)} km/h, soutenu vers ${(v * .92).toFixed(1)} km/h, sprint au-dessus de ${(v * 1.1).toFixed(1)} km/h.`, `Your paces from your test (top aerobic speed ${v} km/h): easy around ${(v * .6).toFixed(1)} km/h, hard around ${(v * .92).toFixed(1)} km/h, sprint above ${(v * 1.1).toFixed(1)} km/h.`) : "";
+const alluresVma = (v = derniereVma()) => v ? L(`Tes allures d’après ton test (VMA ${v} km/h) : facile vers ${virgule(v * .6)} km/h, soutenu vers ${virgule(v * .92)} km/h, sprint au-dessus de ${virgule(v * 1.1)} km/h.`, `Your paces from your test (top aerobic speed ${v} km/h): easy around ${virgule(v * .6)} km/h, hard around ${virgule(v * .92)} km/h, sprint above ${virgule(v * 1.1)} km/h.`) : "";
 function ouvrirNavette() {
   clearInterval(tMin); mnPause(); let t0 = 0, pal = 0, nav = -1;
   outil(L("Test navette", "Shuttle test"), L("Estime ta vitesse maximale aérobie (VMA) : elle sert ensuite à régler l’allure de tes séances cardio.", "Estimates your top aerobic speed: it is then used to set the pace of your cardio sessions."),
@@ -22,7 +22,7 @@ function ouvrirNavette() {
   const tic = () => {
     const e = (Date.now() - t0) / 1000, p = Math.floor(e / 60) + 1, n = Math.floor((e % 60) / (72 / vNav(p)));
     $("nvTemps").textContent = mmss(e); $("nvLab").textContent = L("Palier", "Stage") + " " + p + " · " + String(vNav(p)).replace(".", L(",", ".")) + " km/h";
-    $("nvInfo").textContent = L("Une longueur toutes les ", "One length every ") + (72 / vNav(p)).toFixed(1) + " s";
+    $("nvInfo").textContent = L("Une longueur toutes les ", "One length every ") + virgule(72 / vNav(p)) + " s";
     if (p !== pal) { pal = p; nav = 0; sons.change(); if (p > 1) parler(L("Palier ", "Stage ") + p); if (p > 21) fin(); }
     else if (n !== nav) { nav = n; sons.alerte(); }
   };

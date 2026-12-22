@@ -191,7 +191,7 @@ function suiviStats(activite=false) {
       <p class="sh-aide"><b>${L("Pourquoi ?", "Why?")}</b> ${L("Dans l’appli, minutes × 3 en Tabata, × 2 en sport ou salle, × 1 sinon. Club et activités hors appli : minutes × effort / 4. Ce sont les hausses brutales (au-delà de × 1,3 à 1,5) qui exposent le plus aux blessures.", "App minutes × 3 for Tabata, × 2 for sport or gym, × 1 otherwise. Clubs and outside activities use minutes × effort / 4. Sudden jumps (beyond × 1.3 to 1.5) are what expose you most to injury.")}</p></div>
     <div class="carte stat-forme"><h2>${L("Charge · 4 semaines", "Load · 4 weeks")}</h2>${colonnes(sem, mS, [L("S-3", "W-3"), L("S-2", "W-2"), L("S-1", "W-1"), L("Cette sem.", "This wk")])}
       <p class="sh-aide">${L("Chaque colonne = 7 jours glissants. Monte de semaine en semaine sans dépasser +10 à 20 %, avec une semaine plus légère toutes les 3 à 4 semaines.", "Each bar = 7 rolling days. Build week by week by no more than +10 to 20%, with a lighter week every 3 to 4 weeks.")}</p></div>
-    ${rep.length ? `<div class="carte stat-forme"><h2>${L("Répartition · 4 semaines", "Breakdown · 4 weeks")}</h2><ul class="fm-barres">${rep.slice(0, 8).map(([k, m]) => `<li><span>${k}</span><i style="--p:${m / mR * 100}%"></i><b>${Math.round(m / totR * 100)} %</b></li>`).join("")}</ul><p class="sh-aide">${Math.round(totR / 60 * 10) / 10} h ${L("au total", "in total")}</p></div>` : ""}
+    ${rep.length ? `<div class="carte stat-forme"><h2>${L("Répartition · 4 semaines", "Breakdown · 4 weeks")}</h2><ul class="fm-barres">${rep.slice(0, 8).map(([k, m]) => `<li><span>${k}</span><i style="--p:${m / mR * 100}%"></i><b>${Math.round(m / totR * 100)} %</b></li>`).join("")}</ul><p class="sh-aide">${virgule(totR / 60)} h ${L("au total", "in total")}</p></div>` : ""}
     <h2 class="sec">${L("Activités notées · 30 jours", "Logged activities · 30 days")}</h2>
     ${liste.length ? `<ul class="list sv-liste">${liste.map(a => `<li><button class="jr-opt" data-act="${echap(a.id)}"><span><b>${echap(a.t || nomAct(a))}${a.src === "club" ? " (club)" : ""}</b><small>${dateSv(a.j)}${a.min ? " · " + a.min + " min" : ""}${a.km ? " · " + String(a.km).replace(".", w) + " km" : ""}${a.ef ? " · " + L("effort", "effort") + " " + a.ef + "/10" : ""}${a.pl ? " · " + ["😖", "🙁", "😐", "🙂", "🤩"][a.pl - 1] : ""}${a.dl ? " · 🩹" : ""}</small></span><i aria-hidden="true">›</i></button></li>`).join("")}</ul>` : `<p class="vide">${L("Rien pour l’instant.", "Nothing yet.")}</p>`}
     <button class="primary" id="svAjout">+ ${L("Ajouter une activité faite sans l’appli", "Add an activity done without the app")}</button>`;
@@ -245,8 +245,8 @@ const INFO_ST = {
     "Your minutes per activity over 4 weeks: 2 WORK workouts, clubs and outside activities.", "Shows where your training time goes.", "If one sport takes almost everything, add strength and mobility work to balance your body."],
   charges: ["Pour chaque exercice de salle noté, ta force maximale estimée (formule d’Epley : charge × (1 + répétitions ÷ 30)) et la charge de ta dernière série, séance après séance.", "Une courbe qui monte : tu deviens plus fort. Elle peut baisser un peu un jour de fatigue : regarde la tendance sur plusieurs séances.", "Touche un exercice pour voir sa courbe. Ajoute 2,5 à 5 % de charge quand toutes tes séries passent avec 1 à 2 répétitions en réserve.",
     "For each gym exercise you log, your estimated max strength (Epley formula: load × (1 + reps ÷ 30)) and the load of your last set, workout after workout.", "A rising line: you are getting stronger. It can dip a little on a tired day: look at the trend over several workouts.", "Tap an exercise to see its curve. Add 2.5–5% load when all your sets go with 1–2 reps in reserve."],
-  charge8: ["La charge de tes séances dans l’appli seulement, par semaine du lundi au dimanche, sur 8 semaines.", "Sert à voir ta progression dans l’appli. La charge totale, clubs et activités hors appli compris, est plus haut.", "Une progression en marches d’escalier, avec une semaine plus basse de temps en temps, est la bonne forme.",
-    "The load of your app workouts only, per week from Monday to Sunday, over 8 weeks.", "Shows your progress in the app. The total load, clubs and outside activities included, is above.", "A staircase shape, with a lower week now and then, is the right pattern."],
+  charge8: ["Ta charge totale (appli, clubs et activités hors appli), par semaine du lundi au dimanche, sur 8 semaines.", "Sert à voir ta tendance sur deux mois. La semaine en cours est plus basse tant qu’elle n’est pas finie.", "Une progression en marches d’escalier, avec une semaine plus basse de temps en temps, est la bonne forme.",
+    "Your total load (app, clubs and outside activities), per week from Monday to Sunday, over 8 weeks.", "Shows your two-month trend. The current week looks lower until it is over.", "A staircase shape, with a lower week now and then, is the right pattern."],
   records: ["Tes meilleures marques : séance la plus longue, meilleure semaine, meilleure série, fréquence cardiaque maximale, meilleure vitesse estimée au test navette.", "Un record ne se compare qu’au même test fait dans les mêmes conditions.", "Refais tes tests de forme une fois par mois, à la même heure et au même endroit.",
     "Your best marks: longest workout, best week, best streak, max heart rate, best estimated speed in the shuttle test.", "A record only compares with the same test done in the same conditions.", "Redo your fitness tests once a month, at the same time and place."],
   maitrise: ["Les XP gagnés dans chaque sport. Ils montent ton niveau de maîtrise : titre « Spécialiste » au niveau 10, « Maître » au niveau 20.", "Au plus 150 XP par sport et par jour : enchaîner les séances le même jour ne fait pas progresser plus vite.", "Varie tes sports pour progresser partout, ou concentre-toi sur ton sport principal avant une compétition.",
@@ -285,7 +285,6 @@ function ouvrirMesStats(i=0,retourStats=ouvrirMoi) {
     const u=recent(0),v=recent(7), su=u.reduce((t,x)=>t+x.s,0);
     contenu=carte("seances",L("Séances dans l’appli · 7 jours","App workouts · 7 days"),u.length,u.length+L(" séances terminées du "," workouts completed from ")+dCourte(decaler(j,-6))+L(" au "," to ")+dCourte(j)+L(" ; 7 jours d’avant : "," ; 7 days before: ")+v.length,u.length-v.length)
       +carte("minutes",L("Minutes · 7 jours","Minutes · 7 days"),minutes(u),Math.round(su)+" s ÷ 60 ≈ "+minutes(u)+" min"+L(" ; 7 jours d’avant : "," ; 7 days before: ")+minutes(v)+" min",minutes(u)-minutes(v))
-      +carte("serie",L("Série actuelle / record","Current / best streak"),s.cur+" / "+s.best,s.cur+L(" jours d’affilée aujourd’hui, record ",  " days in a row today, record ")+s.best+L(" jours"," days")+(s.joker?L(" (joker de la semaine déjà utilisé)"," (this week’s joker already used)"):""))
       +activiteStats()+suiviStats(true)+blocsForme(0);
   }
   if(i===1) {
@@ -318,6 +317,8 @@ function ouvrirMesStats(i=0,retourStats=ouvrirMoi) {
     el.appendChild(b);
   };
   const aide=(sel,cle,calcul)=>expGraph(z.querySelector(sel),cle,calcul);
+  // la grande carte de la série porte elle-même son ⓘ (elle remplaçait déjà une carte chiffrée identique)
+  aide(".hero-serie > span:last-of-type","serie",s.cur+L(" jours d’affilée aujourd’hui, record ",  " days in a row today, record ")+s.best+L(" jours"," days")+(s.joker?L(" (joker de la semaine déjà utilisé)"," (this week’s joker already used)"):""));
   const somme=(v,unite)=>v.join(" + ")+" = "+v.reduce((t,y)=>t+y,0)+(unite?" "+unite:"");
   const jours=(fin,n)=>Array.from({length:n},(_,k)=>decaler(fin,k+1-n));
   const minutesJour=d=>minutes(h.filter(x=>x.j===d));
@@ -325,8 +326,8 @@ function ouvrirMesStats(i=0,retourStats=ouvrirMoi) {
   if(i===0) {
     const sem=jours(decaler(lundiDe(),6),7).map(minutesJour), cal=jours(decaler(lundiDe(),6),126).filter(d=>minutesJour(d)), reg=z.querySelector(".stat-forme .fm-duo");
     aide(".carte:has(.barres) h2","semaine",L("Lundi → dimanche : ","Monday → Sunday: ")+somme(sem,"min"));
-    aide(".carte:has(.chaleur) h2","calendrier",cal.length?cal.length+L(" jours actifs sur 18 semaines ; derniers : "," active days over 18 weeks; latest: ")+cal.slice(-3).map(d=>d+" · "+minutesJour(d)+" min").join(", "):aucune);
-    z.querySelector(".chaleur")?.setAttribute("aria-label",cal.map(d=>d+" "+minutesJour(d)+" min").join(", ")||aucune);
+    aide(".carte:has(.chaleur) h2","calendrier",cal.length?cal.length+L(" jours actifs sur 18 semaines ; derniers : "," active days over 18 weeks; latest: ")+cal.slice(-3).map(d=>dCourte(d)+" · "+minutesJour(d)+" min").join(", "):aucune);
+    z.querySelector(".chaleur")?.setAttribute("aria-label",cal.map(d=>dCourte(d)+" "+minutesJour(d)+" min").join(", ")||aucune);
     z.querySelector(".barres")?.setAttribute("aria-label",sem.join(", ")+" min");
     expGraph([...z.querySelectorAll(".stat-forme h2")].find(e=>/Régularité|Consistency/.test(e.textContent)),"regularite",reg?reg.querySelector("small").textContent+" → "+reg.querySelector("b").textContent:L("Aucune séance prévue validée sur 4 semaines.","No planned session confirmed over 4 weeks."));
     aide(".stat-forme:has(.barres) h2","jours",h.filter(x=>x.j>=decaler(j,-55)).length+L(" séances en 8 semaines"," workouts in 8 weeks"));
@@ -345,8 +346,8 @@ function ouvrirMesStats(i=0,retourStats=ouvrirMoi) {
     z.querySelectorAll(".sv-col").forEach((g,k)=>expGraph(g.previousElementSibling,k?"charge4":"charge7",somme(k?sems:det,"")+regle));
     const mois=h.filter(x=>x.j>=decaler(j,-27));
     aide(".carte:has(.fm-barres) h2","repartition",L("Dans l’appli : ","In the app: ")+mois.length+L(" séances, "," workouts, ")+minutes(mois)+L(" min ; clubs et activités hors appli ajoutés à leurs minutes"," min; clubs and outside activities added at their minutes"));
-    const val=Array.from({length:8},(_,k)=>statsSemaine(decaler(lundiDe(),(k-7)*7),h).charge);
-    aide(".carte:has(.b8) h2","charge8",L("XP de chaque séance moins 10, additionnés par semaine : ","Each workout’s XP minus 10, summed per week: ")+val.join(", "));
+    const val=Array.from({length:8},(_,k)=>chargeSemaine(decaler(lundiDe(),(k-7)*7),h));
+    aide(".carte:has(.b8) h2","charge8",L("Appli : minutes × 1 à 3 selon le type ; clubs et activités : minutes × effort ÷ 4. Par semaine : ","App: minutes × 1 to 3 by type; clubs and activities: minutes × effort ÷ 4. Per week: ")+val.join(", "));
     z.querySelector(".b8")?.setAttribute("aria-label",val.join(", "));
   }
   if(i===3) {

@@ -34,6 +34,8 @@ function habitudeClub() {
 }
 // activités notées hors appli et séances prévues faites sans l'appli (js/suivi.js) comptées comme un club
 const chargeEntre = (h, de, a) => h.filter(x => x.j >= de && x.j <= a).reduce((t, x) => t + chargeX(x), 0) + clubsEntre(de, a).reduce((t, x) => t + Math.round(x.min * x.ef / 4), 0) + chargeActsEntre(de, a);
+// charge totale d'une semaine civile (appli, clubs, activités hors appli), jusqu'à aujourd'hui
+const chargeSemaine = (l, h = lireHist()) => chargeEntre(h, l, [decaler(l, 6), jourCle()].sort()[0]);
 // charge des 7 derniers jours rapportée à la moyenne hebdomadaire des 28 derniers jours (null sans 4 semaines d'historique : sinon la moyenne serait sous-estimée)
 function ratioCharge(j = jourCle(), h = lireHist()) {
   const aigue = chargeEntre(h, decaler(j, -6), j), chro = chargeEntre(h, decaler(j, -27), j) / 4;
@@ -180,7 +182,7 @@ function propositionsSp(sp) {
   const dursApp = h.filter(x => x.j >= a && x.j < auj && (x.k || "").startsWith(G.pre) && G.S[x.k.slice(G.pre.length)] && dur(x.k.slice(G.pre.length))).length, dursClub = clubsEntre(a, decaler(auj, -1)).filter(x => x.dur).length;
   // avec Ma semaine, la séance perso du jour peut venir d'un programme, de tes types ou de l'objectif : elle remplace alors la prépa du sport
   const W = modeComplet() ? semaineComplete().jours[d] : null, autre = W && W.perso && W.perso.src !== "sport:" + sp && !W.perso.s.passe ? W.perso.s : null;
-  const fait = h.some(x => x.j === auj && (x.k || "").startsWith(G.pre)), prevues = autre || !S ? [] : S.jours[d].l.filter(c => G.S[c]), techs = code(/^tech/), tech = techs[d % (techs.length || 1)];
+  const fait = h.some(x => x.j === auj && (x.k || "").startsWith(G.pre)), repos = W && lirePlan().jours.length > 0 && !W.perso && !club, prevues = autre || !S || repos ? [] : S.jours[d].l.filter(c => G.S[c]), techs = code(/^tech/), tech = techs[d % (techs.length || 1)];
   const recup = v < 35 || r.dl === 2 || (hier && hier.dur && v < 55) || dursApp + dursClub >= habitudeClub().seuilDurs, l = [];
   // c : code de séance du sport, ou repli (type de Ma semaine) quand le sport n'en a pas
   const ajout = (c, f, fr, en, repli) => { if (c && G.S[c] && !evite(c) && !l.some(o => o.c === c)) l.push({ c, t: L(...G.S[c].t), col: G.S[c].c, rpe: G.S[c].rpe + "/10", f, p: L(fr, en), go: () => lancerSp(sp, c, f < 1 ? f : undefined) });
@@ -196,6 +198,10 @@ function propositionsSp(sp) {
     etat = L("Jour de récupération", "Recovery day");
     rec(v < 35 ? "Batterie basse : on fait circuler le sang, sans fatigue." : "Ta semaine a déjà été dure : le corps reconstruit.", v < 35 ? "Low battery: get the blood flowing, no fatigue." : "Your week has already been hard: your body is rebuilding.");
     mob("Hanches, dos et épaules, sans douleur.", "Hips, back and shoulders, pain-free.");
+  } else if (repos) {   // même message que la carte du haut : pas de séance dure proposée un jour de repos de Ma semaine
+    etat = L("Repos prévu dans Ma semaine", "Rest planned in My week");
+    mob("Si tu veux bouger quand même : 10 min, sans forcer.", "If you still want to move: 10 min, no strain.");
+    rec("Fait circuler le sang sans créer de fatigue.", "Gets the blood flowing without adding fatigue.");
   } else {
     etat = prevues.length ? L("Séance prévue dans ton parcours", "Session planned in your plan") : L("Jour libre", "Free day");
     // séance dure prévue : entière au feu vert loin d'un club dur, allégée à côté d'un seul, remplacée entre deux clubs durs ou batterie sous 55 %
@@ -203,7 +209,7 @@ function propositionsSp(sp) {
     prevues.forEach(c => {
       if (dur(c) && (v < 55 || serre === 2 || (serre && v < 75))) return;
       const f = !dur(c) || (v >= 75 && !serre) ? 1 : serre ? .6 : .8;
-      ajout(c, f, f === 1 ? "Feu vert : la séance telle que prévue." : proche ? `Club ${proche.nom[0].toLowerCase()} ${proche === dem ? "demain" : "hier"} : volume réduit pour garder de la fraîcheur.` : "Batterie moyenne : volume réduit.", f === 1 ? "Green light: the session as planned." : proche ? `${proche.nom[1]} club ${proche === dem ? "tomorrow" : "yesterday"}: reduced volume to stay fresh.` : "Average battery: reduced volume.");
+      ajout(c, f, f === 1 ? "Feu vert : la séance telle que prévue." : proche ? `Club ${proche.nom[0].toLowerCase()} ${proche === dem ? "demain" : "hier"} : volume réduit pour garder de la fraîcheur.` : BN ? "Batterie moyenne : moins de séries, même intensité." : "Sans batterie du matin : volume réduit par prudence.", f === 1 ? "Green light: the session as planned." : proche ? `${proche.nom[1]} club ${proche === dem ? "tomorrow" : "yesterday"}: reduced volume to stay fresh.` : BN ? "Average battery: fewer sets, same intensity." : "No morning battery: reduced volume, to be safe.");
     });
     if (autre && !(autre.dur && (v < 55 || serre === 2 || (serre && v < 75)))) l.unshift({ t: autre.t, col: autre.c, rpe: "", f: 1, p: L("Ta séance perso prévue dans Ma semaine.", "Your own session planned in My week.") + " " + autre.s, go: autre.go });
     else if (autre) etat += " · " + L("séance perso remplacée : trop dure pour aujourd’hui", "own session swapped: too hard for today");
@@ -224,7 +230,7 @@ function majJour() {
   const sp = sportDuJour(); if (!sp) { Z.innerHTML = ""; return; }
   const O = propositionsSp(sp), auj = jourCle(), hierNote = clubsDu(decaler(auj, -1)).find(x => !x.note), cAuj = clubsDu(auj)[0], notable = cAuj ? [auj, cAuj.sp] : hierNote ? [decaler(auj, -1), hierNote.sp] : null;
   Z.innerHTML = `<strong>${ICO_SP[sp] || "🏟️"} ${L("Aujourd’hui", "Today")} · ${L(...SP[sp].nom)}</strong><small>${O.etat}${O.fait ? " · " + L("séance faite ✓", "workout done ✓") : ""} · ${L(`${O.durs} effort${O.durs > 1 ? "s" : ""} dur${O.durs > 1 ? "s" : ""} cette semaine`, `${O.durs} hard effort${O.durs > 1 ? "s" : ""} this week`)}${O.B ? "" : " · " + L("remplis ta batterie pour un conseil précis", "fill in your battery for precise advice")}</small>
-    ${O.l.map((o, k) => `<button class="jr-opt" style="--c:${o.col}" data-jk="${k}"><span><b>${o.t}</b><small>${o.p}${o.rpe ? " · " + L("effort", "effort") + " " + o.rpe : ""}${o.f < 1 ? " · " + L("volume allégé", "reduced volume") : ""}</small></span><i aria-hidden="true">▶</i></button>`).join("")}
+    ${O.l.map((o, k) => `<button class="jr-opt" style="--c:${o.col}" data-jk="${k}"><span><b>${o.t}</b><small>${o.p}${o.rpe ? " · " + L("effort", "effort") + " " + o.rpe : ""}${o.f < 1 && !/volume|séries|sets/.test(o.p) ? " · " + L("volume allégé", "reduced volume") : ""}</small></span><i aria-hidden="true">▶︎</i></button>`).join("")}
     ${notable ? `<button class="toggle" id="jrClub">${icoT("crayon", "#A78BFA")}${notable[0] === auj ? L("Noter ma séance de club", "Log my club session") : L("Noter mon club d’hier", "Log yesterday’s club")}</button>` : ""}`;
   Z.querySelectorAll("[data-jk]").forEach(b => b.onclick = () => O.l[+b.dataset.jk].go());
   if ($("jrClub")) $("jrClub").onclick = () => feuilleClub(notable[0], notable[1]);
@@ -391,8 +397,8 @@ function blocsForme(rubrique=1) {
   const h56 = h.filter(x => x.j >= decaler(auj, -55));
   if (h56.length >= 4) {
     const jr = Array(7).fill(0); h56.forEach(x => jr[(new Date(x.j + "T12:00").getDay() + 6) % 7]++);
-    const top = jr.indexOf(Math.max(...jr)), hrs = h56.filter(x => x.hr != null).map(x => x.hr), heure = hrs.length ? hrs.sort((a, b) => hrs.filter(v => v === b).length - hrs.filter(v => v === a).length)[0] : null, sem = new Set(h56.map(x => lundiDe(x.j))).size;
-    out.push(carteStat(L("Tes habitudes · 8 semaines", "Your habits · 8 weeks"), `<div class="barres">${jr.map((n, k) => `<div class="${k === top ? "auj" : ""}"><b>${n || ""}</b><i style="--h:${n / Math.max(...jr) * 100}%;--k:${k}"></i>${JOURS()[k]}</div>`).join("")}</div><p>${L(`Ton jour fort : le ${JOURS_LONGS()[top]}${heure === null ? "" : `, vers ${heure} h`}. Active ${sem} semaine${sem > 1 ? "s" : ""} sur 8.`, `Your strongest day: ${JOURS_LONGS()[top]}${heure === null ? "" : `, around ${heure}:00`}. Active ${sem} week${sem > 1 ? "s" : ""} out of 8.`)}</p>`,
+    const top = jr.indexOf(Math.max(...jr)), hrs = h56.filter(x => x.hr != null).map(x => x.hr), heure = hrs.length ? hrs.sort((a, b) => hrs.filter(v => v === b).length - hrs.filter(v => v === a).length)[0] : null, sem = new Set(h56.map(x => lundiDe(x.j))).size, nSem = lundiDe(decaler(auj, -55)) === decaler(lundiDe(auj), -49) ? 8 : 9;   // 56 jours touchent 9 semaines civiles, sauf le dimanche
+    out.push(carteStat(L("Tes habitudes · 8 semaines", "Your habits · 8 weeks"), `<div class="barres">${jr.map((n, k) => `<div class="${k === top ? "auj" : ""}"><b>${n || ""}</b><i style="--h:${n / Math.max(...jr) * 100}%;--k:${k}"></i>${JOURS()[k]}</div>`).join("")}</div><p>${L(`Ton jour fort : le ${JOURS_LONGS()[top]}${heure === null ? "" : `, vers ${heure} h`}. Active ${sem} semaine${sem > 1 ? "s" : ""} sur ${nSem}.`, `Your strongest day: ${JOURS_LONGS()[top]}${heure === null ? "" : `, around ${heure}:00`}. Active ${sem} week${sem > 1 ? "s" : ""} out of ${nSem}.`)}</p>`,
       L("Une habitude se construit sur un créneau fixe : même jour, même heure, la décision n’est plus à prendre. La régularité sur plusieurs semaines compte plus que l’intensité d’une seule séance.", "A habit is built on a fixed slot: same day, same time, there’s no decision left to make. Consistency over several weeks matters more than the intensity of any one session.")));
   }
   if (rubrique===0) return out.join("");
