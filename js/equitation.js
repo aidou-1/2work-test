@@ -49,7 +49,7 @@ for(const [code,fr,en,a,b,c] of [
   EQ_SEANCES[code]={t:[fr,en],c:EQ_C,var:3,max:12,core:code!=="dos",rpe:code==="dos"?"3–4":code==="endurance"?"4–7":"4–6",
     d:["À pied, sans cheval. Réduis l’amplitude si tu perds ta posture.","On foot without a horse. Reduce range if posture slips."],
     f(k,x) {
-      const v=x.v||0, niv=Math.max(0,["debutant","inter","confirme"].indexOf(x.P.niv)), adulte=(lireProfil().age ?? 18)>=18;
+      const v=x.v||0, niv=Math.max(0,["debutant","inter","confirme"].indexOf(x.P.niv)), adulte=(lireProfil().age ?? 0)>=18;
       // tenue de suspension : 45, 60 ou 90 s selon le niveau ; en complet confirmé (adulte, 35 min et plus), elle s'allonge de 30 s par séance
       // de suspension déjà faite au-delà de la 4e, de 3 à 6 min : la durée d'un parcours de cross
       const faites=lireHist().filter(e=>e.c==="equitation"&&/suspension|two-point/i.test(e.t||"")).length;
@@ -63,10 +63,10 @@ for(const [code,fr,en,a,b,c] of [
       const bloc=[fr,en,...EQ_SEANCES[code].d,k,40,items];
       if(code==="endurance") {
         // un vrai fond aérobie continu (le cavalier d'endurance court à côté de son cheval), puis pour le complet des intervalles comme au cross
-        const fond=({20:8,35:12,50:15})[x.dur]*(x.P.disc==="endurance"?1.5:1)*60, inter=x.P.disc==="complet" && x.dur===50 && niv>0;
+        const fond=({20:10,35:16,50:22})[x.dur]*(x.P.disc==="endurance"?1.5:1)*60, inter=x.P.disc==="complet" && x.dur===50 && niv>0;
         return [["Fond aérobie","Aerobic base",L("Course facile continue : tu dois pouvoir parler. Marche quelques pas si le souffle manque, puis repars.","Continuous easy run: you should be able to talk. Walk a few steps if short of breath, then go again."),"",1,0,[[niv?"eqCourse":"eqPas",fond,60,RPE_SP(4,L("allure de conversation","conversational pace")),duTxt(fond)]]],
           ...(inter?[["Intervalles de cross","Cross-country intervals",L("Effort soutenu comme sur un parcours de cross, récupération en marchant.","Steady hard effort like a cross-country course, walking recovery."),"",niv===2?6:4,60,[["eqCourse",90,0,RPE_SP(7,""),"1 min 30"],["eqPas",60,0,RPE_SP(3,""),"1 min"]]]]:[]),
-          ["Tenue du cavalier","Rider strength",...EQ_SEANCES[code].d,Math.max(1,Math.min(k,2)),40,items]];
+          ["Tenue du cavalier","Rider strength",...EQ_SEANCES[code].d,Math.max(1,k),40,items]];
       }
       if(code==="suspension") {
         bloc.complet=true;

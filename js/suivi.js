@@ -264,6 +264,8 @@ const INFO_ST = {
   diamants: ["Le total des ◆ gagnés : ton XP plus les ◆ trouvés sur l’île de la saison, avant tes achats.", "Ton solde actuel est ce total moins ce que tu as acheté.", "Dépense-les dans la boutique de l’onglet Moi : tenues, home gym, effets.",
     "The total ◆ earned: your XP plus the ◆ found on this season’s island, before your purchases.", "Your current balance is this total minus what you bought.", "Spend them in the shop in the Me tab: outfits, home gym, effects."]
 };
+// date lisible (16 déc.) plutôt que le format machine
+const dCourte = j => new Date(j + "T12:00").toLocaleDateString(L("fr-FR", "en-GB"), { day: "numeric", month: "short" });
 function ouvrirMesStats(i=0,retourStats=ouvrirMoi) {
   const titres=[L("Activité","Activity"),L("Forme","Fitness"),L("Charge","Load"),L("Progrès","Progress"),L("Sports","Sports"),L("Jeu","Game")];
   const h=lireHist(), j=jourCle(), f=lireForme(), J=Object.keys(f).filter(d=>d>=decaler(j,-13)&&d<=j).sort();
@@ -274,14 +276,14 @@ function ouvrirMesStats(i=0,retourStats=ouvrirMoi) {
   const fx = x => String(Math.round(x * 100) / 100).replace(".", L(",", "."));
   // carte chiffrée avec son ⓘ (texte de INFO_ST[cle]) ; delta : écart avec les 7 jours précédents (▲ ▼ =)
   function carte(cle, t, v, calcul, delta) {
-    const k = infos.push([t + " · " + v, cle, calcul]) - 1;
+    const k = infos.push([v === "—" ? t : t + " · " + v, cle, calcul]) - 1;
     return `<div class="carte stat-forme"><h2>${t} <button class="toggle contour" style="min-width:44px;min-height:44px" data-exp="${k}" aria-label="${t} · ${L("Explication","Explanation")}">ⓘ</button></h2><strong style="font-size:1.55rem">${v}</strong>
       ${delta==null?"":`<small style="color:${delta<0?"var(--rouge)":delta>0?"var(--feu-vert)":"var(--muted)"}"> ${delta<0?"▼":delta>0?"▲":"="} ${Math.abs(delta)} ${L("par rapport aux 7 jours précédents","vs previous 7 days")}</small>`}</div>`;
   }
   let contenu="";
   if(i===0) {
     const u=recent(0),v=recent(7), su=u.reduce((t,x)=>t+x.s,0);
-    contenu=carte("seances",L("Séances dans l’appli · 7 jours","App workouts · 7 days"),u.length,u.length+L(" séances terminées du "," workouts completed from ")+decaler(j,-6)+L(" au "," to ")+j+L(" ; 7 jours d’avant : "," ; 7 days before: ")+v.length,u.length-v.length)
+    contenu=carte("seances",L("Séances dans l’appli · 7 jours","App workouts · 7 days"),u.length,u.length+L(" séances terminées du "," workouts completed from ")+dCourte(decaler(j,-6))+L(" au "," to ")+dCourte(j)+L(" ; 7 jours d’avant : "," ; 7 days before: ")+v.length,u.length-v.length)
       +carte("minutes",L("Minutes · 7 jours","Minutes · 7 days"),minutes(u),Math.round(su)+" s ÷ 60 ≈ "+minutes(u)+" min"+L(" ; 7 jours d’avant : "," ; 7 days before: ")+minutes(v)+" min",minutes(u)-minutes(v))
       +carte("serie",L("Série actuelle / record","Current / best streak"),s.cur+" / "+s.best,s.cur+L(" jours d’affilée aujourd’hui, record ",  " days in a row today, record ")+s.best+L(" jours"," days")+(s.joker?L(" (joker de la semaine déjà utilisé)"," (this week’s joker already used)"):""))
       +activiteStats()+suiviStats(true)+blocsForme(0);
@@ -298,7 +300,7 @@ function ouvrirMesStats(i=0,retourStats=ouvrirMoi) {
   }
   if(i===4) {
     const m=maitrises()[0];
-    contenu=carte("maitrise",L("Maîtrise par sport","Sport mastery"),m?nomM(m.c)+" · "+m.xp+" XP":"—",m?m.n+L(" séances de "," workouts of ")+nomM(m.c)+" → "+m.xp+L(" XP (150 au plus par jour) → niveau "," XP (150 max a day) → level ")+m.niv.n:L("Termine une séance de sport pour commencer ta maîtrise.","Complete a sport workout to start your mastery."))+vueMaitrise()+blocsForme(4);
+    contenu=carte("maitrise",L("Maîtrise par sport","Sport mastery"),m?nomM(m.c)+" · "+m.xp+" XP":"—",m?m.n+L(" séances de "," workouts of ")+nomM(m.c)+" → "+m.xp+L(" XP (150 au plus par jour) → niveau "," XP (150 max a day) → level ")+m.niv:L("Termine une séance de sport pour commencer ta maîtrise.","Complete a sport workout to start your mastery."))+vueMaitrise()+blocsForme(4);
   }
   if(i===5) contenu=carte("niveau",L("Niveau","Level"),n.n+" · "+n.xp+" XP",L("Niveau ","Level ")+n.n+L(" atteint à 75 × "," reached at 75 × ")+n.n+" × "+(n.n-1)+" = "+seuilXp(n.n)+" XP ; "+L("niveau ","level ")+(n.n+1)+L(" à "," at ")+seuilXp(n.n+1)+" XP")
     +carte("rang",L("Rang de saison","Season rank"),nomRang(c.idx,c.pr),c.base+L(" PR de départ + "," starting RP + ")+c.gain+L(" PR gagnés cette saison = "," RP earned this season = ")+c.pr+" PR")

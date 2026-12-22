@@ -40,7 +40,7 @@ AUDIT = r'''(sp) => {
       if (autreSport(id)) dit("exercice d’un autre sport ou cardio générique", k + " " + id);
       if (v < n || (v >= 3 && !(m && a))) dit("progression", k + " " + id);
       m ||= phases.some(e => e[0].includes(id));
-      a ||= m && (phases.some(e => e[1].includes(id)) || seance && q.bn === L(...PHASES_ECH[1].slice(0, 2)));
+      a ||= m && (phases.some(e => e[1].includes(id)) || seance && (q.bn === L(...PHASES_ECH[1].slice(0, 2)) || /^activ/i.test(q.bn || '')));
       n = v;
     }
   }
@@ -50,7 +50,9 @@ AUDIT = r'''(sp) => {
     spGarder(sp, { ...spPref(sp), ...(disc && { disc }), dur, mat });
     for (const code of Object.keys(G.S)) { const S = G.S[code], ens = [];
       const nv = spSeance(sp, code).nv || 1; for (let v = 0; v < nv; v++) { const s = spSeance(sp, code, { v }), k = `${disc ? disc + ' ' : ''}${code}${nv > 1 ? ' ' + 'ABC'[v] : ''} ${dur} min ${mat.length ? 'matériel' : 'sans matériel'}`;
-        verifierEch(s.plan.filter(q => [1, 2].some(p => q.bn === L(...PHASES_ECH[p].slice(0, 2)))), k, s.plan.some(q => /^(Mobilité|Mobility)$/.test(q.bn)));
+        const g = s.plan.findIndex(q => q.bn === L(...PHASES_ECH[2].slice(0, 2)));
+        // une activation propre à la séance compte si elle vient juste avant la préparation du geste
+        verifierEch(s.plan.filter((q, i) => g > 0 && i < g && /^activ/i.test(q.bn || '') && !s.plan.slice(i, g).some(r => !/^activ/i.test(r.bn || '')) || [1, 2].some(p => q.bn === L(...PHASES_ECH[p].slice(0, 2)))), k, s.plan.some(q => /^(Mobilité|Mobility)$/.test(q.bn)));
         s.plan.forEach(q => verifEx(q.id)); ens.push(new Set(s.plan.filter(q => !cardio(q.id)).map(q => q.id)));
         // 2. doublons entre blocs principaux (rounds techniques et cardio exclus ; l'activation qui prépare le 1er bloc est permise)
         // un même exercice repris d'un bloc progressif (mise en route) au bloc principal, ou d'un tour à l'autre, est voulu

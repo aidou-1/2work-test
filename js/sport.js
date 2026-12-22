@@ -19,7 +19,10 @@ function exosSp(liste) {
     const mat = EN ? matEn : matFr;
     EXERCICES[id] = { nom: EN ? nomEn : nomFr, nomFr, duree, video: VIDEOS.includes(id) ? `videos/${id}.mp4` : null, description: EN ? descEn : descFr, muscles: (EN ? musEn : musFr) + (mat ? " · " + mat : ""), mat: !!mat, ...(mat && { matTxt: mat }) };
     if (m) { MAT_EX[id] = m; MATOS.push(id); }
-    VOIX_SALLE[id] = nomEn; POSES[id] = typeof pose === "string" ? POSES[pose] : pose;
+    VOIX_SALLE[id] = nomEn;
+    // une pose prise dans un sport chargé plus tard se lit au moment de l'affichage
+    if (typeof pose === "string" && !POSES[pose]) Object.defineProperty(POSES, id, { get: () => POSES[pose], set: v => Object.defineProperty(POSES, id, { value: v, writable: true, enumerable: true, configurable: true }), enumerable: true, configurable: true });
+    else POSES[id] = typeof pose === "string" ? POSES[pose] : pose;
     if (typeof CONSIGNES !== "undefined") CONSIGNES[id] = [vFr, vEn];
   });
 }
@@ -89,6 +92,9 @@ function spPlan(sp, code, k, x) {
   const FB = S.f(k, x), propre = /progressi|prépar|mise en route|échauff|warm|build|ramp/i.test((FB[0] || [])[0] || "");
   const R = !S.cardio && !S.sansMob ? G.rampe ? G.rampe(code, x) : !propre && (!S.fixe || FB.some(b => (b[6] || []).some(i => INTENSE_AJ.test([].concat(i[0])[0]) || /(^|\D)(9|10)\/10/.test(i[3] || "")))) && ECHS_VAR[sp] ? rampeGen(sp, x, new Set(FB.flatMap(b => (b[6] || []).flatMap(i => [].concat(i[0]))))) : [] : [];
   R.forEach(b => b && Object.assign(b, { rp: 1 }));
+  // séance qui commence par sa propre activation : elle remplace celle de la mise en route et passe avant le geste, pour que l'intensité ne redescende pas
+  const act = R[0] && FB.length > 1 && (FB[0] || [])[4] === 1 && /^activ/i.test((FB[0] || [])[0] || "") ? FB.shift() : null;
+  if (act) R[0] = act;
   const tourne = l => l.slice(3 * (x.va || 0) % l.length).concat(l.slice(0, 3 * (x.va || 0) % l.length)), mob = G.mobDe ? G.mobDe(x) : tourne(G.mob || []), calme = G.calmeDe ? G.calmeDe(x) : tourne((G.calme || []).filter(c => c !== "relaxation")).concat((G.calme || []).includes("relaxation") ? ["relaxation"] : []);
   const tout = [...(S.cardio || S.sansMob ? [] : [F(["Mobilité", "Mobility", L(...G.mobTxt), "", 1, 0, mob.slice(0, R.some(Boolean) ? n(2, 3, 4) : n(3, 5, 6)).map(id => [id, 40, 5, "", "40 s"])])]), ...R.filter(Boolean).map(F), ...(S.rampe && !S.cardio ? [F(Object.assign(rampeSp(sp), { rp: 1 }))] : []),
     ...(S.cardio && !S.sansEch ? [F(["Échauffement", "Warm-up", L("4 minutes progressives, deux accélérations.", "4 progressive minutes, two accelerations."), "", 1, 0, [[al(0), 120, 0, RPE_SP(3, ""), "2 min"], [al(1), 60, 0, RPE_SP(6, ""), "1 min"], [al(0), 20, 0, "", "20 s"], [al(2), 10, 0, RPE_SP(9, ""), "10 s"], [al(0), 20, 0, "", "20 s"], [al(2), 10, 60, RPE_SP(9, ""), "10 s"]]])] : []),
@@ -400,7 +406,7 @@ function exerciceEch(id, fr, en, d, e, mf, me, pose) { exosSp([[id, 30, "", "", 
  ["echMains", "Poignets et doigts", "Wrists and fingers", "Tourne les poignets dans les deux sens, puis ouvre grand et ferme les mains.", "Circle your wrists both ways, then open your hands wide and close them.", "Poignets, avant-bras, doigts", "Wrists, forearms, fingers", "poignets"],
  ["echDos", "Omoplates actives", "Active shoulder blades", "Debout, bras le long du corps, rapproche les omoplates sans hausser les épaules, tiens 2 secondes, relâche.", "Standing, arms by your sides, squeeze your shoulder blades together without shrugging, hold 2 seconds, release.", "Omoplates, haut du dos", "Shoulder blades, upper back", "bandPullApart"],
  ["echPresse", "Pression des paumes", "Palm press", "Debout, presse fort les paumes l’une contre l’autre devant la poitrine 3 secondes, puis relâche.", "Standing, press your palms hard together in front of your chest for 3 seconds, then release.", "Pectoraux, épaules, bras", "Chest, shoulders, arms", "pompesMur"],
- ["echCentre", "Gainage debout", "Standing brace", "Debout, grandis-toi et rentre légèrement le nombril en expirant, sans bloquer la respiration. Tiens 5 secondes, relâche.", "Standing tall, gently pull your belly button in as you exhale, without holding your breath. Hold 5 seconds, release.", "Abdominaux profonds, gainage", "Deep abs, core", "bxPallof"],
+ ["echCentre", "Gainage debout", "Standing brace", "Debout, grandis-toi et rentre légèrement le nombril en expirant, sans bloquer la respiration. Tiens 5 secondes, relâche.", "Standing tall, gently pull your belly button in as you exhale, without holding your breath. Hold 5 seconds, release.", "Abdominaux profonds, gainage", "Deep abs, core", "grandissement"],
  ["echFessiers", "Extension de hanche debout", "Standing hip extension", "En appui sur un mur, serre le fessier et pousse le talon vers l’arrière sans cambrer. Alterne les jambes.", "Hands on a wall, squeeze your glute and push your heel back without arching your back. Alternate legs.", "Fessiers, ischio-jambiers", "Glutes, hamstrings", "rdl"],
  ["echcourse", "Déroulé du pied", "Foot roll", "Marche en posant le talon puis en déroulant jusqu’à la pointe, bras du coureur. Accélère le pas peu à peu.", "Walk heel to toe, rolling through each foot, with running arms. Gradually quicken your steps.", "Pieds, chevilles, mollets", "Feet, ankles, calves", "rnBras"],
  ["echtrail", "Appuis en pente", "Hill steps", "Pas courts et rapides, buste légèrement penché vers l’avant comme dans une côte, puis freine en souplesse, genoux fléchis.", "Short, quick steps with a slight forward lean as on a climb, then slow down softly with bent knees.", "Chevilles, cuisses, équilibre", "Ankles, thighs, balance", "lungetwist"],
