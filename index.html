@@ -888,6 +888,14 @@ html[data-theme="dark"] .media { box-shadow: 0 0 0 1px color-mix(in srgb, var(--
 .semaine-carte.jour-carte { flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: var(--r); background: var(--surface); border: 1px solid var(--ligne); box-shadow: var(--ombre); }
 .jr-opt { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 10px 12px; text-align: left; color: inherit; font: inherit; border-radius: var(--r); border: 1px solid var(--ligne); border-left: 4px solid var(--c, var(--brand)); background: color-mix(in srgb, var(--c, var(--brand)) 7%, var(--surface)); cursor: pointer; }
 .jr-opt span { flex: 1; } .jr-opt b { display: block; } .jr-opt i { flex: none; font-style: normal; color: var(--c, var(--brand)); font-size: 1.1rem; }
+/* carte « Aujourd'hui » : ses trois parties n'ont plus chacune leur fond, un trait fin les sépare */
+:root #aujCarte#aujCarte { padding: 6px 14px 12px; margin: 0 0 10px; } :root #aujCarte#aujCarte :is(.semaine-carte, .sc-corps, .quick-corps) { margin: 0; padding: 0; border: 0; background: none; box-shadow: none; transform: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root #aujCarte#aujCarte > .semaine-carte:not(:empty) { padding: 10px 0; } :root #aujCarte#aujCarte > .semaine-carte:not(:empty) ~ .semaine-carte:not(:empty) { border-top: 1px solid var(--ligne); border-radius: 0; }
+:root #aujCarte#aujCarte .sc-corps { min-height: 58px; } :root #aujCarte#aujCarte .sc-corps strong { font-size: 1.2rem; } #aujCarte .sc-go { min-height: 58px; }
+:root #aujCarte#aujCarte .quick-corps { width: 100%; } #aujCarte .quick-corps strong { margin-bottom: 8px; font-size: 1rem; } #aujCarte .quick-corps small { margin: -4px 0 8px; } #aujCarte .quick-temps .toggle { min-height: 44px; }
+#aujCarte .sc-corps strong { text-wrap: balance; } @media (max-width: 350px) { #aujCarte .quick-temps .toggle { padding: 9px 0; font-size: .78rem; } .nav button { font-size: .56rem; } }
+.auj-plus summary { display: flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 700; cursor: pointer; list-style: none; } .auj-plus summary::-webkit-details-marker { display: none; } .auj-plus summary::after { content: "▾"; margin-left: auto; transition: transform .3s; } .auj-plus[open] summary::after { transform: rotate(180deg); }
+.auj-plus summary span { min-width: 22px; padding: 2px 6px; border-radius: 999px; font-size: .75rem; text-align: center; background: var(--soft); } .auj-plus .jr-opt { width: 100%; margin-top: 8px; }
 .jour-carte #jrClub { align-self: flex-start; min-height: 44px; }
 .fm-q .chips { flex-wrap: wrap; overflow: visible; }
 .bx-type { display: grid; gap: 4px; margin: 0 0 8px; } .bx-type b { font-size: .86rem; }
@@ -1885,49 +1893,49 @@ addEventListener("load", () => setTimeout(() => { const a = document.getElementB
 </main>
 <nav class="nav hidden" id="nav" aria-label="Navigation principale"><button id="nMenu"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d='M3 10.5 12 3l9 7.5'/><path d='M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5'/></svg><span data-en="Home">Accueil</span></button><button id="nProgres"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d='M4 20V10'/><path d='M10 20V4'/><path d='M16 20v-7'/><path d='M22 20H2'/></svg><span data-en="Progress">Progrès</span></button><button id="nProgs"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x='3' y='4' width='18' height='17' rx='3'/><path d='M8 2v4M16 2v4M3 10h18'/><path d='m9 15 2 2 4-4'/></svg><span data-en="Programmes">Programmes</span></button><button id="nOutils"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><path d="M17.5 14v7M14 17.5h7"/></svg><span data-en="Tools">Outils</span></button><button id="nMoi"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.400 3.600-7 8-7s8 2.600 8 7"/></svg><span>Moi</span></button><button id="reglagesBtn"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span data-en="Settings">Réglages</span></button></nav>
 <canvas id="confettis" aria-hidden="true"></canvas>
-<script src="consignes.js?v=2026-12-22g"></script>
-<script src="js/donnees.js?v=2026-12-22g"></script>
-<script src="js/seance.js?v=2026-12-22g"></script>
-<script src="js/progres.js?v=2026-12-22g"></script>
-<script src="js/catalogue.js?v=2026-12-22g"></script>
-<script src="js/profil.js?v=2026-12-22g"></script>
-<script src="js/anatomie.js?v=2026-12-22g"></script>
-<script src="js/evenements.js?v=2026-12-22g"></script>
-<script src="js/outils.js?v=2026-12-22g"></script>
-<script src="js/cardio.js?v=2026-12-22g"></script>
-<script src="js/chronos.js?v=2026-12-22g"></script>
-<script src="js/sports.js?v=2026-12-22g"></script>
-<script src="js/sport.js?v=2026-12-22g"></script>
-<script src="js/boxe.js?v=2026-12-22g"></script>
-<script src="js/foot.js?v=2026-12-22g"></script>
-<script src="js/course.js?v=2026-12-22g"></script>
-<script src="js/trail.js?v=2026-12-22g"></script>
-<script src="js/athle.js?v=2026-12-22g"></script>
-<script src="js/basket.js?v=2026-12-22g"></script>
-<script src="js/tennis.js?v=2026-12-22g"></script>
-<script src="js/padel.js?v=2026-12-22g"></script>
-<script src="js/handball.js?v=2026-12-22g"></script>
-<script src="js/volley.js?v=2026-12-22g"></script>
-<script src="js/cyclisme.js?v=2026-12-22g"></script>
-<script src="js/natation.js?v=2026-12-22g"></script>
-<script src="js/escalade.js?v=2026-12-22g"></script>
-<script src="js/ski.js?v=2026-12-22g"></script>
-<script src="js/surf.js?v=2026-12-22g"></script>
-<script src="js/pilates.js?v=2026-12-22g"></script>
-<script src="js/equitation.js?v=2026-12-22g"></script>
-<script src="js/jeu.js?v=2026-12-22g"></script>
-<script src="js/images-moi.js?v=2026-12-22g"></script>
-<script src="js/moi.js?v=2026-12-22g"></script>
-<script src="js/rangs.js?v=2026-12-22g"></script>
-<script src="js/aventure.js?v=2026-12-22g"></script>
-<script src="js/forme.js?v=2026-12-22g"></script>
-<script src="js/masemaine.js?v=2026-12-22g"></script>
-<script src="js/suivi.js?v=2026-12-22g"></script>
-<script src="js/apercus.js?v=2026-12-22g"></script>
-<script src="js/guide.js?v=2026-12-22g"></script>
-<script src="js/clubs.js?v=2026-12-22g"></script>
-<script src="js/coach.js?v=2026-12-22g"></script>
-<script src="js/semaine1.js?v=2026-12-22g"></script>
-<script src="js/planete.js?v=2026-12-22g"></script>
+<script src="consignes.js?v=2026-12-23a"></script>
+<script src="js/donnees.js?v=2026-12-23a"></script>
+<script src="js/seance.js?v=2026-12-23a"></script>
+<script src="js/progres.js?v=2026-12-23a"></script>
+<script src="js/catalogue.js?v=2026-12-23a"></script>
+<script src="js/profil.js?v=2026-12-23a"></script>
+<script src="js/anatomie.js?v=2026-12-23a"></script>
+<script src="js/evenements.js?v=2026-12-23a"></script>
+<script src="js/outils.js?v=2026-12-23a"></script>
+<script src="js/cardio.js?v=2026-12-23a"></script>
+<script src="js/chronos.js?v=2026-12-23a"></script>
+<script src="js/sports.js?v=2026-12-23a"></script>
+<script src="js/sport.js?v=2026-12-23a"></script>
+<script src="js/boxe.js?v=2026-12-23a"></script>
+<script src="js/foot.js?v=2026-12-23a"></script>
+<script src="js/course.js?v=2026-12-23a"></script>
+<script src="js/trail.js?v=2026-12-23a"></script>
+<script src="js/athle.js?v=2026-12-23a"></script>
+<script src="js/basket.js?v=2026-12-23a"></script>
+<script src="js/tennis.js?v=2026-12-23a"></script>
+<script src="js/padel.js?v=2026-12-23a"></script>
+<script src="js/handball.js?v=2026-12-23a"></script>
+<script src="js/volley.js?v=2026-12-23a"></script>
+<script src="js/cyclisme.js?v=2026-12-23a"></script>
+<script src="js/natation.js?v=2026-12-23a"></script>
+<script src="js/escalade.js?v=2026-12-23a"></script>
+<script src="js/ski.js?v=2026-12-23a"></script>
+<script src="js/surf.js?v=2026-12-23a"></script>
+<script src="js/pilates.js?v=2026-12-23a"></script>
+<script src="js/equitation.js?v=2026-12-23a"></script>
+<script src="js/jeu.js?v=2026-12-23a"></script>
+<script src="js/images-moi.js?v=2026-12-23a"></script>
+<script src="js/moi.js?v=2026-12-23a"></script>
+<script src="js/rangs.js?v=2026-12-23a"></script>
+<script src="js/aventure.js?v=2026-12-23a"></script>
+<script src="js/forme.js?v=2026-12-23a"></script>
+<script src="js/masemaine.js?v=2026-12-23a"></script>
+<script src="js/suivi.js?v=2026-12-23a"></script>
+<script src="js/apercus.js?v=2026-12-23a"></script>
+<script src="js/guide.js?v=2026-12-23a"></script>
+<script src="js/clubs.js?v=2026-12-23a"></script>
+<script src="js/coach.js?v=2026-12-23a"></script>
+<script src="js/semaine1.js?v=2026-12-23a"></script>
+<script src="js/planete.js?v=2026-12-23a"></script>
 </body>
 </html>

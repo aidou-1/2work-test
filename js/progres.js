@@ -4,7 +4,16 @@ const L = (fr, en) => LANGUE === "en" ? en : fr;
 let totalPrevu = 0;
 const lireHist = () => lireJSON("historique", []);
 const minutes = h => Math.round(h.reduce((t, x) => t + x.s, 0) / 60);
-function series(h) {   // série en cours (jusqu'à aujourd'hui ou hier) et meilleure série ; un joker par semaine pardonne un jour sans séance
+// jours actifs hors appli : activités notées, et clubs validés (jamais un club seulement prévu). Ils comptent dans la série et la vitalité, sans donner d'XP ni de badge
+function horsAppli() {
+  if (typeof lireActs === "undefined" || typeof lireClubs === "undefined") return [];
+  const auj = jourCle(), l = lireActs().filter(a => a.src !== "club" && a.j <= auj).map(a => ({ j: a.j, s: (a.min || 5) * 60 }));   // le ressenti d'un club a déjà son jour dans clubJournal
+  Object.entries(lireClubs()).forEach(([j, n]) => { if (j <= auj && n && (n.sp ? [n] : Object.values(n)).some(x => x && x.t && x.t !== "non")) l.push({ j, s: 3600 }); });
+  return l;
+}
+const histBouge = (h = lireHist()) => [...h, ...horsAppli()];
+const bougeAuj = () => histBouge().some(x => x.j === jourCle());
+function series(h = histBouge()) {   // série en cours (jusqu'à aujourd'hui ou hier) et meilleure série ; un joker par semaine pardonne un jour sans séance
   const jours = [...new Set(h.map(x => x.j))].map(j => Date.UTC(...j.split("-").map((v, i) => i === 1 ? v - 1 : +v)) / 864e5).sort((a, b) => a - b);
   let best = 0, cur = 0, prec = null, jk = null; const sem = d => Math.floor((d + 3) / 7), joker = d => sem(d) !== jk && ((jk = sem(d)), true);   // jk : semaine du dernier joker dépensé
   jours.forEach(d => { cur = prec !== null && (d - prec === 1 || (d - prec === 2 && joker(d - 1))) ? cur + 1 : 1; best = Math.max(best, cur); prec = d; });
@@ -12,9 +21,9 @@ function series(h) {   // série en cours (jusqu'à aujourd'hui ou hier) et meil
   return { cur: prec !== null && (auj - prec <= 1 || (auj - prec === 2 && joker(auj - 1))) ? cur : 0, best, joker: jk === sem(auj) };
 }
 function statsGlobales() {
-  const h = lireHist(), sr = series(h), parJour = {};
+  const h = lireHist(), sr = series(h), st = series(), parJour = {};   // sr : appli seule (badges, qui rapportent de l'XP) ; st : série affichée
   h.forEach(x => (parJour[x.j] = parJour[x.j] || new Set()).add(x.m));
-  return { h, n: h.length, min: minutes(h), serie: sr.cur, best: sr.best,
+  return { h, n: h.length, min: minutes(h), serie: st.cur, best: sr.best, bestTout: st.best,
     defis: new Set(h.filter(x => x.k === "defi").map(x => x.j)).size,
     sports: new Set(h.filter(x => x.c && CATS[x.c]).map(x => x.c)).size,
     compte: m => h.filter(x => x.m === m).length, reprise: h.filter(x => x.b).length,
@@ -29,9 +38,9 @@ const TROPHEES = [
   ["s10", "Habitué", "Regular", "10 séances terminées", "10 workouts done", 1, "10", S => S.n >= 10],
   ["s50", "Assidu", "Dedicated", "50 séances terminées", "50 workouts done", 2, "50", S => S.n >= 50],
   ["s100", "Centurion", "Centurion", "100 séances terminées", "100 workouts done", 3, "100", S => S.n >= 100],
-  ["j3", "Lancé", "On a roll", "3 jours d’affilée", "3 days in a row", 1, "3j", S => S.best >= 3],
-  ["j7", "Semaine parfaite", "Perfect week", "7 jours d’affilée", "7 days in a row", 2, "7j", S => S.best >= 7],
-  ["j30", "Inarrêtable", "Unstoppable", "30 jours d’affilée", "30 days in a row", 3, "30j", S => S.best >= 30],
+  ["j3", "Lancé", "On a roll", "3 jours d’affilée dans l’appli", "3 days in a row in the app", 1, "3j", S => S.best >= 3],
+  ["j7", "Semaine parfaite", "Perfect week", "7 jours d’affilée dans l’appli", "7 days in a row in the app", 2, "7j", S => S.best >= 7],
+  ["j30", "Inarrêtable", "Unstoppable", "30 jours d’affilée dans l’appli", "30 days in a row in the app", 3, "30j", S => S.best >= 30],
   ["h1", "Première heure", "First hour", "60 minutes d’entraînement au total", "60 minutes of training in total", 1, "1h", S => S.min >= 60],
   ["h10", "Endurant", "Enduring", "10 heures d’entraînement au total", "10 hours of training in total", 3, "10h", S => S.min >= 600],
   ["d1", "Défi relevé", "Challenge accepted", "Réussis un défi du jour", "Complete a daily challenge", 1, "★", S => S.defis >= 1],
@@ -804,7 +813,7 @@ function activiteStats() {
   for (let k = 0; k < 18 * 7; k++) { const d = new Date(debut); d.setDate(debut.getDate() + k); const m = parJour[jourCle(d)] || 0;
     cases += `<i style="--k:${k}" class="${m ? "n" + (m < 10 ? 1 : m < 20 ? 2 : m < 40 ? 3 : 4) : ""}${jourCle(d) === jourCle() ? " auj" : ""}${d > auj ? " futur" : ""}" title="${jourCle(d)}"></i>`; }
   const sem = Array.from({ length: 7 }, (_, k) => { const d = new Date(lundi); d.setDate(lundi.getDate() + k); return Math.round(parJour[jourCle(d)] || 0); }), mx = Math.max(10, ...sem);
-  return `    <div class="hero-serie"><span class="flamme emoji" aria-hidden="true">🔥</span><b data-v="${S.serie}">0</b><span>${L(S.serie > 1 ? "jours d’affilée" : "jour d’affilée", S.serie > 1 ? "days in a row" : "day in a row")}</span><small>${L("Meilleure série", "Best streak")} : ${S.best}</small></div>
+  return `    <div class="hero-serie"><span class="flamme emoji" aria-hidden="true">🔥</span><b data-v="${S.serie}">0</b><span>${L(S.serie > 1 ? "jours d’affilée" : "jour d’affilée", S.serie > 1 ? "days in a row" : "day in a row")}</span><small>${L("Meilleure série", "Best streak")} : ${S.bestTout}</small></div>
     <div class="kpis">${[[S.n, L("séances", "workouts"), "#2F5BFF", "🏋️"], [S.min, L("minutes", "minutes"), "#10B981", "⏱️"], [S.defis, L("défis réussis", "challenges"), "#F59E0B", "🎯"], [nbT + "/" + TROPHEES.length, L("badges", "badges"), "#E11D48", "🏅"]]
       .map(([v, t, c, ic]) => `<div class="kpi" style="--c:${c}"><i class="emoji" aria-hidden="true">${ic}</i><b${typeof v === "number" ? ` data-v="${v}"` : ""}>${typeof v === "number" ? 0 : v}</b><span>${t}</span></div>`).join("")}</div>
     <div class="carte"><h2><i class="emoji" aria-hidden="true">📅</i>${L("Cette semaine", "This week")}</h2><div class="barres">${sem.map((m, k) => `<div class="${k === (auj.getDay() + 6) % 7 ? "auj" : ""}"><b>${m || ""}</b><i style="--h:${m / mx * 100}%;--k:${k}"></i>${JOURS()[k]}</div>`).join("")}</div></div>

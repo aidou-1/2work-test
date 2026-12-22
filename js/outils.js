@@ -106,7 +106,7 @@ function composerExpress({ min = 10, z = "tout", m = "sans", int = "normal", san
 /* Accueil : « Tu ne sais pas quoi faire ? » — on choisit son temps et le Quick start s'ouvre déjà réglé (ce temps et les derniers choix), prêt à lancer */
 function majQuick() {
   const Z = $("quickCarte"); if (!Z) return; const q = quickPrefs(), m = q.m, regl = [q.z !== "tout" && L(...ZONES_QS.find(x => x[0] === q.z).slice(1)), q.int !== "normal" && L(...INTENSITES[q.int].slice(2)), m === "mien" && L("ton matériel", "your equipment")].filter(Boolean).join(" · ");
-  Z.innerHTML = `<div class="quick-corps"><strong>${ico("eclair")} ${L("Tu ne sais pas quoi faire ?", "Not sure what to do?")}</strong><small>${L("Choisis ton temps : le Quick start s’ouvre déjà réglé, tu ajustes si tu veux et tu lances.", "Pick your time: Quick start opens ready, adjust if you like and go.")}${regl ? " " + L("Réglages actuels : ", "Current settings: ") + regl + "." : ""}</small>
+  Z.innerHTML = `<div class="quick-corps"><strong>${ico("eclair")} ${L("Ou choisis ton temps", "Or pick your time")}</strong>${regl ? `<small>${regl}</small>` : ""}
     <div class="quick-temps">${[5, 10, 15, 20, 30].map(n => `<button class="toggle" data-qmin="${n}">${n} min</button>`).join("")}</div></div>`;
   Z.querySelectorAll("[data-qmin]").forEach(b => b.onclick = () => ouvrirExpress(null, { min: +b.dataset.qmin }));
 }
@@ -133,7 +133,7 @@ function ouvrirExpress(direct, pre = {}) {   // direct : séance composée tout 
    chaque séance d'au moins 5 minutes rapporte 26 points, qui fondent de 22 % par jour. En feu à 80, à plat sous 20. */
 const PEAUX = ["#FBD9C0", "#F1C09A", "#D99B6C", "#A9683F", "#6E4226"], CHEVEUX = ["#1F1611", "#5A3A22", "#A8632B", "#E3B55B", "#C2410C", "#9CA3AF"];
 const lireAvatar = () => ({ g: "g", peau: 1, chev: 1, ...lireProfil().avatar });   // longueur absente : celle de base du personnage (lonDe)
-function vitalite(h = lireHist(), auj = new Date(jourCle())) {
+function vitalite(h = histBouge(), auj = new Date(jourCle())) {
   return Math.min(100, Math.round(h.reduce((v, x) => { const d = Math.round((auj - new Date(x.j)) / 864e5); return d >= 0 && d < 14 ? v + 26 * Math.min(1, x.s / 300) * Math.pow(.78, d) : v; }, 0)));
 }
 const etatVita = v => v >= 80 ? ["feu", "En feu 🔥", "On fire 🔥"] : v >= 50 ? ["forme", "Plein d’énergie ⚡", "Full of energy ⚡"] : v >= 20 ? ["baisse", "Énergie en baisse", "Energy dropping"] : ["plat", "À plat 😴", "Drained 😴"];
@@ -147,7 +147,7 @@ function avatarSvg(v = vitalite(), a = lireAvatar()) {   // buste du personnage 
     ${dos}<path d="M22 130c0-26 16-36 38-36s38 10 38 36z" fill="${tee[5]}"/><path d="M50 92h20v8q-10 8-20 0z" fill="${PEAUX[a.peau] || PEAUX[1]}"/>${visage}</svg>`;
 }
 function majVitalite() {   // carte du menu : avatar, barre de vitalité et série (les 5 minutes pour la recharger : carte Quick start juste en dessous)
-  const Z = $("vitaCarte"); if (!Z) return; const v = vitalite(), e = etatVita(v), fait = lireHist().some(x => x.j === jourCle()), sr = series(lireHist());
+  const Z = $("vitaCarte"); if (!Z) return; const v = vitalite(), e = etatVita(v), fait = bougeAuj(), sr = series();
   Z.innerHTML = `<button class="vita-av" id="vitaAv" aria-label="${L("Modifier mon avatar", "Edit my avatar")}">${avatarSvg(v)}</button><div class="vita-txt"><strong>${L(e[1], e[2])}</strong><div class="vita-barre vb-${e[0]}" role="progressbar" aria-label="${L("Vitalité", "Vitality")}" aria-valuenow="${v}" aria-valuemin="0" aria-valuemax="100"><i style="width:${Math.max(4, v)}%"></i></div>
     <small>${L("Vitalité", "Vitality")} ${v} % · ${icoT("flamme", "#FB923C")}${sr.cur} ${L(sr.cur > 1 ? "jours d’affilée" : "jour d’affilée", sr.cur > 1 ? "days in a row" : "day in a row")}${sr.joker ? " · " + icoT("bouclier", "#38BDF8") : ""} · ${fait ? L("rechargée aujourd’hui, reviens demain", "recharged today, come back tomorrow") : v >= 80 ? L("garde le feu allumé", "keep the fire burning") : L("5 minutes suffisent pour la remonter", "5 minutes is enough to raise it")}</small></div>`;
   $("vitaAv").onclick = () => ouvrirMoi();
@@ -155,7 +155,7 @@ function majVitalite() {   // carte du menu : avatar, barre de vitalité et sér
 function blocAvatar() {   // profil : le personnage et sa vitalité ; l'apparence se règle dans l'onglet Moi
   const v = vitalite(), e = etatVita(v);
   return `<div class="carnet avatar-edit"><div class="vita-av grand">${avatarSvg(v)}</div><div><strong>${L(e[1], e[2])} · ${v} %</strong><div class="vita-barre vb-${e[0]}"><i style="width:${Math.max(4, v)}%"></i></div>
-    <small class="sh-aide">${L("Sa vitalité monte à chaque séance (5 minutes suffisent) et redescend sans activité.", "Vitality rises with every workout (5 minutes is enough) and drops without activity.")}</small></div>
+    <small class="sh-aide">${L("Sa vitalité monte à chaque séance, club validé ou activité notée (5 minutes suffisent) et redescend sans activité.", "Vitality rises with every workout, confirmed club session or logged activity (5 minutes is enough) and drops without activity.")}</small></div>
     <button class="toggle contour" id="pfMoi" style="grid-column:1/-1">${L("Personnaliser mon personnage", "Customise my character")}</button></div>`;
 }
 const brancherAvatar = () => { $("pfMoi").onclick = () => { moiVue = "apparence"; essai = ""; ouvrirMoi(); }; };
@@ -332,21 +332,19 @@ setTimeout(() => { const c = new URLSearchParams(location.search).get("defi") ||
    fixe appli fermée : le rappel part quand l'appli est ouverte ou en arrière-plan, et sur Android (appli installée) le service worker
    vérifie aussi de lui-même quelques fois par jour (Periodic Background Sync). Sur iPhone, l'agenda (.ics) reste le rappel fiable. */
 const rappelActif = () => lire("rappelNotif") === "1" && "Notification" in window && Notification.permission === "granted";
-const msgRappel = () => { const n = lireProfil().nom, s = series(lireHist()).cur;   // un message différent chaque jour, avec le prénom et la série
+const msgRappel = () => { const n = lireProfil().nom, s = series().cur;   // un message différent chaque jour, avec le prénom et la série
   return duJour([L(`${n ? n + ", c" : "C"}’est l’heure de ta séance 💪`, `${n ? n + ", it" : "It"}’s time for your workout 💪`), L(`Ta séance t’attend${n ? ", " + n : ""} 🔥`, `Your workout is waiting${n ? ", " + n : ""} 🔥`),
     s > 1 ? L(`Jour ${s + 1} de ta série : on continue ?`, `Day ${s + 1} of your streak: shall we go on?`) : L("Dix minutes suffisent pour commencer 🙌", "Ten minutes is enough to get started 🙌"), L(`Ton futur toi te dira merci${n ? ", " + n : ""} 🙌`, `Your future self will thank you${n ? ", " + n : ""} 🙌`)]); };
 const msgSoir = (v, s) => [L(`⚡ La vitalité de ton avatar est à ${v} %`, `⚡ Your avatar’s vitality is at ${v}%`), L("5 minutes suffisent pour la faire remonter" + (s > 0 ? ` et sauver ta série de ${s} jour${s > 1 ? "s" : ""}` : "") + ". On y va ?", "Just 5 minutes is enough to raise it" + (s > 0 ? ` and save your ${s}-day streak` : "") + ". Shall we?")];
 async function majRappelSW() {   // copie pour le service worker (il n'a pas accès au stockage de la page)
-  try { const P = lirePlanning(), c = await caches.open("2work-etat"), s = series(lireHist()).cur;
+  try { const P = lirePlanning(), c = await caches.open("2work-etat"), s = series().cur;
     await c.put("rappel.json", new Response(JSON.stringify({ actif: rappelActif(), heure: P && P.heure || "18:00", jours: Object.fromEntries(semaine(1).map(x => [x.j, x.s.t])), fait: bougeAuj() ? jourCle() : "",
-      envoye: lire("rappelEnvoye") || "", titre: msgRappel(), envoyeSoir: lire("rappelSoir") || "", hist: lireHist().slice(-40).map(x => [x.j, x.s]), soir: msgSoir("{v}", 0) })));
+      envoye: lire("rappelEnvoye") || "", titre: msgRappel(), envoyeSoir: lire("rappelSoir") || "", hist: histBouge().sort((a, b) => a.j < b.j ? -1 : a.j > b.j ? 1 : 0).slice(-40).map(x => [x.j, x.s]), soir: msgSoir("{v}", 0) })));
   } catch (e) {}
 }
-// séance dans l'appli, ou activité notée hors appli (club, sortie…) : pas de rappel ce jour-là
-const bougeAuj = () => [...lireHist(), ...lireActs()].some(x => x.j === jourCle());
 async function verifierRappel() {
   if (!rappelActif() || bougeAuj()) return;
-  const P = lirePlanning(), x = semaine().find(s => s.j === jourSemaine()), d = new Date(), hm = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"), s = series(lireHist()).cur;
+  const P = lirePlanning(), x = semaine().find(s => s.j === jourSemaine()), d = new Date(), hm = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"), s = series().cur;
   const envoyer = async (cle, titre, body, data) => { try { const r = await navigator.serviceWorker.getRegistration(); if (!r) return; await r.showNotification(titre, { body, icon: "icons/icon-192.png", badge: "icons/icon-192.png", tag: "2work-" + cle + "-" + jourCle(), data }); stocker(cle, jourCle()); majRappelSW(); } catch (e) {} };
   if (P && x && hm >= (P.heure || "18:00") && lire("rappelEnvoye") !== jourCle()) envoyer("rappelEnvoye", msgRappel(), x.s.t + " · " + x.s.s, "./?go=semaine");
   else if (hm >= "19:00" && vitalite() < 70 && lire("rappelSoir") !== jourCle()) envoyer("rappelSoir", ...msgSoir(vitalite(), s), "./?go=express5");   // le soir, sans séance : 5 minutes pour recharger l'avatar

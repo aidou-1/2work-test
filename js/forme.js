@@ -229,10 +229,18 @@ function majJour() {
   const Z = $("jourCarte"); if (!Z) return;
   const sp = sportDuJour(); if (!sp) { Z.innerHTML = ""; return; }
   const O = propositionsSp(sp), auj = jourCle(), hierNote = clubsDu(decaler(auj, -1)).find(x => !x.note), cAuj = clubsDu(auj)[0], notable = cAuj ? [auj, cAuj.sp] : hierNote ? [decaler(auj, -1), hierNote.sp] : null;
-  Z.innerHTML = `<strong>${ICO_SP[sp] || "🏟️"} ${L("Aujourd’hui", "Today")} · ${L(...SP[sp].nom)}</strong><small>${O.etat}${O.fait ? " · " + L("séance faite ✓", "workout done ✓") : ""} · ${L(`${O.durs} effort${O.durs > 1 ? "s" : ""} dur${O.durs > 1 ? "s" : ""} cette semaine`, `${O.durs} hard effort${O.durs > 1 ? "s" : ""} this week`)}${O.B ? "" : " · " + L("remplis ta batterie pour un conseil précis", "fill in your battery for precise advice")}</small>
-    ${O.l.map((o, k) => `<button class="jr-opt" style="--c:${o.col}" data-jk="${k}"><span><b>${o.t}</b><small>${o.p}${o.rpe ? " · " + L("effort", "effort") + " " + o.rpe : ""}${o.f < 1 && !/volume|séries|sets/.test(o.p) ? " · " + L("volume allégé", "reduced volume") : ""}</small></span><i aria-hidden="true">▶︎</i></button>`).join("")}
-    ${notable ? `<button class="toggle" id="jrClub">${icoT("crayon", "#A78BFA")}${notable[0] === auj ? L("Noter ma séance de club", "Log my club session") : L("Noter mon club d’hier", "Log yesterday’s club")}</button>` : ""}`;
-  Z.querySelectorAll("[data-jk]").forEach(b => b.onclick = () => O.l[+b.dataset.jk].go());
+  // premier choix promu en séance du jour quand rien n'est planifié ; le reste se déplie, pour que l'accueil reste court
+  const sc = $("scOuvrir"), promu = sc && !O.fait && !bougeAuj() && (sc.dataset.planifier !== undefined || sc.dataset.promu !== undefined) ? O.l[0] : null, ouvert = Z.querySelector("details[open]");
+  if (promu) {
+    $("semaineCarte").innerHTML = `<button class="sc-corps" id="scOuvrir" data-promu style="--c:${promu.col}"><span class="sc-ico">${ICO_SP[sp] || "🏟️"}</span><span><strong>${L("Aujourd’hui", "Today")} · ${promu.t}</strong><small>${promu.p}${promu.rpe ? " · " + L("effort", "effort") + " " + promu.rpe : ""}</small></span></button><button class="sc-go" id="scGo" aria-label="${L("Lancer", "Start")}">${ico("lecture")}</button>`;
+    // sans réponses de forme aujourd'hui : le questionnaire d'abord (passable), puis le choix recalculé d'après les réponses
+    $("scGo").onclick = () => lireForme()[auj] ? promu.go() : questionnaire(passe => { majSemaine(); (passe ? promu : propositionsSp(sp).l[0] || promu).go(); }); $("scOuvrir").onclick = () => ouvrirPlanning("menu");
+  }
+  const titre = $("scOuvrir") ? $("scOuvrir").querySelector("strong").textContent : "", reste = O.l.filter(o => o !== promu && !titre.endsWith("· " + o.t));
+  Z.innerHTML = `${reste.length ? `<details class="auj-plus"${ouvert ? " open" : ""}><summary>${L("Autres choix", "Other options")} · ${L(...SP[sp].nom)} <span>${reste.length}</span></summary>
+    <small>${O.etat}${O.fait ? " · " + L("séance faite ✓", "workout done ✓") : ""} · ${L(`${O.durs} effort${O.durs > 1 ? "s" : ""} dur${O.durs > 1 ? "s" : ""} cette semaine`, `${O.durs} hard effort${O.durs > 1 ? "s" : ""} this week`)}</small>
+    ${reste.map((o, k) => `<button class="jr-opt" style="--c:${o.col}" data-jk="${k}"><span><b>${o.t}</b><small>${o.p}${o.rpe ? " · " + L("effort", "effort") + " " + o.rpe : ""}${o.f < 1 && !/volume|séries|sets/.test(o.p) ? " · " + L("volume allégé", "reduced volume") : ""}</small></span><i aria-hidden="true">▶︎</i></button>`).join("")}</details>` : ""}${notable && (notable[0] === auj || !($("validCarte") || {}).innerHTML) ? `<button class="toggle contour" id="jrClub">${icoT("crayon", "#A78BFA")}${notable[0] === auj ? L("Noter ma séance de club", "Log my club session") : L("Noter mon club d’hier", "Log yesterday’s club")}</button>` : ""}`;
+  Z.querySelectorAll("[data-jk]").forEach(b => b.onclick = () => reste[+b.dataset.jk].go());
   if ($("jrClub")) $("jrClub").onclick = () => feuilleClub(notable[0], notable[1]);
 }
 $("formeCarte").insertAdjacentHTML("afterend", `<div class="semaine-carte jour-carte" id="jourCarte"></div>`);

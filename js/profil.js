@@ -226,7 +226,9 @@ function boutonReco(R) {
   $("semaineCarte").insertAdjacentHTML("beforeend", `<button class="sc-go sc-planb sc-reco" id="scB" aria-label="${L("Option recommandée", "Recommended option")} : ${R.t} (${R.raison})"><small>${L("Conseillé", "Advised")}</small>${R.ico}</button>`); $("scB").onclick = R.go;
 }
 const alerteDouleur = R => L(`Tu as noté une ${R.raison}. Cette séance peut solliciter cette zone : choisis plutôt l’option sans douleur, ou saute les exercices signalés.`, `You noted ${R.raison.replace(" :", ":")}. This workout may load that area: prefer the pain-free option, or skip the flagged exercises.`);
-function majSemaine() {   // carte « Aujourd'hui » du menu et salutation
+// l'accueil n'a qu'une carte « Aujourd'hui » : la séance du jour, les autres choix du sport, puis un temps au choix (composerAuj, js/suivi.js)
+function majSemaine() { rendreSemaine(); if (typeof composerAuj === "function") composerAuj(); }
+function rendreSemaine() {   // séance du jour et salutation
   if (typeof majForme === "function") majForme();
   const p = lireProfil(), Z = $("semaineCarte"); if (!Z) return;
   if (typeof carteBilan === "function") carteBilan();   // le dimanche et le lundi : bilan de la semaine (js/masemaine.js)
@@ -234,7 +236,7 @@ function majSemaine() {   // carte « Aujourd'hui » du menu et salutation
   document.querySelector("#menu .entete h1").textContent = p.nom ? L(`On s’y met, ${p.nom} ?`, `Ready, ${p.nom}?`) : T("On s’y met ?");
   const S = semaine(), auj = jourSemaine(), x = S.find(s => s.j === auj), fait = lireHist().some(h => h.j === jourCle());
   if (!x && carteJourComplet(Z)) return;   // clubs ou programme : le club du jour, la mobilité prévue ou le repos
-  if (!S.length) { Z.innerHTML = `<button class="sc-corps" id="scOuvrir"><span class="sc-ico">${ico("agenda")}</span><span><strong>${L("Planifie ta semaine", "Plan your week")}</strong><small>${L("Choisis tes jours, l’appli place tes séances", "Pick your days, the app places your workouts")}</small></span></button>`; }
+  if (!S.length) { Z.innerHTML = `<button class="sc-corps" id="scOuvrir" data-planifier><span class="sc-ico">${ico("agenda")}</span><span><strong>${L("Planifie ta semaine", "Plan your week")}</strong><small>${L("Choisis tes jours, l’appli place tes séances", "Pick your days, the app places your workouts")}</small></span></button>`; }
   else { const pro = x ? null : S.find(s => s.j > auj) || S[0];
     Z.innerHTML = `<button class="sc-corps" id="scOuvrir" style="--c:${x ? x.s.c : "#64748B"}"><span class="sc-ico">${x ? (fait ? "✅" : "🎯") : "🌙"}</span><span><strong>${x ? (fait ? L("Séance du jour faite !", "Today’s workout done!") : L("Aujourd’hui", "Today") + " · " + x.s.t) : L("Aujourd’hui : repos", "Today: rest")}</strong><small>${x ? x.s.s : L("Prochaine séance", "Next workout") + " " + JOURS_LONGS()[pro.j] + " : " + pro.s.t}</small></span></button>${x && !fait ? `<button class="sc-go" id="scGo" aria-label="${L("Lancer", "Start")}">${ico("lecture")}</button>` : ""}`;
     if ($("scGo")) $("scGo").onclick = e => { e.stopPropagation(); x.s.go(); }; }

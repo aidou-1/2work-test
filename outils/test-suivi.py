@@ -55,7 +55,7 @@ VERIF = r'''async () => { const ok = (x, m) => { if (!x) throw Error(m); }, auj 
   ok(G && Math.abs(G.km - 1.11) < .02 && G.dp === 20 && G.min === 6 && G.fc === 150, 'GPX ' + JSON.stringify(G)); ok(lireGpx('<gpx></gpx>') === null, 'GPX vide');
   // édition puis suppression d'une activité
   feuilleSuivi(); ok(document.querySelectorAll('[data-act]').length === 2, 'liste des activités');
-  ok(document.querySelectorAll('.sv-col').length === 2 && document.querySelector('.fm-barres'), 'graphiques');
+  ok(document.querySelectorAll('.sv-col').length === 1 && document.querySelector('.b8') && document.querySelector('.fm-barres'), 'graphiques');
   // les activités sont hors sauvegarde en ligne
   ok(!JSON.parse(fichierSuivi()).donnees.activites && CLE_APPLI.test('activites'), 'hors sauvegarde en ligne, dans le fichier');
   fermerFeuille(); return 'ok'; }'''

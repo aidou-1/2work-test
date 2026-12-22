@@ -33,7 +33,7 @@ function statsSemaine(l = lundiDe(), h = lireHist()) {
   return { l, s, n: s.length, min: minDe(s), jours: new Set(s.map(x => x.j)).size, xp: s.reduce((t, x) => t + xpSeance(x), 0), charge: s.reduce((t, x) => t + xpSeance(x) - 10, 0), ef: ef.length ? Math.max(...ef) : null, defis: defisSemaine(l, h), minPrec: minDe(p), nPrec: p.length };
 }
 function carteSemaine(S) {
-  const K = toileCarte(1920, [[0, "#F97316"], [.55, "#C2410C"], [1, "#1C1210"]]), { c, x, T1, T2 } = K, N = niveauXp(), sr = series(lireHist());
+  const K = toileCarte(1920, [[0, "#F97316"], [.55, "#C2410C"], [1, "#1C1210"]]), { c, x, T1, T2 } = K, N = niveauXp(), sr = series();
   x.font = `800 120px ${T1}`; x.fillText(L("MA SEMAINE", "MY WEEK"), 540, 400); x.font = `600 44px ${T2}`; x.globalAlpha = .85; x.fillText(dateCourte(S.l) + " – " + dateCourte(decaler(S.l, 6)), 540, 480); x.globalAlpha = 1;
   tuilesCarte(K, [[S.min, L("minutes", "minutes")], [S.n, L(S.n > 1 ? "séances" : "séance", S.n > 1 ? "workouts" : "workout")], [S.jours, L(S.jours > 1 ? "jours actifs" : "jour actif", S.jours > 1 ? "active days" : "active day")], [sr.cur, L(sr.cur > 1 ? "jours d’affilée" : "jour d’affilée", "day streak")]], 720);
   x.font = `800 76px ${T1}`; x.fillText(L("NIVEAU", "LEVEL") + " " + N.n + " · " + N.nom.toUpperCase(), 540, 1370);
@@ -111,7 +111,7 @@ function animerGains(R) {
 }
 
 /* --- Records personnels : séances, semaines, série, cœur, VMA, plus le meilleur de chaque test et les 3 plus lourdes charges (Mes progrès et Moi) --- */
-function recordsPerso(h = lireHist(), sr = series(h)) {
+function recordsPerso(h = lireHist(), sr = series()) {
   const parSem = {}; h.forEach(x => { const k = lundiDe(x.j); (parSem[k] = parSem[k] || []).push(x); });
   const mSem = Object.values(parSem), vma = lireTests().filter(x => x.id === "navette"), rec = [[h.length ? Math.round(Math.max(...h.map(x => x.s)) / 60) + " min" : "", L("Séance la plus longue", "Longest workout")], [mSem.length ? Math.max(...mSem.map(minDe)) + " min" : "", L("Meilleure semaine", "Best week")], [mSem.length ? Math.max(...mSem.map(s => s.length)) : "", L("Séances en une semaine", "Workouts in a week")],
     [sr.best ? sr.best + L(" j", " d") : "", L("Meilleure série", "Best streak")], [h.some(x => x.fcMax) ? Math.max(...h.map(x => x.fcMax || 0)) + " bpm" : "", L("Fréquence cardiaque max", "Max heart rate")], [vma && vma.length ? Math.max(...vma.map(t => t.v)) + " km/h" : "", L("Meilleure VMA estimée", "Best estimated top aerobic speed")]].filter(r => r[0] !== "");
@@ -176,7 +176,7 @@ function nouvelObjectif(refaire) {
 /* --- Mes progrès : niveau, défis, charge des 8 dernières semaines, effort ressenti, records --- */
 // Mes progrès : défis, objectifs et joker ; le niveau, la ligue et les chiffres sont dans Moi → Mes statistiques (pas de doublon)
 function blocsJeu() {
-  const h = lireHist(), D = defisSemaine(lundiDe(), h), sr = series(h);
+  const h = lireHist(), D = defisSemaine(lundiDe(), h), sr = series();
   return `<p class="joker">🛡️ ${sr.joker ? L("Joker de la semaine utilisé : ta série a survécu à un jour sans séance.", "This week’s joker is used: your streak survived a day without a workout.") : L("Joker de la semaine disponible : un jour sans séance ne cassera pas ta série.", "This week’s joker is available: one day without a workout will not break your streak.")}</p>
     ${carteDefis(D, `<button class="toggle contour" id="voirBilan">${L("Voir le bilan de ma semaine", "See my weekly summary")}</button>`)}
     ${carteObjectifs()}
@@ -184,11 +184,11 @@ function blocsJeu() {
 }
 function graphiquesStats(rubrique) {
   const rec=recordsPerso();
-  const h = lireHist(), N = niveauXp(), l = lundiDe(), D = defisSemaine(l, h), sr = series(h);
+  const h = lireHist(), N = niveauXp(), l = lundiDe(), D = defisSemaine(l, h), sr = series();
   const sems = Array.from({ length: 8 }, (_, k) => { const lk = decaler(l, (k - 7) * 7); return { l: lk, charge: chargeSemaine(lk, h) }; }), mx = Math.max(60, ...sems.map(s => s.charge)), moy = Math.round(sems.slice(0, 7).reduce((t, s) => t + s.charge, 0) / 7);
   const ef = h.filter(x => x.ef !== undefined).slice(-12), pts = ef.map((x, k) => [10 + k * (280 / Math.max(1, ef.length - 1)), 92 - x.ef * 8.4]);
   if (rubrique===2) return `    <div class="carte"><h2>${L("Charge d’entraînement · 8 semaines", "Training load · 8 weeks")}</h2><div class="barres b8">${sems.map((s, k) => `<div class="${k === 7 ? "auj" : ""}"><b>${s.charge || ""}</b><i style="--h:${s.charge / mx * 100}%;--k:${k}"></i>${dateCourte(s.l).replace(/\D+$/, "").trim()}</div>`).join("")}</div>
-      <p class="sh-aide">${L("Appli, clubs et activités hors appli, du lundi au dimanche. Moyenne des 7 semaines précédentes : ", "App, clubs and outside activities, Monday to Sunday. Average of the 7 previous weeks: ")}${moy}. ${moy && sems[7].charge > moy * 1.5 ? L("Cette semaine est nettement au-dessus : prévois une journée de récupération.", "This week is well above it: plan a recovery day.") : ""}</p></div>
+      <p class="sh-aide">${L("Monte de semaine en semaine sans dépasser +10 à 20 %, avec une semaine plus légère toutes les 3 à 4 semaines.", "Build week by week by no more than +10 to 20%, with a lighter week every 3 to 4 weeks.")} ${L("Appli, clubs et activités hors appli, du lundi au dimanche. Moyenne des 7 semaines précédentes : ", "App, clubs and outside activities, Monday to Sunday. Average of the 7 previous weeks: ")}${moy}. ${moy && sems[7].charge > moy * 1.5 ? L("Cette semaine est nettement au-dessus : prévois une journée de récupération.", "This week is well above it: plan a recovery day.") : ""}</p></div>
 `;
   if (rubrique===1) return `    ${ef.length > 1 ? `<div class="carte"><h2>${L("Effort ressenti · 12 dernières séances", "Perceived effort · last 12 workouts")}</h2><svg class="courbe" viewBox="0 0 300 100" role="img" aria-label="${L("Effort ressenti des dernières séances", "Perceived effort of recent sessions")} : ${ef.map(x => x.ef).join(", ")}">
       ${[0, 5, 10].map(v => `<line x1="10" x2="290" y1="${92 - v * 8.4}" y2="${92 - v * 8.4}"/><text x="0" y="${95 - v * 8.4}">${v}</text>`).join("")}<polyline points="${pts.map(p => p.join(",")).join(" ")}"/>${pts.map((p, k) => `<circle cx="${p[0]}" cy="${p[1]}" r="3.5"><title>${dateCourte(ef[k].j)} · ${ef[k].ef}/10</title></circle>`).join("")}</svg>

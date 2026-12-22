@@ -32,9 +32,21 @@ with sync_playwright() as p:
     # 3. une activité hors appli compte dans la charge sur 8 semaines et coupe le rappel du jour
     a = pg.evaluate('[chargeSemaine(lundiDe()), bougeAuj()]'); pg.evaluate("stocker('activites', JSON.stringify([{ j: jourCle(), sp: 'velo', min: 60, ef: 8 }]))"); z = pg.evaluate('[chargeSemaine(lundiDe()), bougeAuj()]')
     assert z[0] == a[0] + 120 and not a[1] and z[1], (a, z)
+    # 4. série et vitalité : club validé et activité notée comptent ; club seulement prévu ou « pas eu lieu » non ; ni XP, ni PR, ni badge
+    ouvre("stocker('historique', JSON.stringify(lireHist().slice(-6).map((x, i) => ({ ...x, j: decaler(jourCle(), i - 9) }))))")
+    E = "[series().cur, vitalite(), xpTotal(), etatJeu().cur.pr, solde(), statsGlobales().best]"
+    a = pg.evaluate(E); assert a[0] == 0 and a[5] == 6, a
+    pg.evaluate("spGarder('boxe', { ...spPref('boxe'), jours: [0,1,2,3,4,5,6] })"); assert pg.evaluate(E) == a, 'un club seulement prévu ne compte pas'
+    pg.evaluate("stocker('clubJournal', JSON.stringify({ [decaler(jourCle(), -3)]: { boxe: { t: 'tech', ef: 6 } }, [decaler(jourCle(), -2)]: { boxe: { t: 'tech', ef: 6 } }, [decaler(jourCle(), -1)]: { boxe: { t: 'non', ef: 6 } } }))")
+    pg.evaluate("stocker('activites', JSON.stringify([{ id: 'a', j: jourCle(), src: 'hors', sp: 'velo', min: 40, ef: 5 }]))"); z = pg.evaluate(E)
+    assert z[0] == 9 and z[1] > a[1] and z[2:] == a[2:], (a, z)   # 6 + 2 clubs + aujourd'hui, joker sur le club qui n'a pas eu lieu
+    # 5. accueil : une seule carte Aujourd'hui, un seul bouton de lancement, le reste replié ; charge en 2 graphiques
+    ouvre("spGarder('boxe', { ...spPref('boxe'), jours: [(jourSemaine() + 3) % 7] })"); assert pg.evaluate("$('aujCarte').contains($('scGo')) && $('aujCarte').contains($('quickCarte')) && !$('aujCarte').querySelector('details').open")
+    assert pg.evaluate("document.querySelectorAll('#aujCarte [data-jk]').length") <= 2; pg.locator('#scGo').tap(); pg.locator('#fmPasser').tap(); pg.wait_for_timeout(500); assert pg.evaluate('ecranCourant') == 'preview'
+    pg.evaluate('ouvrirMesStats(2)'); assert pg.evaluate("document.querySelectorAll('#oCorps .sv-col, #oCorps .b8').length") == 2
     for f in ['ouvrirProgres()', *[f'ouvrirMesStats({i})' for i in range(6)], "$('tProgs').click()", "$('reglagesBtn').click()"]: pg.evaluate(f); pg.wait_for_timeout(250); r = pg.evaluate(COLLES); assert not r, (f, r)
     assert not err, err; c.close()
-    # 4. hors ligne : le site a marche encore après l'ouverture du site b (même domaine, autre version)
+    # 6. hors ligne : le site a marche encore après l'ouverture du site b (même domaine, autre version)
     c = b.new_context(**D); pg = c.new_page()
     for s in 'ab': pg.goto(U + s + '/'); pg.evaluate("navigator.serviceWorker.ready.then(() => 1)"); pg.wait_for_timeout(2500)
     c.set_offline(True); srv.shutdown(); srv.server_close()
