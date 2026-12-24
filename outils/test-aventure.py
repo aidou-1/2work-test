@@ -45,7 +45,7 @@ with sync_playwright() as p:
         page.evaluate('fermerFeuille()')
         # À faire : un seul bouton, le bon selon la situation ; chaque objectif possible de la semaine mène quelque part
         assert page.evaluate("(ouvrirArene(),document.querySelectorAll('#arVue .primary').length)")==1
-        assert page.evaluate("(async()=>{const l=[],att=()=>new Promise(r=>setTimeout(r,350));for(const d of DEFIS_SEM.flat()){ouvrirArene();await att();allerDefi({en:d[1]});await att();if(ecranCourant==='outil')l.push(d[1])}return l})()")==[]
+        assert page.evaluate("(async()=>{const l=[],att=()=>new Promise(r=>setTimeout(r,350));for(const d of DEFIS_SEM.flat()){ouvrirArene();await att();allerDefi({en:d[1]});await att();if(ecranCourant==='outil'&&!document.querySelector('.mu-grille'))l.push(d[1])}return l})()")==[]
         etats=page.evaluate('''()=>{const g=k=>localStorage.getItem(k),sv=Object.fromEntries(Object.keys(localStorage).map(k=>[k,g(k)])),o=[];
           const lire=()=>{ouvrirArene();const b=document.querySelector('#arVue .primary');return b?b.id:document.querySelector('.ar-fini')?'fini':'rien'};
           o.push(lire()); localStorage.removeItem('historique'); o.push(lire());

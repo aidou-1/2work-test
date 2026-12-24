@@ -407,7 +407,7 @@ function actionSaison(c) {
     : { id: "arJour", t: L("Choisir une séance", "Pick a workout"), ico: "▶︎", note: $("scOuvrir")?.hasAttribute("data-planifier") ? "" : nom, go: () => $("mSeance").click() };
 }
 // où mène chaque objectif de la semaine
-const allerDefi = d => /cardio/i.test(d.en) ? vueTabata() : /strength/i.test(d.en) ? vueCat("renfo") : /daily/i.test(d.en) ? $("defiBtn").click() : /mobility|cool/i.test(d.en) ? vueCalme() : $("mSeance").click();
+const allerDefi = d => /cardio/i.test(d.en) ? vueTabata() : /strength/i.test(d.en) ? ouvrirMuscles({}, () => ouvrirArene()) : /daily/i.test(d.en) ? $("defiBtn").click() : /mobility|cool/i.test(d.en) ? vueCalme() : $("mSeance").click();
 function ouvrirArene(vue) {
   arVue = AR_ALIAS[vue] || vue || "accueil";
   if (!AR_PARENT[arVue] && !arOnglets().some(o => o[0] === arVue)) arVue = "accueil";

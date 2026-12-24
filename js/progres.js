@@ -107,6 +107,7 @@ const auHasard = t => t[Math.floor(Math.random() * t.length)];
 COACH.fr.go = ["À fond !", "Allez, tout donner !", "Intensité maximale !", "C’est parti, ne lâche rien !"];
 COACH.en.go = ["All out!", "Come on, give it everything!", "Maximum intensity!", "Go, don’t give up!"];
 function annonce(e, prec, repos) {   // nom de l'exercice, précédé du bloc quand il change, suivi d'un encouragement en Tabata
+  if (guidageActif && e.autreCote && prec && prec.id === e.id) return gv(PASSAGES[e.id]).replace(/^./, c => c.toUpperCase());   // « Autre jambe »
   if (guidageActif && !repos && prec && e.g && gvSuite(e, prec)) return (e.serie ? PH("serie").slice(2) : PH("tour")) + (e.serie || e.t);   // même exercice : « Série 2 » suffit
   const bloc = e.bn && (!prec || prec.bn !== e.bn) && langueVoix === LANGUE ? (e.g && e.g.bv || e.bn).replace(/\s*\d+\/\d+$/, "") + ". " : "";
   return (bloc && guidageActif && !e.g && gvBloc(e) ? bloc + gv(gvBloc(e)) + " " : bloc) + dire(e) + (posture(e.id) ? (langueVoix === "fr" ? ". Tiens la position" : ". Hold the position") : "") + (alterneEx(e.id) ? (langueVoix === "fr" ? ". En alternant les côtés" : ". Alternating sides") : "") + (e.series ? PH("serie") + e.serie : "") + (!repos && routine.tbt && e.duree <= 20 && coachActif ? ". " + auHasard(COACH[langueVoix].go) : "");

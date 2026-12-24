@@ -24,7 +24,7 @@ const GV = {
   recup: { haut: [["Relâche les bras et respire lentement.", "Relax your arms and breathe slowly."], ["Secoue les bras, épaules basses.", "Shake your arms, shoulders low."], ["Souffle longuement par la bouche.", "Breathe out long through your mouth."]], bas: [["Marche un peu et respire lentement.", "Walk a little and breathe slowly."], ["Secoue les jambes, reste debout.", "Shake your legs, stay standing."], ["Souffle longuement par la bouche.", "Breathe out long through your mouth."]] },
   avis: ["Trop facile ou trop dur ? Dis-le à l’écran, la suite s’adapte.", "Too easy or too hard? Tap the screen, the next set adapts."], boire: ["Bois une gorgée d’eau.", "Take a sip of water."], moitie: ["Tu es à la moitié de la séance.", "You’re halfway through the workout."],
   une: ["Plus qu’une série.", "One set to go."], unTour: ["Plus qu’un tour.", "One round to go."],
-  place: ["Mets-toi en place.", "Get into position."], pret: ["Prépare-toi.", "Get ready."], derniere: ["Dernière série. Donne ce qu’il te reste.", "Last set. Give what you have left."], dernTour: ["Dernier tour. Donne ce qu’il te reste.", "Last round. Give what you have left."], repart: ["Même rythme.", "Same pace."]
+  place: ["Mets-toi en place.", "Get into position."], pret: ["Prépare-toi.", "Get ready."], derniere: ["Dernière série.", "Last set."], dernTour: ["Dernier tour.", "Last round."], fond: ["Donne ce qu’il te reste.", "Give what you have left."], repart: ["Même rythme.", "Same pace."]
 };
 const GV_RESTE = { serie: n => [`Encore ${n} séries.`, `${n} sets to go.`], tour: n => [`Encore ${n} tours.`, `${n} rounds to go.`] };
 Object.assign(COACH.fr, { mu: ["Dix secondes. Les dernières répétitions comptent le plus.", "Encore dix secondes, reste propre.", "Dix secondes, ne lâche pas maintenant."] });
@@ -46,9 +46,10 @@ function guideEffort(e, dejaDit, apres = 0) {
   if (d < 12) return plan;
   // cale des phrases tous les 7 s au moins entre deux instants, dans l'ordre d'importance donné
   const caler = (de, a, l) => { l = l.filter(Boolean); const k = Math.min(l.length, Math.floor((a - de) / 7) + 1), pas = k > 1 ? Math.min(11, (a - de) / (k - 1)) : 0; if (a >= de) l.slice(0, k).forEach((x, i) => dire1(de + i * pas, x)); };
-  if (g && g.f === "f") { dire1(1, gv(GV.fin[0])); if (d <= 50) { dire1(d * .5, gv(GV.fin[1])); dire1(d * .5 + 10 > d - 11 ? d - 11 : d * .5 + 10, gv(GV.fin[2])); } return plan; }
+  const debut = Math.max(3, apres, Math.ceil(1.2 + annonce(e, liste[liste.indexOf(e) - 1]).length / 14));   // l'annonce du nom d'abord
+  if (g && g.f === "f") { dire1(debut, gv(GV.fin[0])); if (d <= 50) { dire1(d * .5, gv(GV.fin[1])); dire1(d * .5 + 10 > d - 11 ? d - 11 : d * .5 + 10, gv(GV.fin[2])); } return plan; }
   if (g && ton === "fort") {
-    const m = gvMuscle(e), tenue = g.f === "t" || posture(e.id), T = gvTempo(e), t0 = Math.max(3, apres, Math.ceil(1.2 + annonce(e, liste[liste.indexOf(e) - 1]).length / 14)), reps = !T.length ? 0 : n || apres ? 1 : 2;
+    const m = gvMuscle(e), tenue = g.f === "t" || posture(e.id), T = gvTempo(e), t0 = debut, reps = !T.length ? 0 : n || apres ? 1 : 2;
     for (let i = 0; i < reps; i++) T.forEach((x, k) => t0 + i * T.length + k < w - 14 && dire1(t0 + i * T.length + k, x));
     const de = t0 + reps * T.length + 1, S = MU_SENS[e.id], fac = g.f === "d" && S !== "D" ? GV.fac.e : GV.fac[g.f] || null, air = S && gv(GV_AIR[S]), effort = g.rir != null && !tenue && gv(GV.rir[Math.min(3, g.rir)]), sens = m && gv(GV.mu[n % 2](m));
     if (INTENSE_AJ.test(e.id)) return caler(de, w - 15, [gv(GV.vif[0]), c[n % 2 ? 2 : 1], gv(GV.vif[1])]), plan;   // sauts : la vitesse, jamais l'épuisement
@@ -57,24 +58,24 @@ function guideEffort(e, dejaDit, apres = 0) {
     return plan;
   }
   // autres blocs : placement, geste et vigilance comme avant, puis la respiration ou l'amplitude dans les silences de plus de 13 s
-  Object.assign(plan, apres ? {} : consignesDe(e, dejaDit)); const l = GV[ton], m = ton === "calme" && gvMuscle(e), pool = [m && gv(GV.etire(m)), ...l.map((_, i) => gvN(l, gr + i))].filter(Boolean), pris = [d - Math.max(3, apres), ...Object.keys(plan).map(Number), ...ch, 11].sort((a, b) => b - a); let k = 0;
+  Object.assign(plan, apres ? {} : consignesDe(e, dejaDit)); const long = d > 90 || /^(c|rn|na|cy|es)_/.test(e.id), l = long ? [] : ton === "calme" && !e.etir ? [GV.calme[2], GV.doux[1]] : GV[ton], m = !long && e.etir && ton === "calme" && gvMuscle(e), pool = [m && gv(GV.etire(m)), ...l.map((_, i) => gvN(l, gr + i))].filter(Boolean), pris = [d - Math.max(3, apres), ...Object.keys(plan).map(Number), ...ch, 11].sort((a, b) => b - a); let k = 0;
   for (let i = 0; i < pris.length - 1; i++) { const r = Math.round((pris[i] + pris[i + 1]) / 2); if (pris[i] - pris[i + 1] >= 15 && k < pool.length && !ch.some(x => Math.abs(x - r) < 5)) plan[r] = pool[k++]; }
   return plan;
 }
 /* Repos : première phrase, puis { secondes restantes: texte } */
 const gvBloc = e => GV.bloc[/approche|warm-up sets/i.test(e.bn || "") ? "appr" : tonPhase(e)];
-const gvSuite = (e, p) => p && e.id === p.id && (e.serie > 1 || e.t > 1 && e.t === p.t + 1);   // même exercice, série suivante
+const gvSuite = (e, p) => p && e.id === p.id && !e.autreCote && (e.serie ? e.serie === p.serie + 1 : e.t > 1 && e.t === p.t + 1);   // même exercice, série suivante
 const gvMoitie = i => { const s = liste.map(e => e.duree + (e.r || 0)), tot = s.reduce((a, b) => a + b, 0); let t = 0, k = 0; for (; k < s.length && t + s[k] < tot / 2; k++) t += s[k]; return k === i; };
 function gvRepos(e, p, d) {   // phrase dite au début du repos (e : exercice suivant, p : celui qui vient de finir)
   const n = e.serie ? e.series - e.serie + 1 : 0, tour = p && p.ft && e.tt ? e.tt - e.t + 1 : 0, repos = PH("repos").split(". ")[0] + ". ";
-  const compte = tour > 1 ? gv(GV_RESTE.tour(tour)) + " " : n > 1 && e.serie > 1 ? gv(GV_RESTE.serie(n)) + " " : tour === 1 ? gv(GV.unTour) + " " : n === 1 && e.serie > 1 ? gv(GV.une) + " " : "";
+  const duo = e.g && e.g.bv && e.tt && MU_ID[e.g.m], compte = duo ? "" : tour > 1 ? gv(GV_RESTE.tour(tour)) + " " : n > 1 && e.serie > 1 ? gv(GV_RESTE.serie(n)) + " " : tour === 1 ? gv(GV.unTour) + " " : n === 1 && e.serie > 1 ? gv(GV.une) + " " : "";
   if (gvSuite(e, p)) return repos + compte.trim();
   const c0 = consigneRepos(e, d); return repos + compte + PH("repos").split(". ")[1] + annonce(e, p, true) + (c0 ? ". " + c0 : "");
 }
 function guideRepos(e, p, d, i = index) {
-  const plan = {}, memes = gvSuite(e, p), c = consignes(e.id), gr = gvGraine(p || e), Z = p && p.g && MU_ID[p.g.m] && MU_ID[p.g.m][3] === "bas" ? "bas" : "haut", der = e.serie ? e.serie === e.series && e.series > 1 : e.tt > 1 && e.t === e.tt && p && p.ft; if (d < 20 || tonPhase(e) === "calme") return plan;
+  const plan = {}, memes = gvSuite(e, p), c = consignes(e.id), gr = gvGraine(p || e), Z = p && p.g && MU_ID[p.g.m] && MU_ID[p.g.m][3] === "bas" ? "bas" : "haut", fond = e.g && e.g.rir <= 1 && !barreLourde(e.id) && !INTENSE_AJ.test(e.id) ? " " + gv(GV.fond) : "", serie = e.serie || e.g && e.g.bv, der = e.serie ? e.serie === e.series && e.series > 1 : e.tt > 1 && e.t === e.tt && p && p.ft; if (d < 20 || tonPhase(e) === "calme") return plan;
   const dire1 = (r, x) => { if (x && r > 4 && r < d - 3) plan[Math.round(r)] = x; }, k1 = p && p.g && !liste.slice(0, i).some(x => x.g);
-  dire1(d >= 45 ? 12 : 8, der ? gv(e.serie ? GV.derniere : GV.dernTour) : (memes ? gv(GV.pret) + (e.serie ? " " + (langueVoix === "fr" ? "Série " : "Set ") + e.serie + "." : "") : gv(GV.place)));
+  dire1(d >= 45 ? 12 : 8, der ? gv(serie ? GV.derniere : GV.dernTour) + fond : (memes ? gv(GV.pret) + (e.serie ? " " + (langueVoix === "fr" ? "Série " : "Set ") + e.serie + "." : "") : gv(GV.place)));
   if (d < 40) return plan;
   const t = memes ? 7 : 12;   // laisse finir la première phrase
   dire1(d - t, k1 ? gv(GV.avis) : gvMoitie(i) ? gv(GV.moitie) : gvN(GV.recup[Z], gr));
@@ -84,7 +85,7 @@ function guideRepos(e, p, d, i = index) {
   return plan;
 }
 let planReposV = {};
-function direRepos(r) { const t = planReposV[r]; if (!t) return; $("conseil").textContent = t; parler(t, 0, 1); }
+function direRepos(r) { const t = planReposV[r]; if (!t) return; $("conseil").textContent = t; parler(t, 0, 1); delete planReposV[r]; }   // dite une fois, même après « +15 s »
 // toutes les phrases ci-dessus, pour les enregistrer avec la voix 2 WORK (outils/voix/recolte.js) : paires [FR, EN]
 function phrasesGuidage() {
   const out = [], f = o => { if (!o) return; if (typeof o === "function") return Object.values(GV_MU).forEach(m => f(o(m))); if (Array.isArray(o) && typeof o[0] === "string") return out.push(o); Object.values(o).forEach(f); };

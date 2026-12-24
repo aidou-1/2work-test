@@ -55,32 +55,33 @@ Object.entries({
 }).forEach(([id, t]) => CONSIGNES[id] = t);
 
 /* --- Les 12 muscles : [clé, nom FR, EN, zone d'échauffement, étirements, finisseur, paliers sans matériel, exercices avec matériel]
-   Paliers : trois créneaux (base ; position étirée ; isolation), quatre niveaux séparés par « | » (débutant | intermédiaire | avancé | expert), du plus simple
-   au plus dur ; « id:façon » (MU_FAC). Avec matériel : exercices par ordre de préférence pour chaque créneau (le premier faisable est pris). --- */
+   Paliers : pour chaque créneau (base ; position étirée ; isolation), une seule échelle du plus simple au plus dur, « id:façon » (MU_FAC), et le palier
+   de départ de chaque niveau (débutant, intermédiaire, avancé, expert ; « - » = pas ce créneau). « Trop facile » monte d'un palier, « trop dur » descend.
+   Avec matériel : exercices par ordre de préférence pour chaque créneau (le premier faisable est pris). --- */
 const MU = [
-  ["quads", "Quadriceps", "Quads", "bas", "quadDebout", "squat", ["assisDebout squat|squat:l squat:p|squatFreine:p squat:d|squatUni:l squatUni:p squat:s", "fentesalt|fentesalt:l rnFenteSol:p|ftBulgareChaise ftBulgareChaise:l|ftBulgareChaise:l ftBulgareChaise:d ftBulgareChaise:s", "chaise:t|chaise:t|chaise:t|chaise:t"],
+  ["quads", "Quadriceps", "Quads", "bas", "quadDebout", "squat", [["assisDebout squat squat:l squat:p squat:d squat:s squatUni squatUni:l squatUni:p squatUni:d", "0247"], ["fentesalt fentesalt:l rnFenteSol:l rnFenteSol:p ftBulgareChaise ftBulgareChaise:l ftBulgareChaise:p ftBulgareChaise:d ftBulgareChaise:s", "0146"], ["chaise:t", "0000"]],
     ["squatBarre hackSquat presseCuisses goblet", "bulgare presseCuisses dbLunge stepUp", "legExt"]],
-  ["fessiers", "Fessiers", "Glutes", "bas", "figure4", "pont", ["pont pont:p|pontuni pontuni:p|muHipUni muHipUni:l|muHipUni:p muHipUni:d muHipUni:s", "fente|fente:l rnFenteSol:l|rnFenteSol:p ftBulgareChaise:l|ftBulgareChaise:p rnFenteSol:d rdlUni:l", "hydrant|donkeyKick|donkeyKick:p|donkeyKick:p bxClam:p"],
+  ["fessiers", "Fessiers", "Glutes", "bas", "figure4", "pont", [["pont pont:p pontuni pontuni:l pontuni:p muHipUni muHipUni:l muHipUni:p muHipUni:d muHipUni:s", "0257"], ["fente fente:l rnFenteSol:l rnFenteSol:p rnFenteSol:d rdlUni:l rdlUni:p", "0135"], ["hydrant donkeyKick donkeyKick:l donkeyKick:p", "0123"]],
     ["hipThrust", "dbRDL bulgare dbLunge stepUp", "kickbackPoulie abducteurs bandWalk"]],
-  ["ischios", "Ischios", "Hamstrings", "bas", "ischioCouche", "ftIschios", ["ftIschios|ftIschios:l ftIschios:p|muIschioGliss muIschioGliss:l|muIschioGliss:l muIschioGliss:d", "rdl|rdl rdl:l|rdl:l rdl:p|rdl:p rdl:s", "extender|extender:l|extender:p|extender:p"],
+  ["ischios", "Ischios", "Hamstrings", "bas", "ischioCouche", "ftIschios", [["ftIschios ftIschios:l ftIschios:p muIschioGliss muIschioGliss:l muIschioGliss:p muIschioGliss:d", "0135"], ["rdl rdl:l rdl:p rdl:s", "0012"], ["extender extender:l extender:p", "0122"]],
     ["rdlBarre dbRDL bxKbSouleve", "legCurl", ""]],
-  ["dos", "Dos", "Back", "haut", "enfantStat", "superman", ["superman superman:p|muTable muTable:p|muTable:l muTable:d|muTable:p muTable:d muTable:s", "swimmingPil|muYTW|muYTW:l|muYTW:p muYTW:d", "muYTW|superman:p|superman:p|superman:d"],
+  ["dos", "Dos", "Back", "haut", "enfantStat", "superman", [["superman superman:p muTable muTable:l muTable:p muTable:d muTable:s", "0234"], ["swimmingPil muYTW muYTW:l muYTW:p muYTW:d", "0123"], ["muYTW superman:l superman:p superman:d", "0122"]],
     ["tractions ezRow rowPoulie dbRow bandRow", "poulieTirage rowPoulie dbRow bandRow", "facePull oiseau bandPullApart pullover"]],
-  ["pecs", "Pectoraux", "Chest", "haut", "murPecs", "muPompesIncl", ["pompesMur muPompesIncl|pompes pompes:p|pompes:l pompes:d|muPompesDecl:l muPompesDecl:d muPompesDecl:s", "muPompesIncl|muPompesIncl:p pompes:p|muPompesDecl muPompesDecl:l|pompes:d pompes:s", "echPresse:t|echPresse:t|echPresse:t|echPresse:t"],
+  ["pecs", "Pectoraux", "Chest", "haut", "murPecs", "muPompesIncl", [["pompesMur muPompesIncl muPompesIncl:l pompes pompes:l pompes:p pompes:d muPompesDecl:l muPompesDecl:p muPompesDecl:d muPompesDecl:s", "0347"], ["muPompesIncl muPompesIncl:l muPompesIncl:p muPompesDecl muPompesDecl:l pompes:p pompes:d pompes:s", "0236"], ["echPresse:t", "0000"]],
     ["benchBarre dbPress chestPress ezBench bandChest", "inclineHalteres crossover pecDeck dbPress bandChest", "pecDeck crossover bandChest"]],
-  ["epaules", "Épaules", "Shoulders", "haut", "brasCroise", "rotEpaule", ["planchetouch|pike pike:p|pike:l pike:d|pike:p pike:d", "rotEpaule|muYTW|muYTW:l|muYTW:l muYTW:p", "|rotEpaule:l|rotEpaule:l|rotEpaule:p"],
+  ["epaules", "Épaules", "Shoulders", "haut", "brasCroise", "rotEpaule", [["planchetouch pike pike:l pike:p pike:d", "0123"], ["rotEpaule muYTW muYTW:l muYTW:p", "0123"], ["rotEpaule rotEpaule:l rotEpaule:p", "-012"]],
     ["militaire dbShoulder shoulderMachine kbPress", "dbLateral", "facePull oiseau bandPullApart bandRotExt"]],
-  ["triceps", "Triceps", "Triceps", "haut", "triceps", "muTriMur", ["muTriMur|pompesserrees pompesserrees:p|pompesserrees:l pompesserrees:d|pompesserrees:p pompesserrees:d pompesserrees:s", "|muTriMur|muTriMur:l muTriMur:p|muTriMur:p muTriMur:d", ""],
+  ["triceps", "Triceps", "Triceps", "haut", "triceps", "muTriMur", [["muTriMur pompesserrees pompesserrees:l pompesserrees:p pompesserrees:d pompesserrees:s", "0123"], ["muTriMur muTriMur:l muTriMur:p muTriMur:d", "-012"], ["", "----"]],
     ["ezSkull dips poulieTriceps extNuque", "extNuque poulieTriceps", "poulieTriceps"]],
-  ["biceps", "Biceps", "Biceps", "haut", "etBiceps", "muCurlServ", ["muCurlServ|muCurlServ:l|muCurlServ:p|muCurlServ:d", "|muTable|muTable:l|muTable:p muTable:d", ""],
+  ["biceps", "Biceps", "Biceps", "haut", "etBiceps", "muCurlServ", [["muCurlServ muCurlServ:l muCurlServ:p muCurlServ:d", "0123"], ["muTable muTable:l muTable:p muTable:d", "-012"], ["", "----"]],
     ["ezCurl dbCurl chinups", "curlPupitre curlMarteau", "curlMarteau"]],
-  ["adducteurs", "Adducteurs", "Inner thighs", "bas", "papillon", "lateral", ["sumo|lateral lateral:l|cossack cossack:l|cossack:l cossack:p cossack:s", "ftAdducteurs|ftAdducteurs:l|copenhague|copenhagueLong", ""],
+  ["adducteurs", "Adducteurs", "Inner thighs", "bas", "papillon", "lateral", [["sumo lateral lateral:l cossack cossack:l cossack:p cossack:s", "0134"], ["ftAdducteurs ftAdducteurs:l copenhague copenhagueLong", "0123"], ["", "----"]],
     ["adducteursMachine bxFenteLat", "", ""]],
-  ["mollets", "Mollets", "Calves", "bas", "molletMur", "calfraise", ["calfraise calfraise:p|mollet1 mollet1:p|mollet1:l mollet1:p|mollet1:p mollet1:s", "rnMolletsFlechis|rnMolletsFlechis:l|rnMolletsFlechis:p|rnMolletsFlechis:p rnMolletsFlechis:s", "||alfredson:l|alfredson:l"],
+  ["mollets", "Mollets", "Calves", "bas", "molletMur", "calfraise", [["calfraise calfraise:p mollet1 mollet1:l mollet1:p mollet1:d mollet1:s", "0234"], ["rnMolletsFlechis rnMolletsFlechis:l rnMolletsFlechis:p rnMolletsFlechis:s", "0122"], ["alfredson:l alfredson:p", "--00"]],
     ["molletsMachine", "", ""]],
-  ["obliques", "Obliques", "Obliques", "tronc", "lateralDebout", "russian", ["russian|russian:l russian:p|muHanches muHanches:l|muHanches:p muHanches:d", "planchelat:t|planchelat:t|russian:l|russian:p plCorkscrew:l", "wipers|wipers:l|planchelat:t|planchelat:t"],
+  ["obliques", "Obliques", "Obliques", "tronc", "lateralDebout", "russian", [["russian russian:l russian:p muHanches muHanches:l muHanches:p muHanches:d", "0135"], ["planchelat:t russian:l russian:p plCorkscrew:l", "0012"], ["wipers wipers:l planchelat:t", "0122"]],
     ["poulieBucheron discWood discRussian rotElastique", "bxPallof", ""]],
-  ["abdos", "Abdos", "Abs", "tronc", "etSphinx", "crunchInverse", ["crunchInverse crunchInverse:p|crunchInverse:l bxRelevesAlt|bxRelevesAlt:l teaser|teaser:l teaser:p", "deadbug|rollUp|rollUp:l|hollow:t", "planche:t|planche:t|ours:t|planchetouch:l"],
+  ["abdos", "Abdos", "Abs", "tronc", "etSphinx", "crunchInverse", [["crunchInverse crunchInverse:l crunchInverse:p bxRelevesAlt bxRelevesAlt:l teaser teaser:l teaser:p", "0136"], ["deadbug rollUp rollUp:l hollow:t", "0123"], ["planche:t ours:t planchetouch:l", "0012"]],
     ["relevesJambes poulieCrunch roue", "roue poulieCrunch", ""]]
 ];
 const MU_ID = Object.fromEntries(MU.map(m => [m[0], m])), nomMu = k => L(MU_ID[k][1], MU_ID[k][2]);
@@ -114,28 +115,31 @@ const MU_MINI = { tractions: 2, chinups: 2, relevesJambes: 1, roue: 1, squatBarr
 /* Réglages gardés : { m muscles, min, mat, fmt, cr: { "pecs0": +1 } } ; cr = palier appris pendant les séances (« trop facile », « trop dur ») */
 const muPref = () => ({ m: ["pecs", "triceps"], min: 30, mat: monMatos().length ? "mien" : "sans", fmt: "muscle", cr: {}, ...lireJSON("muscler", {}) });
 const muGarder = o => stocker("muscler", JSON.stringify({ ...muPref(), ...o }));
-const muPaliers = t => t.split("|").map(s => s.split(" ").filter(Boolean));
 const muLire = c => { const [id, f] = c.split(":"); return { id, f: f || "n" }; };
+const muEchelle = (M, i) => { const [l, d] = M[6][i]; return { l: l.split(" ").filter(Boolean).map(muLire), d: [...d].map(x => x === "-" ? -1 : +x) }; };
+// barres au-dessus du corps ou dos chargé : jamais jusqu'à l'échec, à la maison comme en salle ; charge réglable : haltères, kettlebell, barre, machine (pas une traction ni un élastique)
+const MU_LOURD = /^(benchBarre|squatBarre|hackSquat|militaire|ezSkull|ezBench)$/, MU_DOS = /^(rdlBarre|souleveTerre|bxTrapBar)$/, barreLourde = id => MU_LOURD.test(id) || MU_DOS.test(id);
+const muKg = id => !!EXERCICES[id].mat && besoins(id).flat().some(k => ["halteres", "kettlebell", "barre", "salle"].includes(k)) && !/chaise|chair/i.test(EXERCICES[id].matTxt || ""), muElast = id => !!EXERCICES[id].mat && !muKg(id) && besoins(id).flat().includes("elastique");
 // une série : durée, consigne écrite (répétitions, façon, effort) et repères pour la voix (g)
-function muSerie(id, f, N, mu, k) {
-  const tenue = f === "t" || posture(id), F = MU_FAC[f] || MU_FAC.n, S = MU_SENS[id], deux = DEUX_PASSAGES.includes(id), uni = !deux && !!(changements(id) || {}).double, w = N.w, charge = !!EXERCICES[id].mat && !/chaise/.test(EXERCICES[id].matTxt || "");
-  const barre = /^(benchBarre|squatBarre|hackSquat|militaire)$/.test(id), rir = barre ? Math.max(1, N.rir) : N.rir;   // charge au-dessus du corps : jamais jusqu'à l'échec
+function muSerie(id, f, N, mu, k, j) {
+  const tenue = f === "t" || posture(id), F = MU_FAC[f] || MU_FAC.n, S = MU_SENS[id], deux = DEUX_PASSAGES.includes(id), uni = !deux && !!(changements(id) || {}).double, w = N.w, charge = muKg(id);
+  const barre = barreLourde(id), rir = barre ? Math.max(1, N.rir) : N.rir;
   const n = Math.max(3, Math.round(w / F[0])), reps = `${n - 1}–${n + 1} ${L("répétitions", "reps")}${uni || deux ? L(" par côté", " per side") : ""}`;
   const tx = tenue ? L(`Tiens ${w} s${uni ? " par côté" : ""}, contracté au maximum`, `Hold ${w} s${uni ? " per side" : ""}, squeezing hard`) : !S ? L(`${w} s sans t’arrêter${uni ? " par côté" : ""} · ${f === "p" ? "arrêt de 2 s à chaque répétition" : f === "n" ? "geste lent, sans élan" : "très lent, 3 s par mouvement"}`, `${w} s non-stop${uni ? " per side" : ""} · ${f === "p" ? "2 s pause on every rep" : f === "n" ? "slow, no momentum" : "very slow, 3 s per movement"}`) : `${reps} · ${L(...(F[2] && S !== "D" ? F[2] : F[1]))}`;
-  return { id, d: uni ? w * 2 : w, presc: tx + (tenue ? "" : " · " + MU_RIR(rir)) + (barre ? L(" · sécurités en place ou partenaire", " · safety bars set or a spotter") : charge && !tenue ? L(" · choisis la charge pour ça", " · pick the weight for that") : ""), g: { m: mu, f: tenue ? "t" : f, rir, ...(charge && { kg: 1 }), ...(k && { k }) }, uni, deux };
+  return { id, d: uni ? w * 2 : w, presc: tx + (tenue ? "" : " · " + MU_RIR(rir)) + (barre ? MU_DOS.test(id) ? L(" · arrête-toi dès que le dos s’arrondit", " · stop as soon as your back rounds") : L(" · sécurités en place ou partenaire", " · safety bars set or a spotter") : !tenue && muElast(id) ? L(" · élastique assez dur pour ça", " · pick a band stiff enough for that") : charge && !tenue ? L(" · choisis la charge pour ça", " · pick the weight for that") : ""), g: { m: mu, f: tenue ? "t" : f, rir, ...(charge && { kg: 1 }), ...(k && { k, j }) }, uni, deux };
 }
 // mouvement d'un créneau selon le matériel, le niveau et le palier appris ; pris = déjà dans la séance
 function muChoix(M, i, o, pris) {
   const nv = MU_ORD(o.niv), dispo = o.mat === "salle" ? FAMILLES_MAT.map(x => x[0]) : o.mat === "mien" ? monMatos() : [], k = M[0] + i;
   for (const id of dispo.length ? M[7][i].split(" ").filter(Boolean) : []) if (EXERCICES[id] && !pris.has(id) && (MU_MINI[id] || 0) <= nv && faisable(id, dispo) && !(o.sans || []).some(z => zonesEx(id).includes(z))) return { id, f: ["n", "n", "l", i ? "p" : "l"][nv], k: "", a: { tractions: "tractionBloquee", chinups: "tractionBloquee" }[id] || id };
-  const P = muPaliers(M[6][i] || ""), tous = P.flat(), d = P.slice(0, nv).flat().length, seg = P[nv] || []; if (!seg.length) return null;
-  const c = Math.max(0, Math.min(tous.length - 1, d + ((o.cr || {})[k] || 0)));
-  // le palier voulu, sinon le plus proche (plus simple d'abord) dont l'exercice n'est pas déjà pris
-  for (const j of tous.map((_, j) => j).sort((a, b) => Math.abs(a - c) - Math.abs(b - c) || a - b)) { const x = muLire(tous[j]); if (EXERCICES[x.id] && !pris.has(x.id) && Math.abs(j - c) <= 4 && !(o.sans || []).some(z => zonesEx(x.id).includes(z))) return { ...x, k, a: muLire((P[nv - 1] || P[0] || [x.id])[0] || x.id).id }; }
+  const E = muEchelle(M, i), d = E.d[nv]; if (!(d >= 0) || !E.l.length) return null;
+  const c = Math.max(0, Math.min(E.l.length - 1, d + ((o.cr || {})[k] || 0))), libre = x => EXERCICES[x.id] && !pris.has(x.id) && !(o.sans || []).some(z => zonesEx(x.id).includes(z));
+  // le palier voulu, sinon le plus proche (plus simple d'abord) dont l'exercice n'est pas déjà pris ; a : le même geste en plus facile, pour la série d'approche
+  for (const j of E.l.map((_, j) => j).sort((a, b) => Math.abs(a - c) - Math.abs(b - c) || a - b)) if (libre(E.l[j]) && Math.abs(j - c) <= 4) { const x = E.l[j], a = E.l.slice(0, j).reverse().find(y => y.id !== x.id && MU_SENS[y.id] === MU_SENS[x.id]); return { ...x, k, j, a: (a || x).id }; }
   return null;
 }
-// veille d'un match ou d'un entraînement de club dur : on n'épuise pas les muscles
-const veilleDure = () => typeof clubsDu === "function" && [0, 1].some(k => clubsDu(decaler(jourCle(), k)).some(c => c.dur));
+// jour ou veille d'un match, d'une compétition (réglés dans un sport) ou d'un entraînement de club dur : on n'épuise pas les muscles
+const veilleDure = () => [0, 1].some(k => { const j = decaler(jourCle(), k), d = (new Date(j + "T12:00").getDay() + 6) % 7; return clubsDu(j).some(c => c.dur) || Object.values(SP).some(G => { const P = lireJSON(G.cle, {}); return P.match != null && P.match !== "" && +P.match === d && !P.treve || P.date === j; }); });
 /* Duos : avec trois muscles ou plus (hors débutant), on alterne deux muscles qui ne se gênent pas. Pendant que l'un travaille, l'autre récupère :
    chaque muscle garde plus d'une minute et demie de repos et la séance contient bien plus de séries dans le même temps. */
 const MU_GENE = { pecs: "epaules triceps", epaules: "pecs triceps", triceps: "pecs epaules", dos: "biceps", biceps: "dos", quads: "fessiers", fessiers: "quads ischios adducteurs", ischios: "fessiers", adducteurs: "fessiers", abdos: "obliques", obliques: "abdos", mollets: "" };
@@ -152,7 +156,7 @@ function composerMuscles(o0) {
   const L0 = MU.filter(M => o.m.includes(M[0])), pris = new Set(), T = L0.map(M => ({ M, l: [], n: 0 })), court = o.min <= 20, plan = [], blocs = [], add = q => plan.push(q);
   if (!T.length) return null;
   const nC = circ ? T.length > 4 ? 1 : T.length > 2 ? 2 : 3 : 3;   // circuit : 4 à 6 exercices enchaînés
-  for (let i = 0; i < nC; i++) T.forEach(t => { const x = muChoix(t.M, i, o, pris); if (x) { pris.add(x.id); t.l.push({ ...muSerie(x.id, x.f, N, t.M[0], x.k), i, a: x.a }); } });
+  for (let i = 0; i < nC; i++) T.forEach(t => { const x = muChoix(t.M, i, o, pris); if (x) { pris.add(x.id); t.l.push({ ...muSerie(x.id, x.f, N, t.M[0], x.k, x.j), i, a: x.a }); } });
   // échauffement de la zone, puis une série facile du premier mouvement de chacun des deux premiers muscles
   const z = L0.some(M => M[3] === "bas") && L0.some(M => M[3] !== "bas") ? "complet" : L0[0][3] === "bas" ? "bas" : "haut", E = ECHS[z], ok = l => l.filter(x => EXERCICES[x]), nE = L("Échauffement", "Warm-up"), nR = L("Retour au calme", "Cool-down");
   const ech = ok([E[0][0], E[0][1], E[1][0], E[1][1]]).filter(x => !pris.has(x)).slice(0, court ? 2 : 4), appr = T.map(t => t.l[0]).filter(Boolean).slice(0, court ? 1 : 2);
@@ -214,33 +218,42 @@ function seanceMuscles(o0 = {}) {
 const lancerMuscles = (o = {}, retour) => { const s = seanceMuscles(o); if (!s) return false; ROUTINES.muscles = { ...s, ...(retour && { retour }) }; CONSEILLES.muscles = s.exercices; ouvrirRoutine("muscles"); return true; };
 
 /* --- Pendant le repos : « trop facile » ou « trop dur » adapte tout de suite les séries suivantes (palier gardé pour les prochaines séances) --- */
-const avisSerie = e => !!e && !!e.g && e.g.f !== "f" && !e.autreCote;
+const avisSerie = e => !!e && !!e.g && e.g.f !== "f";
 const muAvisHtml = () => `<div class="mu-avis" role="group" aria-label="${L("Ressenti de la série", "How the set felt")}"><small>${L("Cette série, c’était…", "That set felt…")}</small><div class="stepper">${[[1, "Trop facile", "Too easy"], [0, "Bien", "Right"], [-1, "Trop dur", "Too hard"]].map(([d, f, e]) => `<button type="button" class="toggle" aria-pressed="false" data-ma="${d}">${L(f, e)}</button>`).join("")}</div><p id="maRes" aria-live="polite"></p></div>`;
 function muAdapter(d) {   // renvoie le texte affiché ; d : +1 plus dur, −1 plus simple, 0 inchangé
-  const e = liste[index], g = e.g, N = MU_NIV[routine.niv] || MU_NIV.inter, suite = liste.map((x, i) => i).filter(i => i > index && liste[i].g && liste[i].id === e.id && liste[i].g.m === g.m && liste[i].g.f === g.f);
-  if (routine) routine.avis = 1;
+  const e = liste[index], g = e.g, suite = liste.map((x, i) => i).filter(i => i > index && liste[i].g && liste[i].id === e.id && liste[i].g.m === g.m && liste[i].g.f === g.f);
+  routine.avis = 1;
   if (!d) return L("Parfait, on garde.", "Great, we keep it.");
+  if (INTENSE_AJ.test(e.id)) return d > 0 ? L("Saute plus haut, sans ajouter de répétitions : c’est la qualité qui compte.", "Jump higher without adding reps: quality is what counts.") : L("Fais moins de répétitions, bien réceptionnées.", "Do fewer reps, with clean landings.");
   if (g.kg) return d > 0 ? L("Ajoute un peu de poids à la prochaine série.", "Add a little weight for the next set.") : L("Baisse un peu la charge à la prochaine série.", "Lower the weight a little for the next set.");
-  let id = e.id, f = g.f, bout = true;
-  if (g.k) { const M = MU_ID[g.k.slice(0, -1)], tous = muPaliers(M[6][+g.k.slice(-1)]).flat(), nv = MU_ORD(routine.niv), base = muPaliers(M[6][+g.k.slice(-1)]).slice(0, nv).flat().length, ici = tous.indexOf(f === "n" || f === "t" && !tous.includes(id + ":t") ? tous.find(x => x === id || x === id + ":n") : id + ":" + f);
-    const autres = new Set(liste.filter(x => x.g && x.id !== e.id).map(x => x.id)); let j = ici + d;
-    while (tous[j] && (autres.has(muLire(tous[j]).id) || DEUX_PASSAGES.includes(muLire(tous[j]).id) !== DEUX_PASSAGES.includes(e.id))) j += d;   // pas un exercice déjà prévu, ni un autre découpage gauche / droite
-    if (ici >= 0 && tous[j]) { ({ id, f } = muLire(tous[j])); bout = false; const p = muPref(); muGarder({ cr: { ...p.cr, [g.k]: j - base } }); } }
-  else if (MU_SENS[e.id]) { const o = ["n", "l", "p", "d"], j = o.indexOf(f || "n") + d; if (o[j]) { f = o[j]; bout = false; } }
-  if (bout) return d > 0 ? L("Déjà la variante la plus dure : ralentis encore la descente, ou ajoute du poids.", "Already the hardest variation: lower even slower, or add weight.") : L("Déjà la variante la plus simple : raccourcis la série, garde un geste propre.", "Already the easiest variation: shorten the set, keep it clean.");
-  const S = muSerie(id, f, N, g.m, g.k), nom = EXERCICES[id].nom, facon = S.presc.split(" · ").slice(-2, -1)[0] || "";
-  suite.forEach(i => { const x = liste[i]; liste[i] = { ...EXERCICES[id], id, duree: S.d, r: x.r, bn: x.bn, t: x.t, tt: x.tt, ft: x.ft, serie: x.serie, series: x.series, lab: x.lab && x.lab.replace(e.nom, nom), presc: S.presc, g: { ...x.g, ...S.g } }; });
-  return (suite.length ? L("Prochaine série : ", "Next set: ") : L("Noté pour la prochaine séance : ", "Noted for next time: ")) + nom + (id === e.id || f !== "n" ? ", " + facon : "") + ".";
+  if (muElast(e.id)) return d > 0 ? L("Prends un élastique plus dur, ou tiens-le plus court.", "Use a stiffer band, or hold it shorter.") : L("Prends un élastique plus souple, ou tiens-le plus long.", "Use a lighter band, or hold it longer.");
+  let id = e.id, f = g.f, j = g.j, ok = false; const FO = ["n", "l", "p", "d"];
+  if (g.k) { const M = MU_ID[g.k.slice(0, -1)], i = +g.k.slice(-1), E = muEchelle(M, i), autres = new Set(liste.filter(x => x.g && x.id !== e.id).map(x => x.id));
+    // deux paliers au plus d'un coup, jamais un exercice déjà prévu ailleurs, ni un autre découpage gauche / droite
+    for (const n of [1, 2]) { const x = E.l[g.j + d * n]; if (!ok && x && !autres.has(x.id) && DEUX_PASSAGES.includes(x.id) === DEUX_PASSAGES.includes(e.id)) { ({ id, f } = x); j = g.j + d * n; ok = true; } }
+    if (!ok && MU_SENS[e.id] && FO[FO.indexOf(f) + d] && E.l[g.j + d]) { f = FO[FO.indexOf(f) + d]; j = g.j + d; ok = true; }   // sinon le même exercice, autre façon de faire
+    if (ok) { const p = muPref(); muGarder({ cr: { ...p.cr, [g.k]: j - E.d[MU_ORD(routine.niv)] } }); } }
+  else if (MU_SENS[e.id]) { const x = FO[FO.indexOf(f || "n") + d]; if (x) { f = x; ok = true; } }
+  if (!ok) return posture(e.id) ? d > 0 ? L("Contracte plus fort et tiens jusqu’au bout.", "Squeeze harder and hold to the end.") : L("Fais une pause de quelques secondes quand tu perds la position.", "Take a few seconds’ break when you lose the position.")
+    : d > 0 ? L("Déjà la variante la plus dure : ralentis encore la descente.", "Already the hardest variation: lower even slower.") : L("Déjà la variante la plus simple : raccourcis la série, garde un geste propre.", "Already the easiest variation: shorten the set, keep it clean.");
+  // même temps d'effort par côté et même réserve que la série d'avant (séance allégée comprise)
+  const uni = !!(changements(e.id) || {}).double && !DEUX_PASSAGES.includes(e.id), S = muSerie(id, f, { ...(MU_NIV[routine.niv] || MU_NIV.inter), w: uni ? e.duree / 2 : e.duree, rir: g.rir ?? 2 }, g.m, g.k, j), nom = EXERCICES[id].nom, facon = L(...(MU_FAC[f] ? MU_FAC[f][2] && MU_SENS[id] !== "D" ? MU_FAC[f][2] : MU_FAC[f][1] : ["", ""]));
+  suite.forEach(i => { const x = liste[i], a = x.autreCote && " · " + L(...PASSAGES[id]); liste[i] = { ...x, ...EXERCICES[id], id, duree: S.d, presc: S.presc, lab: x.lab && x.lab.replace(e.nom.split(" · ")[0], nom), g: { ...x.g, ...S.g }, ...(a && { nom: nom + a }) }; });
+  if (!suite.length && !g.k) return L("Bien noté. Pour changer toute la séance : règle le niveau avant de la relancer.", "Noted. To change the whole workout, adjust the level before starting it again.");
+  const n = liste[index + 1];
+  return (!suite.length ? L("Noté pour la prochaine séance : ", "Noted for next time: ") : n && n.id === id ? L("Prochaine série : ", "Next set: ") : L("À ta prochaine série de ce mouvement : ", "On your next set of this movement: ")) + nom + (facon && MU_SENS[id] ? ", " + facon : "") + ".";
 }
-// fin de séance notée trop facile ou trop dure, sans avis donné pendant les repos : tous les mouvements changent d'un palier
+// fin de séance notée trop facile ou trop dure, sans avis donné pendant les repos : tous les mouvements changent d'un palier.
+// Un nouvel avis repart des paliers d'avant la note au lieu de s'ajouter au précédent ; « juste bien » les remet.
 function muPalierSeance(d) {
-  const p = muPref(), cr = { ...p.cr }, ks = [...new Set(routine.plan.map(q => q.g && q.g.k).filter(Boolean))]; if (!ks.length || routine.avis) return "";
-  ks.forEach(k => { const P = muPaliers(MU_ID[k.slice(0, -1)][6][+k.slice(-1)]), base = P.slice(0, MU_ORD(routine.niv)).flat().length, max = P.flat().length - 1 - base; cr[k] = Math.max(-base, Math.min(max, (cr[k] || 0) + d)); });
-  muGarder({ cr }); return d > 0 ? L("Prochaine fois : des variantes plus dures sur chaque muscle.", "Next time: harder variations for each muscle.") : L("Prochaine fois : des variantes plus simples sur chaque muscle.", "Next time: easier variations for each muscle.");
+  const ks = [...new Set(routine.plan.map(q => q.g && q.g.k).filter(Boolean))]; if (!ks.length || routine.avis) return "";
+  const cr = { ...(routine.crAvant = routine.crAvant || muPref().cr) };
+  if (d) ks.forEach(k => { const E = muEchelle(MU_ID[k.slice(0, -1)], +k.slice(-1)), b = E.d[MU_ORD(routine.niv)]; if (b >= 0) cr[k] = Math.max(-b, Math.min(E.l.length - 1 - b, (cr[k] || 0) + d)); });
+  muGarder({ cr }); return !d ? "" : d > 0 ? L("Prochaine fois : des variantes plus dures sur chaque muscle.", "Next time: harder variations for each muscle.") : L("Prochaine fois : des variantes plus simples sur chaque muscle.", "Next time: easier variations for each muscle.");
 }
 
 /* --- Séries par muscle : comptées à la fin de chaque séance (« mu » dans l'historique), pour viser 10 séries par muscle et par semaine --- */
-function seriesMu(l = liste) { const o = {}; l.forEach(e => { if (!e || e.autreCote || !(e.duree >= 20) || e.etir || blocFixe(e)) return; const m = e.g && e.g.m || ((MU_SENS[e.id] || posture(e.id)) && muDe(e.id)); if (m && MU_ID[m]) o[m] = (o[m] || 0) + 1; }); return o; }
+function seriesMu(l = liste) { const o = {}; if (["echauffement", "calme", "souffle"].includes(mode)) return o; l.forEach(e => { if (!e || !e.fait || e.autreCote || !(e.duree >= 20) || e.etir || blocFixe(e)) return; const m = e.g && e.g.m || ((MU_SENS[e.id] || posture(e.id)) && muDe(e.id)); if (m && MU_ID[m]) o[m] = (o[m] || 0) + 1; }); return o; }
 const volSemaine = (jours = 7) => { const o = {}, d = decaler(jourCle(), 1 - jours); lireHist().forEach(x => x.mu && x.j >= d && Object.entries(x.mu).forEach(([k, n]) => o[k] = (o[k] || 0) + n)); return o; };
 
 /* --- Écran « Muscler mon corps » : les muscles, une ligne de réglages, et la séance prévue en direct --- */
