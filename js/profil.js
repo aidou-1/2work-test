@@ -233,7 +233,7 @@ function rendreSemaine() {   // séance du jour et salutation
   const p = lireProfil(), Z = $("semaineCarte"); if (!Z) return;
   if (typeof carteBilan === "function") carteBilan();   // le dimanche et le lundi : bilan de la semaine (js/masemaine.js)
   if (typeof carteSuivi === "function") carteSuivi();   // séances faites, à faire et à rattraper cette semaine
-  $("hTxt").innerHTML = p.nom ? L("On s’y met,<br>", "Ready,<br>") + `<span class="h-nom">${propre(p.nom)}${L(" ?", "?")}</span>` : T("On s’y met ?");   // le prénom et la flamme sur la même ligne
+  $("hTxt").innerHTML = p.nom ? L("On s’y met,<br>", "Ready,<br>") + `<span class="h-nom">${propre(p.nom)}${L(" ?", "?")}</span>` : T("On s’y met ?").replace(" ?", "\u00a0?");   // le prénom et la flamme sur la même ligne
   const S = semaine(), auj = jourSemaine(), x = S.find(s => s.j === auj), fait = lireHist().some(h => h.j === jourCle());
   if (!x && carteJourComplet(Z)) return;   // clubs ou programme : le club du jour, la mobilité prévue ou le repos
   if (!S.length) { Z.innerHTML = `<button class="sc-corps" id="scOuvrir" data-planifier><span class="sc-ico">${ico("agenda")}</span><span><strong>${L("Planifie ta semaine", "Plan your week")}</strong><small>${L("Choisis tes jours, l’appli place tes séances", "Pick your days, the app places your workouts")}</small></span></button>`; }

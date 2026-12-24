@@ -34,7 +34,7 @@ Fichier unique et partagé : `CLAUDE.md` et `GEMINI.md` l'importent. Toute règl
 - **Textes** :
   - en français, avec la version anglaise via `L("fr", "en")` ;
   - les textes fixes d'`index.html` se traduisent dans `UI_EN` (`js/donnees.js`) ;
-  - une nouveauté visible s'explique dans `js/guide.js` (MAJ, GUIDE, INFOS).
+  - une nouveauté visible s'explique dans `js/guide.js` (NOUVEAUTES : 6 lignes courtes au plus, GUIDE, INFOS).
 - **Code** :
   - compact, sans répétition ;
   - réutiliser les fonctions existantes : `seanceBlocs`, `blocHtml`, `ouvrirFeuilleInfo`, `stocker`, `lire`… ;

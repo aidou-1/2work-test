@@ -29,7 +29,7 @@ export const invitation = async () => "abcdefghj", nouvelleInvitation = invitati
 '''
 PREPARE = '''([lang, theme]) => { localStorage.clear(); stocker('langue', lang); stocker('theme', theme === 'dark' ? 'sombre' : 'clair'); sessionStorage.setItem('guideInstall', '1');
   stocker("saisonVue", String(kCourant()));
-  stocker('bienvenue', '1'); stocker('bienvenue2', '1'); stocker('guideVu', JSON.stringify(GUIDE.map(g => g[0])));
+  stocker('bienvenue', '1'); stocker('bienvenue2', '1'); stocker('guideVu', JSON.stringify([...GUIDE.map(g => g[0]), VERSION_NOUV]));
   stocker('historique', JSON.stringify(Array.from({ length: 20 }, (_, i) => ({ j: decaler(jourCle(), i - 21), t: 'Étirements ' + i, m: 'seance', s: 1500, n: 8, c: 'complet', ef: 5 })))); }'''
 # contraste entre la couleur d'un texte et le fond réellement affiché derrière lui (texte rendu transparent le temps de la capture)
 def contraste(page, sel):
@@ -112,7 +112,7 @@ with sync_playwright() as p:
         verif(page.evaluate('''() => { const n = Object.getOwnPropertyDescriptor(Navigator.prototype, 'onLine'); Object.defineProperty(navigator, 'onLine', { get: () => false, configurable: true });
             const u = x => new URL(x, location.href).href, g = { ...lireAvatar(), g: 'g' }, f = { ...g, g: 'f' }; MOI_GARDEES = new Set(); const sans = !perso3d(g) && !perso3d(f);
             MOI_GARDEES = new Set([u(reglages3d(g).base)]); const ok = perso3d(g) && !perso3d(f); MOI_GARDEES.add(u(IM3.calques[teteFille(f)].p)); const ok2 = perso3d(f); delete navigator.onLine; return sans && ok && ok2; }'''), '3D gardée hors ligne')
-        verif(page.evaluate("() => GUIDE.some(s => s[6] === 'jourAuto' && s[0] === 'jourTete')"), 'nouveauté annoncée')
+        verif(page.evaluate("() => NOUVEAUTES.length > 0 && NOUVEAUTES.length <= 6 && NOUVEAUTES.every(n => n[1].length < 170) && INFOS.every(x => RUBRIQUES.some(r => r[0] === x[0]))"), 'nouveauté annoncée')
 
         verif(not errors, errors); print(f'✓ {lang} {theme} {role}'); c.close()
     nav.close()

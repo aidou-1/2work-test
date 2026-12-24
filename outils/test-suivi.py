@@ -9,7 +9,7 @@ class Muet(http.server.SimpleHTTPRequestHandler):
 srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Muet, directory=str(ROOT)))
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 PREP = r'''() => { const auj = jourCle(), wd = j => (new Date(j + "T12:00").getDay() + 6) % 7, hier = decaler(auj, -1), t = Object.keys(typesClub('boxe'));
-  marquerVus(GUIDE);
+  marquerVus([...GUIDE, [VERSION_NOUV]]);
   spGarder('boxe', { ...spPref('boxe'), jours: [wd(hier), wd(decaler(auj, -9))], types: { [wd(hier)]: t[t.length - 1] }, clubMin: 90 });
   // séance perso prévue avant-hier, dans la semaine en cours si possible
   stocker('planning', JSON.stringify({ jours: [wd(decaler(auj, -2))], heure: '18:00', clubs: [], prog: '', types: [], choix: {} }));

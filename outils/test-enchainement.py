@@ -7,7 +7,7 @@ class Muet(http.server.SimpleHTTPRequestHandler):
 srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Muet, directory=str(ROOT)))
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 PREP = '''lang => { localStorage.clear(); stocker('langue', lang); stocker('bienvenue','1'); stocker('bienvenue2','1'); sessionStorage.setItem('guideInstall','1');
-  stocker('guideVu', JSON.stringify(GUIDE.map(g => g[0]))); stocker('aventureIntro2','1');
+  stocker('guideVu', JSON.stringify([...GUIDE.map(g => g[0]), VERSION_NOUV])); stocker('aventureIntro2','1');
   const S = infoSaison(etatJeu().cur.k), j = numJ(jourCle()) - numJ(S.debut || S.l || jourCle());
   stocker('historique', JSON.stringify(Array.from({ length: 10 }, (_, i) => ({ j: decaler(jourCle(), -i), t: 'Séance ' + i, m: 'seance', s: 1800, n: 8, c: ['boxe','foot'][i % 2], ef: 6 }))));
   const E = etatJeu(); stocker('saisonVue', String(E.cur.k)); stocker('rangVu', E.cur.k + ':' + E.cur.idx); }'''

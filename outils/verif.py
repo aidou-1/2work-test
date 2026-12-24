@@ -108,7 +108,7 @@ async def navigateur():
         try:
             await pg.evaluate("entrer()"); await pg.wait_for_timeout(300)
             for n in [1, 3, 4, 5]: await pg.evaluate(f"bienvenue({n})"); await pg.wait_for_timeout(150)
-            await pg.evaluate('localStorage.setItem("guideVu", JSON.stringify(GUIDE.map(g => g[0]))); ecran("menu")')
+            await pg.evaluate('localStorage.setItem("guideVu", JSON.stringify([...GUIDE.map(g => g[0]), VERSION_NOUV])); ecran("menu")')
         except Exception as x: err.append(f"accueil : {x}")
         pb.extend(await pg.evaluate(JS_SPORTS))
         pb.extend(await pg.evaluate(JS_PARCOURS))

@@ -11,7 +11,7 @@ for n in ['a', 'b']: (tmp / n).mkdir(); [(tmp / n / f.name).symlink_to(f) for f 
 sw = (ROOT / 'sw.js').read_text(); (tmp / 'a' / 'sw.js').write_text(sw); (tmp / 'b' / 'sw.js').write_text(sw.replace('const V = "2work-v', 'const V = "2work-vAUTRE'))
 srv = Srv(('127.0.0.1', 0), functools.partial(Muet, directory=str(tmp))); threading.Thread(target=srv.serve_forever, daemon=True).start()
 U = f'http://127.0.0.1:{srv.server_port}/'
-PREP = '''() => { localStorage.clear(); stocker('langue','fr'); stocker('bienvenue','1'); stocker('bienvenue2','1'); sessionStorage.setItem('guideInstall','1'); stocker('guideVu', JSON.stringify(GUIDE.map(g => g[0])));
+PREP = '''() => { localStorage.clear(); stocker('langue','fr'); stocker('bienvenue','1'); stocker('bienvenue2','1'); sessionStorage.setItem('guideInstall','1'); stocker('guideVu', JSON.stringify([...GUIDE.map(g => g[0]), VERSION_NOUV]));
   stocker('historique', JSON.stringify(Array.from({ length: 60 }, (_, i) => ({ j: decaler(jourCle(), i - 60), t: 'S' + i, m: 'seance', s: 1500, n: 8, c: 'boxe', ef: 6 })))); }'''
 COLLES = '''() => { const S = [...document.querySelectorAll('.carte,.reglage,.prog-carte,.choice,.sec,.primary')].filter(e => e.offsetParent && getComputedStyle(e).position !== 'fixed');
   return S.map(e => [e, e.nextElementSibling]).filter(([e, n]) => S.includes(n)).map(([e, n]) => [e, n, n.getBoundingClientRect().top - e.getBoundingClientRect().bottom, n.getBoundingClientRect().top - e.getBoundingClientRect().top]).filter(x => x[3] > 5 && x[2] < 2).map(x => x[0].innerText.slice(0, 25) + ' / ' + x[1].innerText.slice(0, 25) + ' : ' + x[2]); }'''

@@ -18,7 +18,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(args=['--no-sandbox'])
     for lang in ['fr', 'en']:
         pg = b.new_page(**p.devices['Pixel 7'], service_workers='block'); err = []; pg.on('pageerror', lambda e: err.append(str(e))); pg.route('https://**', lambda r: r.abort()); pg.goto(f'http://127.0.0.1:{srv.server_port}/')
-        pg.evaluate("l=>{localStorage.clear();stocker('langue',l);stocker('bienvenue','1');stocker('bienvenue2','1');sessionStorage.setItem('guideInstall','1');stocker('guideVu',JSON.stringify(GUIDE.map(g=>g[0])));stocker('routine_etDos',JSON.stringify(['catcow','enfantStat']))}", lang)
+        pg.evaluate("l=>{localStorage.clear();stocker('langue',l);stocker('bienvenue','1');stocker('bienvenue2','1');sessionStorage.setItem('guideInstall','1');stocker('guideVu',JSON.stringify([...GUIDE.map(g => g[0]), VERSION_NOUV]));stocker('routine_etDos',JSON.stringify(['catcow','enfantStat']))}", lang)
         pg.reload(); pg.wait_for_timeout(500); pg.evaluate('entrer();entrer()'); pg.wait_for_timeout(500); o, vues = pg.evaluate(JS); assert not o, (len(o), o[:20])
         pg.evaluate("$('mCalme').click()"); pg.wait_for_timeout(400); pg.locator('[data-etd="25"]').tap(); assert pg.evaluate('dureeEtir()') == 25; pg.wait_for_timeout(200); pg.screenshot(path=f'/tmp/etir-menu-{lang}.png', full_page=True)
         pg.evaluate('vueEtir()'); pg.wait_for_timeout(300); assert pg.locator('#choicesR .choice').count() == 11   # 10 zones + la version réglée à la main, conservée
