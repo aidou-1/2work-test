@@ -4,7 +4,8 @@ Usage : python3 outils/images-moi.py <dossier 04_a_rendre> <image de référence
 - Vêtements et accessoires : le calque = ce qui diffère du personnage de référence (même pose, même cadrage),
   découpé en un « patch » WebP et un masque PNG (zone à remplacer, bords adoucis), recadrés à leur rectangle.
 - Murs, sols, objets, badges, emblèmes, aura, plaque : redimensionnés en WebP.
-- Écrit js/images-moi.js (IMAGES_MOI) : chemins, rectangles des calques, cadrage commun. Rien d'autre n'est modifié."""
+- Écrit js/images-moi.js (IMAGES_MOI) : chemins, rectangles des calques, cadrage commun. Rien d'autre n'est modifié.
+Ensuite, lancer outils/images-moi-nettoie.py (cheveux, accessoires de la fille, ombres des hauts)."""
 import sys, os, re, json, glob, hashlib
 import numpy as np, cv2
 from PIL import Image
@@ -292,11 +293,7 @@ def masquePose(im, dessous):
     plein = cv2.copyMakeBorder(d, 1, 1, 1, 1, cv2.BORDER_CONSTANT, 0); cv2.floodFill(plein, None, (0, 0), 128); trou = (plein[1:-1, 1:-1] == 0).astype(np.uint8)
     n, lab, st, _ = cv2.connectedComponentsWithStats(trou, 8); d[np.isin(lab, [i for i in range(1, n) if st[i, 4] < 6000])] = 255
     return cv2.GaussianBlur(d, (0, 0), 1.2)
-# bras levés près de la tête : copie « _b » du haut de chaque calque de pose, posée après la coiffure (sinon une coiffure longue ou afro les efface)
-RAMPE = np.clip((YP + int(.40 * (Y1 - YP)) - np.arange(ref.shape[0])) / 24, 0, 1)[:, None]
-def ecrirePose(idf, im, m, drap):
-    ecrireCalque(idf, im, m, drap); mb = (m * RAMPE * (im[..., 3] > 40)).astype(np.uint8)   # seulement le bras lui-même : là où le bras est parti, la coiffure reste
-    if (mb > 8).sum() > 400: ecrireCalque(idf + "_b", im, mb, drap)
+ecrirePose = ecrireCalque   # en pose, js/moi.js repose le calque entier devant les cheveux
 for pd in sorted(glob.glob(os.path.join(SRC, "poses", "*", "base.png"))):
     p = os.path.basename(os.path.dirname(pd)); PB = np.array(Image.open(pd).convert("RGBA"))
     if PB.shape != ref.shape: continue

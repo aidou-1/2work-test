@@ -110,9 +110,9 @@ function piecesPortees(a) {
   // expression du visage selon la vitalité (« plein d'énergie » = l'image d'origine)
   const x = a._e && a._e !== "forme" && IM3.calques[`x_${g}_${a._e}`] ? `x_${g}_${a._e}` : null;
   // ordre : vêtements et accessoires du corps, tête (fille), visage, coiffure, puis accessoires de tête par-dessus les cheveux
-  const bras = p ? [haut, ...corps].filter(Boolean).map(id => id + "_b") : [];   // bras levés redessinés devant la coiffure
-  return [calque3d(a.chaus), calque3d(a.bas), haut, ...corps, f && tf, x, h, ...bras,
-    ...acc.filter(id => TETE3D.test(id)).map(id => f ? alias3d(id).map(i => "f_" + i).find(i => IM3.calques[i]) : calque3d(id))].filter(id => id && IM3.calques[id]);
+  const devant = p ? [haut, ...corps].filter(Boolean).map(id => ">" + id) : [];   // en pose, bras et haut repassent devant les cheveux (« > » : posé dessus, sans rien effacer)
+  return [calque3d(a.chaus), calque3d(a.bas), haut, ...corps, f && tf, x, h, ...devant,
+    ...acc.filter(id => TETE3D.test(id)).map(id => f ? alias3d(id).map(i => "f_" + i).find(i => IM3.calques[i]) : calque3d(id))].filter(id => id && IM3.calques[id.replace(">", "")]);
 }
 // réglages qui changent les couleurs : teinte de peau (des calques peints à la teinte de référence), cheveux, yeux
 // couleur des cheveux : 1 (châtain) est celle des images ; 0 (noir) est une vraie couleur
@@ -142,14 +142,17 @@ function retouche(src, fl, o, peau) {
 function oublie3d(garde) { const l = Object.keys(P3D); for (const k of l.slice(0, Math.max(0, l.length - 24))) if (k !== garde && !document.querySelector(`image[data-p3="${k}"]`)) { URL.revokeObjectURL(P3D[k]); delete P3B[P3D[k]]; delete P3D[k]; } }
 // tenue assemblée une seule fois (même si l'écran se redessine pendant le chargement), gardée en fichier en mémoire (blob) plutôt qu'en texte
 function persoPret(a) {
-  const P = piecesPortees(a), cle = cle3d(a), o = reglages3d(a), fb = IM3.perso.f;
+  const P = piecesPortees(a), Q = P.map(id => IM3.calques[id.replace(">", "")]), cle = cle3d(a), o = reglages3d(a), fb = IM3.perso.f;
   if (P3D[cle]) return Promise.resolve(P3D[cle]); if (!P.length && !o.ch && !o.ye) return Promise.resolve(o.base);
-  return P3P[cle] || (P3P[cle] = Promise.all([chargeImg(o.base), fb ? chargeImg(fb) : null, ...P.flatMap(id => [chargeImg(IM3.calques[id].m), chargeImg(IM3.calques[id].p)])]).then(([base, fbi, ...l]) => new Promise(ok => {
+  return P3P[cle] || (P3P[cle] = Promise.all([chargeImg(o.base), fb ? chargeImg(fb) : null, ...Q.flatMap(k => [chargeImg(k.m), chargeImg(k.p)])]).then(([base, fbi, ...l]) => new Promise(ok => {
     const c = document.createElement("canvas"); c.width = IM3.perso.w; c.height = IM3.perso.h; const x = c.getContext("2d");
     x.drawImage(fbi && (o.ch || o.ye) ? retouche(base, fbi, o, false) : base, 0, 0);
     // un calque est recoloré seulement si un réglage le touche (peau d'un calque peint à la teinte de référence, cheveux, yeux) ; la tête de la fille est déjà à la bonne teinte
-    P.forEach((id, k) => { const [rx, ry] = IM3.calques[id].r, peau = !id.startsWith("_fille"), re = (peau && o.A) || o.ch || o.ye;
-      x.globalCompositeOperation = "destination-out"; x.drawImage(l[2 * k], rx, ry); x.globalCompositeOperation = "lighter"; x.drawImage(re ? retouche(l[2 * k + 1], l[2 * k], o, peau) : l[2 * k + 1], rx, ry); });
+    const coupe = P.some(id => id.startsWith("h_fille"));
+    P.forEach((id, k) => { const [rx, ry] = Q[k].r, sur = id[0] === ">", peau = !id.startsWith("_fille"), re = (peau && o.A) || o.ch || o.ye;
+      // fille avec une autre coiffure : sous le menton, sa coiffure de base n'est pas dessinée (la nouvelle y est complète)
+      x.save(); if (coupe && !peau) { x.beginPath(); x.rect(0, 0, c.width, IM3.cou); x.clip(); }
+      if (!sur) { x.globalCompositeOperation = "destination-out"; x.drawImage(l[2 * k], rx, ry); x.globalCompositeOperation = "lighter"; } x.drawImage(re ? retouche(l[2 * k + 1], l[2 * k], o, peau) : l[2 * k + 1], rx, ry); x.restore(); });
     c.toBlob(b => { P3D[cle] = URL.createObjectURL(b); P3B[P3D[cle]] = b; delete P3P[cle]; oublie3d(cle); document.querySelectorAll(`image[data-p3="${cle}"]`).forEach(i => i.setAttribute("href", P3D[cle])); ok(P3D[cle]); }, "image/webp", .92);
   })).catch(() => { delete P3P[cle]; return o.base; }));
 }
@@ -158,7 +161,7 @@ function persoImg3d(a) { const cle = cle3d(a), o = reglages3d(a); if (P3D[cle]) 
 // hors ligne juste après une mise à jour : les images de base (personnage, tenue portée, badges, emblèmes, pièce de départ) sont mises en cache tôt
 // (rien d'avance si l'économiseur de données est activé)
 setTimeout(() => { if (!IM3.perso || !navigator.onLine || navigator.connection?.saveData) return; const a = lireAvatar(), I = IM3.images;
-  [reglages3d(a).base, IM3.perso.f, ...piecesPortees(a).flatMap(id => [IM3.calques[id].p, IM3.calques[id].m]), ...Object.keys(I).filter(k => /^(badges|emblemes_ligue|auras|titres)\//.test(k) || /^(murs\/m0|sols\/s0)$/.test(k)).map(k => I[k])].forEach(u => fetch(u).catch(() => {})); }, 6000);
+  [reglages3d(a).base, IM3.perso.f, ...piecesPortees(a).map(id => IM3.calques[id.replace(">", "")]).flatMap(k => [k.p, k.m]), ...Object.keys(I).filter(k => /^(badges|emblemes_ligue|auras|titres)\//.test(k) || /^(murs\/m0|sols\/s0)$/.test(k)).map(k => I[k])].forEach(u => fetch(u).catch(() => {})); }, 6000);
 // les images régénérées changent de ?v= : les anciennes versions sortent du cache « 2work-moi » (sinon il grossirait à chaque mise à jour)
 setTimeout(async () => { try { if (!IM3.perso || !self.caches) return; const c = await caches.open("2work-moi"), o = IM3.perso;
   const vues = new Set([o.base, o.f, ...(o.bases || []), ...Object.values(IM3.images), ...Object.values(IM3.calques).flatMap(k => [k.p, k.m])].filter(Boolean).map(u => new URL(u, location.href).href));
