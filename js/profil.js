@@ -163,7 +163,7 @@ const TPL = {
   R: (g, nv = lireNiv()) => { const R = ROUTINES[SEANCE(g)], s = seanceRenfo(g, 0, nv); return { t: R.titre, s: `${L(...NIV_RENFO.find(n => n[0] === nv).slice(1, 3))} · ${s.total} min`, c: R.couleur, d: s.total, go: () => { ROUTINES.renfo = seanceRenfo(g, 0, nv); CONSEILLES.renfo = ROUTINES.renfo.exercices; ouvrirRoutine("renfo"); } }; },
   T: id => { const T0 = TABATAS.find(t => t[0] === id), s = seanceTabata(id); return { t: L(T0[1], T0[2]), s: `Tabata · ${s.total} min`, c: T0[3], d: s.total, go: () => { ROUTINES.tbt = seanceTabata(id); CONSEILLES.tbt = ROUTINES.tbt.exercices; ouvrirRoutine("tbt"); } }; },
   S: (m, sp) => { const s = seanceSalle(m, sp); return { t: s.titre, s: `${L("Salle", "Gym")} · ${s.total} min`, c: METHODES[m][0], d: s.total, go: () => { methodeCourante = m; ROUTINES.gym = seanceSalle(m, sp); CONSEILLES.gym = ROUTINES.gym.exercices; ouvrirRoutine("gym"); } }; },
-  C: id => { const s = seanceRecup(id); return { t: s.titre, s: `${L("Récupération", "Recovery")} · ${s.total} min`, c: s.couleur, d: s.total, go: () => { ROUTINES.recup = seanceRecup(id); CONSEILLES.recup = ROUTINES.recup.exercices; ouvrirRoutine("recup"); } }; },
+  C: id => { const s = seanceRecup(id, 10); return { t: s.titre, s: `${L("Récupération", "Recovery")} · ${s.total} min`, c: s.couleur, d: s.total, go: () => { ROUTINES.recup = seanceRecup(id, 10); CONSEILLES.recup = ROUTINES.recup.exercices; ouvrirRoutine("recup"); } }; },
   E: (sp, f) => { const s = seanceEch(sp, f); return { t: s.titre, s: `${L("Échauffement", "Warm-up")} · ${s.total} min`, c: s.couleur, d: s.total, go: () => { ROUTINES.ech = seanceEch(sp, f); CONSEILLES.ech = ROUTINES.ech.exercices; ouvrirRoutine("ech"); } }; }
 };
 function tpl(cle, niv) {

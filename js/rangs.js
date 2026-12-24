@@ -386,11 +386,13 @@ function carteIle(c, ouverts) {
 
 /* --- Écran « Ligue et saison » (4 rayons) --- */
 let arVue = "accueil";
-const rayonsAr = () => [["ligue", L("Ligue", "League")], ["ile", L("Île", "Isle")], ["boss", L("Boss", "Boss")], ["missions", L("Quêtes", "Quests")], ["maitrise", L("Maîtrise", "Mastery")], ["vitrine", L("Vitrine", "Showcase")]];
 const lireOuverts = k => (lireJSON("passVu", {})[k] || []);
 const aOuvrir = c => Array.from({ length: Math.min(NB_ETAPES, c.etape) }, (_, i) => i + 1).filter(e => !lireOuverts(c.k).includes(e));
+/* Une seule page « Saison » (décembre 2026) : récompenses à ouvrir → objectif de la semaine → île → 4 lignes pour le reste. Les pages de détail n'ont
+   qu'un retour, pas d'onglets. Anciens noms encore demandés ailleurs : ile et butin → page Saison ; maitrise → Collection. */
+const AR_ALIAS = { ile: "accueil", butin: "accueil", maitrise: "vitrine" };
 function ouvrirArene(vue) {
-  arVue = vue || "accueil";
+  arVue = AR_ALIAS[vue] || vue || "accueil";
   const E = etatJeu(), c = E.cur, I = c.I, [, , , c1, c2, c3] = LIGUES[ligueDe(c.idx)], M = I.M, prochain = SEUILS_PR[c.idx + 1], dans = prochain ? prochain - c.pr : 0, pctR = prochain ? Math.round((c.pr - SEUILS_PR[c.idx]) / (prochain - SEUILS_PR[c.idx]) * 100) : 100;
   const reste = aOuvrir(c).length, coffres = coffresCombat(c), etP = Math.min(NB_ETAPES, c.etape), xpE = c.xp - etP * ETAPE_XP, pctE = c.etape >= NB_ETAPES ? Math.round((c.xp - NB_ETAPES * ETAPE_XP) % 300 / 3) : Math.round(xpE / ETAPE_XP * 100);
   const ban = imJeu("ligues", "banniere-" + LIGUES[ligueDe(c.idx)][0]), fondA = imJeu("fonds", "arene");
@@ -398,23 +400,8 @@ function ouvrirArene(vue) {
     <div class="ar-id"><small>${L("Saison", "Season")} ${I.k} · ${I.nom}</small><strong>${nomRang(c.idx, c.pr)}</strong><span>${fmt(c.pr)}${L(" PR", " RP")}</span>
       <div class="ar-barre" role="progressbar" aria-label="${L("Vers le rang suivant", "Towards the next rank")}" aria-valuenow="${pctR}" aria-valuemin="0" aria-valuemax="100"><i style="width:${Math.max(4, pctR)}%"></i></div>
       <em>${prochain ? L(`${fmt(dans)} PR avant ${nomRang(c.idx + 1)}`, `${fmt(dans)} RP to ${nomRang(c.idx + 1)}`) : L("Sommet atteint : chaque 500 PR ajoute une étoile.", "Peak reached: every 500 RP adds a star.")}</em></div></div>
-    <p class="ar-chrono">${icoRg("temps")} ${L(`Fin de la saison dans ${I.reste} jour${I.reste > 1 ? "s" : ""}`, `Season ends in ${I.reste} day${I.reste > 1 ? "s" : ""}`)} · ${new Date(I.fin + "T12:00").toLocaleDateString(L("fr-FR", "en-GB"), { day: "numeric", month: "long" })}</p>`;
-  const groupes = [["ile","boss","missions"],["ligue"],["vitrine","butin","maitrise"]];
-  const titres = [L("Saison","Season"),L("Ligue","League"),L("Récompenses","Rewards")];
-  const boutonAr = (k,t) => `<button data-arv="${k}" aria-pressed="${arVue===k}">${t}</button>`;
-  const groupe = groupes.find(g=>g.includes(arVue)) || [];
-  const onglets = arVue==="accueil" ? "" : `<nav class="ar-nav">${boutonAr("accueil",L("← Accueil de l’aventure","← Adventure home"))}
-    <div role="group" aria-label="${L("Rubriques","Sections")}">${groupes.map((g,i)=>boutonAr(g===groupe?arVue:g[0],titres[i])).join("")}</div>
-    ${groupe.length>1 ? "<div>"+groupe.map(k=>boutonAr(k,rayonsAr().find(r=>r[0]===k)?.[1] || L("Coffres","Chests"))).join("")+"</div>" : ""}</nav>`;
-  const g = ennemi(c), jour = c.s.filter(x=>x.j===jourCle()).map(x=>xpSeance({...x,bx:0}));
-  const gain = (max,cap)=>Math.max(0,Math.min(50,max-jour.reduce((s,x)=>s+Math.min(x,cap),0)));
-  const prochainLot = etP<NB_ETAPES ? nomRecomp(c.k,recompense(c.k,etP+1)) : "15 ◆";
-  const seuil = etP<NB_ETAPES ? ETAPE_XP-xpE : 300-xpE%300;
-  const resume = `<div class="ar-bloc"><b>${prochainLot} · ${L("dans","in")} ${seuil} XP</b><small> · ≈ ${Math.ceil(seuil/50)} × 20 min</small><p>${L("Aujourd’hui, exemple de 20 min de sport sans bonus","Today, sample 20 min sport session without bonuses")} · +50 XP · +${gain(PR_JOUR,PR_SEANCE)} ${L("PR","RP")} · ${Math.min(g.pv-g.d,gain(DEGATS_JOUR,Infinity))} ${L("dégâts","damage")}</p></div>`;
-  const cartes = [
-    ["ile","🏝️",L("Ma saison","My season"),I.nom+" · "+etP+"/30 · "+nomEnnemi(M,g)+" "+(g.pv-g.d)+" "+L("PV","HP"),L("Tes séances te font avancer sur l’île et frappent le gardien de la semaine puis le boss.","Workouts advance your island journey and hit the weekly guardian, then the boss.")],
-    ["ligue","🏆",L("Ma ligue","My league"),nomRang(c.idx,c.pr)+(dans?" → "+nomRang(c.idx+1):""),L("Ta régularité te fait monter de Bronze à Légende.","Consistency takes you from Bronze to Legend.")],
-    ["butin","🎁",L("Mes récompenses","My rewards"),solde()+" ◆ · "+(reste+coffres.length)+L(" à ouvrir"," to open"),L("Les coffres donnent des ◆ pour la boutique de l’onglet Moi.","Chests give ◆ for the shop in Me.")]];
+`;
+  const g = ennemi(c), nCof = reste + coffres.length, ligne = (k, i, t, v) => `<button class="ar-ligne" data-arv="${k}"><i aria-hidden="true">${i}</i><b>${t}</b><small>${v}</small><em aria-hidden="true">›</em></button>`;
   // ⓘ des 5 compteurs : [titre, c'est quoi, comment on le gagne (exemple chiffré), comment le lire, que faire] ; fidèle aux règles de ce fichier
   const ex = `20 min ${L("de sport", "of sport")} : 20 × 2 + 10 = 50 XP`;
   const aides = [
@@ -423,7 +410,7 @@ function ouvrirArene(vue) {
       L("Pas de plafond par jour, et le niveau ne baisse jamais, même quand tu dépenses des ◆.", "No daily cap, and your level never drops, even when you spend ◆."), L("Vise la régularité : quelques séances chaque semaine rapportent plus, sur la durée, qu’une grosse journée.", "Aim for consistency: a few workouts every week pay more over time than one big day.")],
     [L("XP de saison", "Season XP"), L("Les XP gagnés pendant la saison en cours (8 semaines). Ils font avancer ton personnage sur le chemin de l’île, étape par étape.", "The XP earned during the current season (8 weeks). They move your character along the island path, step by step."),
       `${ex} ; +40 ${L("par badge gagné pendant la saison", "per badge earned during the season")}, +150 ${L("par quête réussie", "per quest completed")}, +100 ${L("par gardien vaincu", "per guardian defeated")}. ${ETAPE_XP} XP = 1 ${L("étape", "step")} ; ${NB_ETAPES} ${L("étapes", "steps")}.`,
-      L("Chaque étape donne une récompense (article, ◆ ou coffre toutes les 5 étapes). Une nouvelle île repart de zéro.", "Each step gives a reward (item, ◆ or a chest every 5 steps). A new island starts from zero."), L("Les quêtes de la saison font avancer le plus vite : regarde l’onglet Quêtes.", "Season quests move you fastest: check the Quests tab.")],
+      L("Chaque étape donne une récompense (article, ◆ ou coffre toutes les 5 étapes). Une nouvelle île repart de zéro.", "Each step gives a reward (item, ◆ or a chest every 5 steps). A new island starts from zero."), L("Les quêtes de la saison font avancer le plus vite : regarde les missions de la saison.", "Season quests move you fastest: check the season missions.")],
     [L("Points de rang (PR)", "Rank points (RP)"), L("Les points qui te font monter de ligue pendant la saison, de Bronze à Légende (3 divisions par ligue).", "The points that move you up the leagues during the season, from Bronze to Legend (3 divisions per league)."),
       `50 XP → 50 PR ; ${L("au plus", "at most")} ${PR_SEANCE} ${L("par séance et", "per workout and")} ${PR_JOUR} ${L("par jour", "per day")} ; +${PR_DEFI} ${L("par défi de la semaine", "per weekly challenge")}, +${PR_REGULIER} ${L("pour une semaine régulière", "for a consistent week")}.`,
       L("À la saison suivante, tu repars deux ligues plus bas (Bronze III au minimum). Ton meilleur rang, ses titres et ses auras restent acquis pour toujours.", "Next season you start two leagues lower (Bronze III at least). Your best rank, its titles and auras are kept forever."), L("Le plafond par jour récompense la régularité : mieux vaut une séance chaque jour prévu que tout le même jour.", "The daily cap rewards consistency: one workout on each planned day beats everything on one day.")],
@@ -432,7 +419,7 @@ function ouvrirArene(vue) {
       L("Gardien K.O. : +100 XP de saison et un coffre rare, épique ou légendaire. Boss K.O. : +300 XP de saison, un coffre légendaire et un titre.", "Guardian K.O.: +100 season XP and a rare, epic or legendary chest. Boss K.O.: +300 season XP, a legendary chest and a title."), L("Avec 5 séances de 20 min, ou 3 séances et 2 défis réussis dans la semaine, tu bats le gardien.", "Five 20-min workouts, or three workouts and two completed challenges in a week, beat the guardian.")],
     ["◆", L("La monnaie de la boutique de l’onglet Moi : tenues, home gym, effets.", "The currency of the shop in the Me tab: outfits, home gym, effects."),
       `${L("Solde", "Balance")} = XP + ◆ ${L("des étapes et des coffres de l’île", "from island steps and chests")} − ${L("achats", "purchases")} = ${fmt(solde())} ◆. ${L("Coffre", "Chest")} : ${RARETES.map(r => L(r[1], r[2]) + " " + r[4]).join(", ")} ◆.`,
-      L("Dépenser des ◆ ne fait jamais baisser ton niveau ni ton rang.", "Spending ◆ never lowers your level or rank."), L("Ouvre tes coffres dans Récompenses, puis passe à la boutique de Moi.", "Open your chests in Rewards, then visit the shop in Me.")]];
+      L("Dépenser des ◆ ne fait jamais baisser ton niveau ni ton rang.", "Spending ◆ never lowers your level or rank."), L("Ouvre tes récompenses en haut de la page Saison, puis passe à la boutique de Moi.", "Open your rewards at the top of the Season page, then visit the shop in Me.")]];
   // « Comment ça marche ? » : le schéma de ce qui fait avancer quoi, puis les plafonds
   const boite = (ico, t, d) => `<div class="ar-sch-b"><b>${ico} ${t}</b>${d ? `<small>${d}</small>` : ""}</div>`, fl = `<i class="ar-sch-f" aria-hidden="true">↓</i>`;
   const aide = `<div class="ar-sch" role="img" aria-label="${L("Une séance donne des XP (niveau), des XP de saison (étapes de l’île, coffres, ◆, boutique), des points de rang (ligue) et des dégâts (gardien, boss).", "A workout gives XP (level), season XP (island steps, chests, ◆, shop), rank points (league) and damage (guardian, boss).")}">
@@ -440,76 +427,59 @@ function ouvrirArene(vue) {
       <div class="ar-sch-l">${[[ "⭐", "XP", L("niveau, pour toujours", "level, for good")], ["🏝️", L("XP de saison", "Season XP"), L("étapes de l’île → coffres → ◆ → boutique", "island steps → chests → ◆ → shop")], ["🏆", "PR", L("ligue Bronze → Légende", "league Bronze → Legend")], ["⚔️", L("Dégâts", "Damage"), L("gardien de la semaine → boss", "weekly guardian → boss")]].map(([a, b, c]) => boite(a, b, c)).join("")}</div></div>
     <p class="sh-aide">${L("Plafonds par jour : PR", "Daily caps: RP")} ${PR_JOUR}, ${L("dégâts", "damage")} ${DEGATS_JOUR}. ${L("Les XP et les ◆ n’ont pas de plafond. Une journée de repos ne te retire aucun point.", "XP and ◆ have no cap. A rest day costs no points.")}</p>
     ${aides.map(([t, q], k) => `<button class="toggle contour ar-sch-i" data-compteur="${k}">ⓘ ${t}</button>`).join("")}`;
-  const btnTout = `<button class="primary ar-tout" id="arTout">${icoRg("coffre")} ${L(`Ouvrir ${reste} récompense${reste > 1 ? "s" : ""}`, `Open ${reste} reward${reste > 1 ? "s" : ""}`)}</button>`;
+  const btnTout = !nCof ? "" : `<button class="primary ar-tout" id="arTout">${icoRg("coffre")} ${L(`Ouvrir ${nCof > 1 ? "mes " + nCof + " récompenses" : "ma récompense"}`, `Open my ${nCof > 1 ? nCof + " rewards" : "reward"}`)}</button>`;
   const vues = {
-    accueil: () => `<div class="ar-nav">${infoFete().ouvert?boutonAr("fete",L("🎄 Village d’hiver","🎄 Winter village")):""}
-      ${cartes.map(([k,i,t,v,d])=>boutonAr(k,`<strong>${i} ${t} →</strong><br>${v}<br><small>${d}</small>`)).join("")}
-      <div>${boutonAr("missions",L("Quêtes","Quests"))}${boutonAr("maitrise",L("Maîtrise","Mastery"))}</div>
-      <button id="arInfo">${L("Comment ça marche ?","How does it work?")}</button></div>`,
-    // tout s'ouvre ici, sans repasser par l'île ni par le combat
-    butin: () => `<div class="ar-bloc"><h3>${L("À ouvrir","To open")} · ${reste + coffres.length}</h3>
-        ${reste ? btnTout : ""}
-        ${coffres.map(x => `<button class="primary ar-large" data-coffre="${x.w}">${icoRg("coffre")} ${L("Coffre","Chest")} · ${nomEnnemi(M, x)}</button>`).join("")}
-        ${reste ? `<div class="ar-butin">${aOuvrir(c).slice(0, 12).map(e => { const r = recompense(c.k, e); return `<div>${visuelRecomp(c.k, r)}<small>${L("Étape","Step")} ${e}</small></div>`; }).join("")}</div>` : ""}
-        ${reste + coffres.length ? "" : `<p class="ar-aide">${L(`Tout est ouvert. Prochaine récompense dans ${seuil} XP de saison.`, `All opened. Next reward in ${seuil} season XP.`)}</p>`}</div>
-      <div class="ar-nav"><button id="arBoutique">${L(`Dépenser mes ${fmt(solde())} ◆ dans la boutique`, `Spend my ${fmt(solde())} ◆ in the shop`)} →</button>${boutonAr("ile",L("Voir le chemin de l’île","See the island path")+" →")}</div>`,
-    ligue: () => `<div class="ar-bloc"><h3>${L("XP, ◆, PR : à quoi ça sert ?", "XP, ◆, RP: what are they for?")}</h3><ul class="ar-regles ar-cles">
-        <li><b>XP</b><span>${L("Chaque séance en donne : 10, plus 1 par minute (2 par minute en séance de sport ou de salle, 3 en Tabata), plus le bonus de ton home gym. Tes XP font monter ton niveau, qui ne baisse jamais et débloque des articles.", "Every workout gives XP: 10, plus 1 per minute (2 per minute for sport or gym workouts, 3 for Tabata), plus your home gym bonus. XP raises your level, which never drops and unlocks items.")}</span></li>
-        <li><b>◆</b><span>${L("Ta monnaie dans la boutique Moi : tes XP, plus les ◆ gagnés sur l’île (étapes, coffres, boss). Acheter ne fait jamais baisser ton niveau.", "Your currency in the Me shop: your XP, plus the ◆ earned on the isle (steps, chests, bosses). Buying never lowers your level.")}</span></li>
-        <li><b>${L("XP de saison", "Season XP")}</b><span>${L("Les XP de la saison en cours (séances, défis, badges, missions, gardiens et boss) : une étape du chemin de l’île tous les 100 XP, 30 étapes de récompenses. Elles repartent à zéro avec chaque nouvelle île.", "XP earned this season (workouts, challenges, badges, missions, guardians and bosses): one step on the isle path every 100 XP, 30 reward steps. They reset with each new isle.")}</span></li>
-        <li><b>PR</b><span>${L("Tes points de rang : ils fixent ta ligue (7 ligues de 3 divisions) et récompensent la régularité.", "Your rank points: they set your league (7 leagues of 3 divisions) and reward consistency.")}</span></li></ul>
-        <p class="ar-aide">${L("Seuils des ligues", "League thresholds")} : ${LIGUES.map((G, t) => `${L(G[1], G[2])} ${fmt(SEUILS_PR[t * 3])}`).join(" · ")} PR.</p></div>
-      <div class="ar-bloc"><h3>${L("Gagner des points de rang (PR)", "Earning rank points (RP)")}</h3><ul class="ar-regles">
-        <li><b>${L("Séance", "Workout")}</b><span>${L(`ses XP, ${PR_SEANCE} PR au plus`, `its XP, ${PR_SEANCE} RP at most`)}</span></li><li><b>${L("Par jour", "Per day")}</b><span>${L(`${PR_JOUR} PR au plus : ton corps a besoin de repos, en faire plus ne rapporte rien`, `${PR_JOUR} RP at most: your body needs rest, doing more earns nothing`)}</span></li>
-        <li><b>${L("Défi de la semaine", "Weekly challenge")}</b><span>+${PR_DEFI}${L(" PR", " RP")}</span></li><li><b>${L("Semaine régulière", "Consistent week")}</b><span>${L(`3 jours actifs : +${PR_REGULIER} PR`, `3 active days: +${PR_REGULIER} RP`)}</span></li></ul>
-        <p class="ar-aide">${L("Les PR ne baissent jamais pendant la saison : un jour de repos ne coûte rien. À la saison suivante, tu repars deux ligues plus bas (jamais sous Bronze III), et tu gardes pour toujours ce que ton meilleur rang a débloqué.", "RP never drop during the season: a rest day costs nothing. Next season you restart two leagues lower (never below Bronze III), and you keep forever what your best rank unlocked.")}</p></div>
+    accueil: () => `${btnTout}${typeof carteFete === "function" && (infoFete().ouvert || aOuvrirFete().length) ? carteFete() : ""}
+      <div class="ar-bloc"><h3>${L("Cette semaine", "This week")}</h3>
+        <button class="ar-ennemi" data-arv="boss"><span>${bossSvg(M, g.boss, g.ko ? "ko" : "")}</span><div><b>${g.ko ? L("Vaincu : ", "Defeated: ") : L("À battre : ", "Beat: ")}${nomEnnemi(M, g)}</b><div class="ar-pvb"><i class="ar-pv-vie" style="width:${Math.max(0, (g.pv - g.d) / g.pv * 100)}%"></i></div><small>${g.ko ? g.boss ? L(`Bien joué ! Nouvelle île dans ${I.reste} jour${I.reste > 1 ? "s" : ""}.`, `Well done! New isle in ${I.reste} day${I.reste > 1 ? "s" : ""}.`) : L("Bien joué, le prochain arrive lundi.", "Well done, the next one comes on Monday.") : L(`Encore ${Math.round(g.pv - g.d)} PV : chaque séance le frappe.`, `${Math.round(g.pv - g.d)} HP left: every workout hits it.`)}</small></div><em aria-hidden="true">›</em></button>
+        ${listeDefis(defisSemaine())}</div>
+      <div class="ar-bloc ar-ile-tete" style="--c1:${M[5]};--c2:${M[6]}"><div><small>${L("Saison", "Season")} ${I.k} · ${L(`encore ${I.reste} jour${I.reste > 1 ? "s" : ""}`, `${I.reste} day${I.reste > 1 ? "s" : ""} left`)}</small><h3>${I.nom}</h3></div>
+        <div class="ar-et"><strong>${etP}<small>/${NB_ETAPES}</small></strong><span>${L("étapes", "steps")}</span></div>
+        <div class="ar-barre"><i style="width:${Math.max(4, pctE)}%"></i></div><em>${c.etape >= NB_ETAPES ? L(`Île conquise ! 15 ◆ en plus tous les 300 XP (${bonusFin(c)} gagné${bonusFin(c) > 1 ? "s" : ""}).`, `Isle conquered! 15 more ◆ every 300 XP (${bonusFin(c)} earned).`) : L(`Encore ${ETAPE_XP - xpE} XP pour ta prochaine récompense`, `${ETAPE_XP - xpE} XP to your next reward`)}</em></div>
+      <div class="ar-cadre" id="arCadre">${carteIle(c, lireOuverts(c.k))}</div>
+      <div class="ar-lignes">${ligne("missions", "🎯", L("Missions de la saison", "Season missions"), c.M.filter(m => m.ok).length + "/6")}${ligne("ligue", "🏆", L("Ligues", "Leagues"), nomRang(c.idx, c.pr))}${ligne("vitrine", "🎖️", L("Ma collection", "My collection"), L("îles et maîtrise", "isles and mastery"))}
+        <button class="ar-ligne" id="arBoutique"><i aria-hidden="true">🛍️</i><b>${L("Boutique", "Shop")}</b><small>${fmt(solde())} ◆</small><em aria-hidden="true">›</em></button></div>`,
+    ligue: () => `<p class="ar-aide">${L("Chaque séance donne des points de rang (PR). Ils ne baissent jamais pendant la saison.", "Every workout gives rank points (RP). They never drop during the season.")}</p>
       <div class="ar-bloc"><h3>${L("Les ligues", "Leagues")}</h3><ol class="ar-echelle">${LIGUES.map((G, t) => { const i0 = t * 3, ok = E.best >= i0, ici = ligueDe(c.idx) === t, R = RECOMP_LIGUE.filter(([j]) => ligueDe(j) === t);
         return `<li class="${ok ? "ok" : ""}${ici ? " ici" : ""}" style="--g:${G[3]}">${embleme(t === 6 ? 18 : i0 + 2, "rg-xs")}<div><strong>${L(G[1], G[2])}</strong><small>${t === 6 ? fmt(SEUILS_PR[18]) + L(" PR", " RP") : fmt(SEUILS_PR[i0]) + " – " + fmt(SEUILS_PR[i0 + 3] - 1) + L(" PR", " RP")}</small>
           ${R.length ? `<span class="ar-gains">${R.map(([, x]) => `<em class="${ok ? "ok" : ""}">${icoRg(x[1] === "titre" ? "titre" : x[1])}${L(x[2], x[3])}</em>`).join("")}</span>` : ""}</div>${ici ? `<b class="ar-ici">${L("Toi", "You")}</b>` : ok ? icoRg("ok", "ar-v") : icoRg("verrou", "ar-l")}</li>`; }).reverse().join("")}</ol></div>
+      <details class="ar-bloc"><summary>${L("Comment gagner des PR ?", "How do I earn RP?")}</summary><ul class="ar-regles">
+        <li><b>${L("Séance", "Workout")}</b><span>${L(`ses XP, ${PR_SEANCE} PR au plus`, `its XP, ${PR_SEANCE} RP at most`)}</span></li><li><b>${L("Par jour", "Per day")}</b><span>${L(`${PR_JOUR} PR au plus`, `${PR_JOUR} RP at most`)}</span></li>
+        <li><b>${L("Défi de la semaine", "Weekly challenge")}</b><span>+${PR_DEFI}${L(" PR", " RP")}</span></li><li><b>${L("Semaine régulière", "Consistent week")}</b><span>${L(`3 jours actifs : +${PR_REGULIER} PR`, `3 active days: +${PR_REGULIER} RP`)}</span></li></ul>
+        <p class="ar-aide">${L("À la saison suivante, tu repars deux ligues plus bas (jamais sous Bronze III), et tu gardes pour toujours ce que ton meilleur rang a débloqué.", "Next season you restart two leagues lower (never below Bronze III), and you keep forever what your best rank unlocked.")}</p></details>
       <button class="toggle contour ar-large" id="arNiveau">${L("Niveau, XP et récompenses de palier", "Level, XP and milestone rewards")}</button>`,
-    ile: () => `${typeof carteFete === "function" ? carteFete() : ""}<div class="ar-bloc ar-ile-tete" style="--c1:${M[5]};--c2:${M[6]}"><div><small>${L("Saison", "Season")} ${I.k}</small><h3>${I.nom}</h3><p>${L(M[13], M[14])}</p></div>
-        <div class="ar-et"><strong>${etP}<small>/${NB_ETAPES}</small></strong><span>${L("étapes", "steps")}</span></div>
-        <div class="ar-barre"><i style="width:${Math.max(4, pctE)}%"></i></div><em>${c.etape >= NB_ETAPES ? L(`Île conquise ! Coffre bonus de 15 ◆ tous les 300 XP de saison (${bonusFin(c)} gagné${bonusFin(c) > 1 ? "s" : ""}).`, `Isle conquered! A 15 ◆ bonus chest every 300 season XP (${bonusFin(c)} earned).`) : L(`${fmt(c.xp)} XP de saison · encore ${ETAPE_XP - xpE} XP pour l’étape ${etP + 1}`, `${fmt(c.xp)} season XP · ${ETAPE_XP - xpE} XP to step ${etP + 1}`)}</em>
-        ${reste ? btnTout : ""}</div>
-      <div class="ar-cadre" id="arCadre">${carteIle(c, lireOuverts(c.k))}</div>
-      <p class="ar-aide">${L("XP de saison : les XP de tes séances et de tes défis de la semaine, + 40 par badge gagné pendant la saison, + 150 par mission réussie. Une étape tous les 100 XP. Touche une étape pour voir sa récompense.", "Season XP: the XP of your workouts and weekly challenges, + 40 per badge earned during the season, + 150 per mission completed. One step every 100 XP. Tap a step to see its reward.")}</p>`,
     boss: () => vueBoss(c),
-    maitrise: () => typeof vueMaitrise === "function" ? vueMaitrise() : "",
     fete: () => typeof vueFete === "function" ? vueFete() : "",
     missions: () => `<div class="ar-bloc"><h3>${L("Missions de l’île", "Isle missions")} · ${c.M.filter(m => m.ok).length}/6</h3><ul class="ar-missions">${c.M.map(m => `<li class="${m.ok ? "ok" : ""}">${(q => q ? `<span class="ar-q"><img src="${q}" alt="">${m.ok ? icoRg("ok") : ""}</span>` : `<span>${icoRg(m.ok ? "ok" : "mission")}</span>`)(imJeu("quetes", "q" + String(m.n + 1).padStart(2, "0")))}<div><b>${L(m.fr, m.en)}</b><i style="--p:${m.v / m.cible * 100}%"></i></div><small>${m.ok ? "+150 XP" : m.v + "/" + m.cible}</small></li>`).join("")}</ul>
-        <p class="ar-aide">${L("Chaque mission réussie donne 150 XP de saison. Les 6 missions réussies débloquent le badge « Mission accomplie ».", "Each mission completed gives 150 season XP. All 6 unlock the “Mission accomplished” badge.")}</p></div>
-      <div class="ar-bloc"><h3>${L("Tes défis de la semaine", "Your weekly challenges")}</h3>${listeDefis(defisSemaine())}<p class="ar-aide">${L(`Chaque défi : +50 XP de saison et +${PR_DEFI} PR. Les badges gagnés pendant la saison : +40 XP de saison chacun (${c.badges} cette saison).`, `Each challenge: +50 season XP and +${PR_DEFI} RP. Badges earned during the season: +40 season XP each (${c.badges} this season).`)}</p>
-        <button class="toggle contour ar-large" id="arBadges">${icoRg("badge")} ${L("Voir mes badges", "See my badges")}</button></div>`,
-    vitrine: () => `<button class="primary ar-large ar-carte-j" id="arCarteJ">${icoRg("partage")} ${L("Partager ma carte de joueur", "Share my player card")}</button><div class="ar-bloc ar-carriere"${imJeu("fonds", "vitrine") ? ` style="--vit:url(${imJeu("fonds", "vitrine")})"` : ""}><div>${embleme(E.best, "rg-m")}</div><div><small>${L("Meilleur rang de ta carrière", "Best rank of your career")}</small><strong>${nomRang(E.best)}</strong><span>${L(`${E.S.length} saison${E.S.length > 1 ? "s" : ""} · étape ${E.etapeMax} au plus loin`, `${E.S.length} season${E.S.length > 1 ? "s" : ""} · step ${E.etapeMax} at best`)}</span></div></div>
+        <p class="ar-aide">${L("Chaque mission réussie donne 150 XP de saison. Les 6 missions réussies débloquent le badge « Mission accomplie ».", "Each mission completed gives 150 season XP. All 6 unlock the “Mission accomplished” badge.")}</p></div>`,
+    vitrine: () => `<div class="ar-bloc ar-carriere"${imJeu("fonds", "vitrine") ? ` style="--vit:url(${imJeu("fonds", "vitrine")})"` : ""}><div>${embleme(E.best, "rg-m")}</div><div><small>${L("Meilleur rang de ta carrière", "Best rank of your career")}</small><strong>${nomRang(E.best)}</strong><span>${L(`${E.S.length} saison${E.S.length > 1 ? "s" : ""} · étape ${E.etapeMax} au plus loin`, `${E.S.length} season${E.S.length > 1 ? "s" : ""} · step ${E.etapeMax} at best`)}</span></div></div>
       <h3 class="ar-sec">${L("Tes îles", "Your isles")}</h3><div class="ar-iles">${[...E.S].reverse().map(s => { const m = s.I.M, fini = s.k < I.k; return `<div class="ar-ilot" style="--c1:${m[5]};--c3:${m[7]};--mer:${m[8]}">
         <svg viewBox="0 0 360 250" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${sceneIle(m)}</svg><div class="ar-ilot-txt"><small>${L("Saison", "Season")} ${s.k} · ${fini ? L("terminée", "finished") : L("en cours", "ongoing")}</small><b>${s.I.nom}</b>
         <span>${Math.min(NB_ETAPES, s.etape)}/30 ${L("étapes", "steps")} · ${s.M.filter(x => x.ok).length}/6 missions · ${s.B.G.filter(g => g.ko).length}/6 ${L("gardiens", "guardians")}${s.B.F.ko ? " · " + L("boss vaincu", "boss defeated") : ""}</span></div><div class="ar-ilot-emb">${embleme(s.idx, "rg-xs")}<small>${nomRang(s.idx, s.pr)}</small></div></div>`; }).join("")}
-        <div class="ar-ilot suivante"><div class="ar-ilot-txt"><small>${L("Prochaine île", "Next isle")} · ${L(`dans ${I.reste} jour${I.reste > 1 ? "s" : ""}`, `in ${I.reste} day${I.reste > 1 ? "s" : ""}`)}</small><b>${infoSaison(I.k + 1).nom}</b><span>${L("Nouveau décor, nouvelles missions, nouvelle tenue à gagner.", "New scenery, new missions, a new outfit to win.")}</span></div><div class="ar-ilot-emb">${icoRg("verrou")}</div></div></div>`
+        <div class="ar-ilot suivante"><div class="ar-ilot-txt"><small>${L("Prochaine île", "Next isle")} · ${L(`dans ${I.reste} jour${I.reste > 1 ? "s" : ""}`, `in ${I.reste} day${I.reste > 1 ? "s" : ""}`)}</small><b>${infoSaison(I.k + 1).nom}</b><span>${L("Nouveau décor, nouvelles missions, nouvelle tenue à gagner.", "New scenery, new missions, a new outfit to win.")}</span></div><div class="ar-ilot-emb">${icoRg("verrou")}</div></div></div><h3 class="ar-sec">${L("Maîtrise par sport", "Mastery by sport")}</h3>${typeof vueMaitrise === "function" ? vueMaitrise() : ""}
+      <button class="toggle contour ar-large ar-carte-j" id="arCarteJ">${icoRg("partage")} ${L("Partager ma carte de joueur", "Share my player card")}</button>`
   };
-  outil(L("Aventure", "Adventure"), L("Monte de rang, explore l’île de la saison et gagne des récompenses pour ton personnage.", "Climb the ranks, explore the season’s isle and win rewards for your character."),
-    `<div class="arene${fondA ? " ar-fond" : ""}" style="--m1:${M[5]};--m2:${M[6]};--m3:${M[7]}${fondA ? `;--fond:url(${fondA})` : ""}">${tete}${arVue !== "accueil" ? "" : resume + `<div class="ar-nav"><div>${["XP",L("Saison","Season"),L("PR","RP"),L("PV","HP"),"◆"].map((t,i)=>`<button data-compteur="${i}" aria-label="${aides[i][0]}">ⓘ ${t}</button>`).join("")}</div></div>`}${onglets}<div class="ar-vue" id="arVue" role="region">${(vues[arVue] || vues.ligue)()}</div></div>`, () => ecran("menu"));
+  const T = { accueil: [L("Saison", "Season"), L("Fais tes séances : tu avances sur l’île, tu frappes le gardien et tu montes de ligue.", "Do your workouts: you move along the isle, hit the guardian and climb the leagues.")], boss: [L("Gardiens et boss", "Guardians and boss"), ""], missions: [L("Missions de la saison", "Season missions"), ""], ligue: [L("Ligues", "Leagues"), ""], vitrine: [L("Ma collection", "My collection"), ""], fete: [L("Village d’hiver", "Winter village"), ""] };
+  const [titre, sous] = T[arVue] || T.accueil, page = vues[arVue] || vues.accueil;
+  outil(titre, sous, `<div class="arene${fondA ? " ar-fond" : ""}" style="--m1:${M[5]};--m2:${M[6]};--m3:${M[7]}${fondA ? `;--fond:url(${fondA})` : ""}">${arVue === "accueil" || arVue === "ligue" ? tete : ""}<div class="ar-vue" id="arVue">${page()}</div>
+    ${arVue === "accueil" ? `<button class="toggle contour ar-large" id="arInfo">${L("Comment ça marche ?", "How does it work?")}</button>` : ""}</div>`, () => arVue === "accueil" ? ecran("menu") : ouvrirArene("accueil"));
   brancherArene(c);
   const fiche = k => { const [titre, ...r] = aides[k]; ouvrirFeuilleInfo(titre, [L("C’est quoi ?", "What is it?"), L("Comment on le gagne ?", "How do I earn it?"), L("Comment le lire ?", "How to read it?"), L("Que faire ?", "What can I do?")].map((q, i) => `<h3>${q}</h3><p>${r[i]}</p>`).join("")); };
   $("oCorps").querySelectorAll("[data-compteur]").forEach(b => b.onclick = () => fiche(b.dataset.compteur));
   if ($("arInfo")) {
     $("arInfo").onclick = () => { ouvrirFeuilleInfo(L("Comment ça marche ?", "How does it work?"), aide); $("feuille").querySelectorAll("[data-compteur]").forEach(b => b.onclick = () => fiche(b.dataset.compteur)); };
-    if (!lire("aventureIntro2","")) { stocker("aventureIntro2","1"); $("arInfo").click(); }
   }
   if (arVue === "boss") animerCombat(c);
   if (typeof brancherAventure === "function") brancherAventure();
   // la carte s'ouvre centrée sur ton personnage
-  if (arVue === "ile") requestAnimationFrame(() => { const C = $("arCadre"); if (C) C.scrollTop = posEt(Math.min(NB_ETAPES, c.etape))[1] / HC * C.scrollHeight - C.clientHeight / 2; });
+  if (arVue === "accueil") requestAnimationFrame(() => { const C = $("arCadre"); if (C) C.scrollTop = posEt(Math.min(NB_ETAPES, c.etape))[1] / HC * C.scrollHeight - C.clientHeight / 2; });
 }
 function brancherArene(c) {
   const Z = $("oCorps");
-  Z.querySelectorAll("[data-arv]").forEach(b => b.onclick = () => { SON_RG.tap(); ouvrirArene(b.dataset.arv); Z.querySelector(`.ar-nav [data-arv="${arVue}"]`)?.focus(); });
-  // flèches gauche/droite entre les onglets d'une même rangée de la navigation
-  Z.querySelectorAll(".ar-nav > div").forEach(r => r.querySelectorAll("[data-arv]").forEach((b, i, T) => { b.onkeydown = e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); T[(i + d + T.length) % T.length].click(); } }; }));
+  Z.querySelectorAll("[data-arv]").forEach(b => b.onclick = () => { SON_RG.tap(); ouvrirArene(b.dataset.arv); });
   if ($("arNiveau")) $("arNiveau").onclick = ouvrirNiveau;
-  if ($("arBadges")) $("arBadges").onclick = ouvrirProgres;
-  if ($("arTout")) $("arTout").onclick = () => ouvrirButin(c, aOuvrir(c));
+  if ($("arTout")) $("arTout").onclick = () => { const l = aOuvrir(c), x = coffresCombat(c)[0]; l.length ? ouvrirButin(c, l) : prendreCoffre(c, x); };   // les étapes d'un coup, puis chaque coffre de gardien
   if ($("arBoutique")) $("arBoutique").onclick = () => { essai = ""; ouvrirMoi(); };
-  Z.querySelectorAll("[data-coffre]").forEach(b => b.onclick = () => prendreCoffre(c, coffresCombat(c).find(x => x.w === +b.dataset.coffre)));
   Z.querySelectorAll("[data-et]").forEach(n => { n.onclick = () => feuilleEtape(c, +n.dataset.et); n.onkeydown = e => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), feuilleEtape(c, +n.dataset.et)); });
   // le grand emblème s'incline au doigt, comme les badges
   const em = $("arEmb"); if (em && !matchMedia("(prefers-reduced-motion: reduce)").matches) { em.onpointermove = e => { const r = em.getBoundingClientRect(); em.style.transform = `perspective(500px) rotateX(${((.5 - (e.clientY - r.top) / r.height) * 30).toFixed(1)}deg) rotateY(${(((e.clientX - r.left) / r.width - .5) * 40).toFixed(1)}deg)`; }; em.onpointerleave = () => em.style.transform = ""; }
@@ -561,10 +531,9 @@ function vueBoss(c) {
       <p class="ar-aide">${g.ko ? L(`Vaincu ! +${g.boss ? 300 : 100} XP de saison et un coffre ${RARETES[g.rar][1].toLowerCase()}.`, `Defeated! +${g.boss ? 300 : 100} season XP and a ${RARETES[g.rar][2].toLowerCase()} chest.`) : L(`${fmt(g.d)} dégâts infligés · encore ${jours} jour${jours > 1 ? "s" : ""} pour le vaincre.`, `${fmt(g.d)} damage dealt · ${jours} day${jours > 1 ? "s" : ""} left to defeat it.`)}</p></div>
     <div class="ar-bloc"><h3>${L("La route du boss", "The road to the boss")} · ${c.B.G.filter(x => x.ko).length}/6</h3><div class="ar-route">${[...c.B.G, c.B.F].map(tuile).join("")}</div>
       <p class="ar-aide">${L(`Chaque gardien vaincu retire 75 PV au boss (${fmt(c.B.F.pv)} PV pour l’instant).`, `Each guardian defeated removes 75 HP from the boss (${fmt(c.B.F.pv)} HP for now).`)}</p></div>
-    <div class="ar-bloc"><h3>${L("Le principe", "How it works")}</h3><p class="ar-aide ar-texte">${L(`Chaque île dure 8 semaines. Les semaines 1 à 6, un gardien différent arrive chaque lundi avec ${PV_GARDIEN} PV : tu as jusqu’au dimanche pour le battre, sinon il s’enfuit (sans pénalité). Les semaines 7 et 8, le boss de l’île arrive avec ${PV_BOSS} PV, moins 75 PV par gardien vaincu : plus tu as battu de gardiens, plus il est faible.`, `Each isle lasts 8 weeks. In weeks 1 to 6, a new guardian arrives every Monday with ${PV_GARDIEN} HP: you have until Sunday to beat it, otherwise it escapes (no penalty). In weeks 7 and 8, the isle boss arrives with ${PV_BOSS} HP, minus 75 HP per guardian defeated: the more guardians you beat, the weaker it is.`)}</p>
-      <p class="ar-aide ar-texte">${L(`Tu frappes simplement en t’entraînant : les XP de chaque séance deviennent des dégâts, au plus ${DEGATS_JOUR} par jour. Ce plafond est voulu : le boss récompense la régularité (bouger souvent), pas une séance épuisante.`, `You strike just by training: each workout’s XP becomes damage, up to ${DEGATS_JOUR} per day. The cap is on purpose: the boss rewards consistency (moving often), not one exhausting session.`)}</p></div>
-    <div class="ar-bloc"><h3>${L("Comment frapper", "How to hit")}</h3><ul class="ar-regles"><li><b>${L("Séance", "Workout")}</b><span>${L("ses XP en dégâts", "its XP as damage")}</span></li><li><b>${L("Par jour", "Per day")}</b><span>${L(`${DEGATS_JOUR} dégâts au plus : le repos ne coûte rien`, `${DEGATS_JOUR} damage at most: rest costs nothing`)}</span></li>
-      <li><b>${L("Défi réussi", "Challenge done")}</b><span>${L("50 dégâts", "50 damage")}</span></li><li><b>${L("Gardien K.O.", "Guardian K.O.")}</b><span>${L("+100 XP de saison, coffre rare à légendaire", "+100 season XP, rare to legendary chest")}</span></li><li><b>${L("Boss K.O.", "Boss K.O.")}</b><span>${L(`+300 XP, coffre légendaire, titre « ${BOSS[M[0]][4]} » et son trophée`, `+300 XP, legendary chest, “${BOSS[M[0]][5]}” title and its trophy`)}</span></li></ul></div>`;
+    <details class="ar-bloc"><summary>${L("Comment ça marche ?", "How does it work?")}</summary><p class="ar-aide ar-texte">${L(`Chaque île dure 8 semaines. Les semaines 1 à 6, un gardien différent arrive chaque lundi avec ${PV_GARDIEN} PV : tu as jusqu’au dimanche pour le battre, sinon il s’enfuit (sans pénalité). Les semaines 7 et 8, le boss de l’île arrive avec ${PV_BOSS} PV, moins 75 PV par gardien vaincu : plus tu as battu de gardiens, plus il est faible.`, `Each isle lasts 8 weeks. In weeks 1 to 6, a new guardian arrives every Monday with ${PV_GARDIEN} HP: you have until Sunday to beat it, otherwise it escapes (no penalty). In weeks 7 and 8, the isle boss arrives with ${PV_BOSS} HP, minus 75 HP per guardian defeated: the more guardians you beat, the weaker it is.`)}</p>
+      <p class="ar-aide ar-texte">${L(`Tu frappes simplement en t’entraînant : les XP de chaque séance deviennent des dégâts, au plus ${DEGATS_JOUR} par jour. Ce plafond est voulu : le boss récompense la régularité (bouger souvent), pas une séance épuisante.`, `You strike just by training: each workout’s XP becomes damage, up to ${DEGATS_JOUR} per day. The cap is on purpose: the boss rewards consistency (moving often), not one exhausting session.`)}</p><ul class="ar-regles"><li><b>${L("Séance", "Workout")}</b><span>${L("ses XP en dégâts", "its XP as damage")}</span></li><li><b>${L("Par jour", "Per day")}</b><span>${L(`${DEGATS_JOUR} dégâts au plus : le repos ne coûte rien`, `${DEGATS_JOUR} damage at most: rest costs nothing`)}</span></li>
+      <li><b>${L("Défi réussi", "Challenge done")}</b><span>${L("50 dégâts", "50 damage")}</span></li><li><b>${L("Gardien K.O.", "Guardian K.O.")}</b><span>${L("+100 XP de saison, coffre rare à légendaire", "+100 season XP, rare to legendary chest")}</span></li><li><b>${L("Boss K.O.", "Boss K.O.")}</b><span>${L(`+300 XP, coffre légendaire, titre « ${BOSS[M[0]][4]} » et son trophée`, `+300 XP, legendary chest, “${BOSS[M[0]][5]}” title and its trophy`)}</span></li></ul></details>`;
 }
 // à l'ouverture : l'ennemi apparaît (rugissement) ou encaisse les dégâts gagnés depuis la dernière visite, puis K.O. éventuel
 function animerCombat(c) {
@@ -577,7 +546,7 @@ function animerCombat(c) {
   for (let k = 1; k <= coups; k++) setTimeout(() => { const d = Math.round(avant + pas * k), B = $("arBete"); if (!B) return;
     $("arPv").style.width = Math.max(0, (g.pv - d) / g.pv * 100) + "%"; $("arPvTxt").textContent = `${Math.round(g.pv - d)}/${g.pv} ${L("PV", "HP")}`; setTimeout(() => $("arPvT") && ($("arPvT").style.width = $("arPv").style.width), 450);
     $("arDeg").insertAdjacentHTML("beforeend", `<b style="--x:${(k * 37) % 60 - 30}px">−${Math.round(pas)}</b>`); B.classList.remove("touche"); void B.offsetWidth; B.classList.add("touche"); SON_RG.coup(k === coups);
-    if (k === coups && g.ko) setTimeout(() => { B.innerHTML = bossSvg(c.I.M, g.boss, "ko"); B.classList.add("tombe"); SON_RG.ko(); setTimeout(() => !$("rgFete") && prendreCoffre(c, g, true), 1300); }, 500);
+    if (k === coups && g.ko) setTimeout(() => { B.innerHTML = bossSvg(c.I.M, g.boss, "ko"); B.classList.add("tombe"); SON_RG.ko(); setTimeout(() => !$("rgFete") && $("arBete") === B && ecranCourant === "outil" && prendreCoffre(c, g, true), 1300); }, 500);
   }, (calme ? 100 : 650) + k * (calme ? 100 : 520));
 }
 function prendreCoffre(c, x, ko) {
@@ -636,8 +605,6 @@ function presenterIle(c, prec) {
   $("rgOk").textContent = L("Explorer l’île", "Explore the isle"); $("rgOk").addEventListener("click", () => setTimeout(() => ouvrirArene("ile"), 340));
 }
 // les boutons « data-arene » (fin de séance, Mes progrès, Moi) ouvrent l'écran sur le bon rayon
-document.addEventListener("click", e => { const b = e.target.closest("[data-arene]"); if (b) { e.stopPropagation(); ouvrirArene(b.dataset.arene);
-  // depuis la bannière de l'accueil, le bouton « Ouvrir » doit être sous le pouce sans défiler
-  if (b.dataset.arene === "butin") setTimeout(() => $("arVue")?.scrollIntoView({ block: "center" }), 60); } }, true);
+document.addEventListener("click", e => { const b = e.target.closest("[data-arene]"); if (b) { e.stopPropagation(); ouvrirArene(b.dataset.arene); } }, true);
 // en dernier : les articles des îles ont besoin des boss et des dessins déclarés plus haut
 assurerIles();

@@ -30,7 +30,7 @@ ROUTINES.equitation={type:"ech",...CATS.equitation,titreFr:"Équitation",cat:"eq
 CONSEILLES.equitation=ROUTINES.equitation.exercices;
 parCat.equitation=bouton($("choicesC"),CATS.equitation.titre,CATS.equitation.detail,EQ_C,()=>vueEch("equitation"));
 parCat.equitation.dataset.k="equitation";
-RECUPS.push(["equitation","Après la monte","After riding","Nuque, hanches, adducteurs, dos","Neck, hips, inner thighs, back",EQ_C,["echBassin","armcircles"],["nuqueLat","fenteBasse","papillon","enfantStat"],60,["Respire sans forcer.","Breathe gently."]]);
+RECUPS.push(["equitation","Après la monte","After riding","Nuque, hanches, adducteurs, dos","Neck, hips, inner thighs, back",EQ_C,["echBassin","armcircles"],["fenteBasse","etGrenouille","nuqueLat","etPigeon","fenteLatTenue","etDorsal","papillon","enfantStat"],0,["Respire sans forcer.","Breathe gently."]]);
 RENFOS.equitation=["Posture et appuis","Posture and footwork","À pied","Off horse",["bird","pont","deadbug"],"equitation"];
 for(const suffixe of ["","Mat"]) {
   const k="renfoEquitation"+suffixe;

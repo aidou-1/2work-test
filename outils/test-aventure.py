@@ -43,15 +43,15 @@ with sync_playwright() as p:
             assert page.locator('#feuille h3 + p').count()==4
             if i<2: page.screenshot(scale="css",path=f'/tmp/aventure-{theme}-info{i}.png')
         page.evaluate('fermerFeuille()')
-        for idx in range(5):
-            page.evaluate("k=>document.querySelectorAll('#oCorps [data-compteur]')[k].click()",idx)
-            assert page.locator('#feuille h3 + p').count()==4
-            page.evaluate("fermerFeuille()")
         before=page.evaluate('[solde(),xpTotal(),etatJeu().cur.pr]')
-        for k in ['ile','boss','missions','ligue','vitrine','butin','maitrise','accueil']:
-            page.evaluate("k=>document.querySelector('[data-arv='+k+']').click()",k)
-            assert page.evaluate('arVue')==k
-            if k in ['accueil','ile','ligue','butin']:
+        # une seule page, quatre détails : on entre par une ligne, on ressort par la flèche ; les anciens noms mènent toujours quelque part
+        assert page.evaluate("Object.keys(AR_ALIAS).every(k=>(ouvrirArene(k),arVue===AR_ALIAS[k]))")
+        for k in ['boss','missions','ligue','vitrine']:
+            page.evaluate("k=>{ouvrirArene();document.querySelector('[data-arv='+k+']').click()}",k)
+            assert page.evaluate('arVue')==k and not page.locator('.ar-nav,#arInfo').count()
+            page.locator('#outilRetour').click(); page.wait_for_timeout(150); assert page.evaluate('arVue')=='accueil'
+            page.evaluate("k=>ouvrirArene(k)",k)
+            if k in ['ligue','vitrine']:
                 page.wait_for_timeout(400)
                 page.screenshot(scale="css",path=f'/tmp/aventure-{theme}-{k}.png')
         page.evaluate('ouvrirCoffre({rar:1,n:50,sur:"Test"});document.querySelector("#rgFete button").click()')

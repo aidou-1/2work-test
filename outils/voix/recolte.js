@@ -30,6 +30,8 @@
   Object.keys(SP).forEach(sp => Object.keys(SP[sp].S || {}).forEach(code => ["debutant", "inter", "avance", "club", "compet"].forEach(niv => [0, 1].forEach(m => essai(() => blocs(spSeance(sp, code, { niv, mat: m ? (SP[sp].mat || []) : [] })))))));
   Object.keys(typeof RENFOS !== "undefined" ? RENFOS : {}).forEach(g => ["debutant", "inter", "avance"].forEach(niv => [0, 1].forEach(m => essai(() => blocs(seanceRenfo(g, m, niv))))));
   Object.values(ROUTINES).forEach(blocs);
+  // étirements : noms de blocs (js/etirements.js)
+  [...ETIRS, ...Object.values(RECUPS)].forEach(l => DUR_ETIR.forEach(d => essai(() => blocs(seanceEtir(l, d)))));
   // 5. changements de côté annoncés pendant l'exercice
   Object.keys(EXERCICES).forEach(id => essai(() => (changements(id).t || []).forEach(([, fr, en]) => paire(fr, en))));
   // 6. consignes de posture (consignes.js), dites plusieurs fois par exercice : sans elles, la voix du téléphone prend le relais
