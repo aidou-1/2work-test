@@ -107,39 +107,42 @@ const auHasard = t => t[Math.floor(Math.random() * t.length)];
 COACH.fr.go = ["À fond !", "Allez, tout donner !", "Intensité maximale !", "C’est parti, ne lâche rien !"];
 COACH.en.go = ["All out!", "Come on, give it everything!", "Maximum intensity!", "Go, don’t give up!"];
 function annonce(e, prec, repos) {   // nom de l'exercice, précédé du bloc quand il change, suivi d'un encouragement en Tabata
-  const bloc = e.bn && (!prec || prec.bn !== e.bn) && langueVoix === LANGUE ? e.bn.replace(/\s*\d+\/\d+$/, "") + ". " : "";
-  return bloc + dire(e) + (posture(e.id) ? (langueVoix === "fr" ? ". Tiens la position" : ". Hold the position") : "") + (alterneEx(e.id) ? (langueVoix === "fr" ? ". En alternant les côtés" : ". Alternating sides") : "") + (e.series ? PH("serie") + e.serie : "") + (!repos && routine.tbt && e.duree <= 20 && coachActif ? ". " + auHasard(COACH[langueVoix].go) : "");
+  if (guidageActif && !repos && prec && e.g && gvSuite(e, prec)) return (e.serie ? PH("serie").slice(2) : PH("tour")) + (e.serie || e.t);   // même exercice : « Série 2 » suffit
+  const bloc = e.bn && (!prec || prec.bn !== e.bn) && langueVoix === LANGUE ? (e.g && e.g.bv || e.bn).replace(/\s*\d+\/\d+$/, "") + ". " : "";
+  return (bloc && guidageActif && !e.g && gvBloc(e) ? bloc + gv(gvBloc(e)) + " " : bloc) + dire(e) + (posture(e.id) ? (langueVoix === "fr" ? ". Tiens la position" : ". Hold the position") : "") + (alterneEx(e.id) ? (langueVoix === "fr" ? ". En alternant les côtés" : ". Alternating sides") : "") + (e.series ? PH("serie") + e.serie : "") + (!repos && routine.tbt && e.duree <= 20 && coachActif ? ". " + auHasard(COACH[langueVoix].go) : "");
 }
 /* Consignes de posture (consignes.js) : placement, mouvement, point de vigilance, réparties pendant l'exercice
    (jamais dans les 10 dernières secondes ni au changement de côté). Séries ou tours suivants : seulement le point de vigilance. */
 let conseilsActifs = true, planConseils = {}, conseilDejaDit = -1;
 try { conseilsActifs = localStorage.getItem("conseils") !== "0"; } catch (e) {}
 const consignes = id => typeof CONSIGNES !== "undefined" && CONSIGNES[id] ? CONSIGNES[id][langueVoix === "fr" ? 0 : 1].split("|") : [];
-function planDe(e, dejaDit) {   // secondes restantes → consigne ; une toutes les 8 à 14 s ; s'il manque de place, on garde placement et vigilance
-  const plan = {}, c = consignes(e.id), d = e.duree, bas = d >= 25 ? 16 : 9, h = d - 6;   // après l'annonce du nom, avant « plus que 10 secondes »
+// avec l'accompagnement (js/guidage.js) : tempo, muscle, souffle et effort en plus ; sinon, les consignes de posture seules
+const planDe = (e, dejaDit, apres) => guidageActif ? guideEffort(e, dejaDit, apres) : conseilsActifs ? consignesDe(e, dejaDit) : {};
+function consignesDe(e, dejaDit) {   // secondes restantes → consigne ; une toutes les 8 à 14 s ; s'il manque de place, on garde placement et vigilance
+  const plan = {}, c = conseilsActifs ? consignes(e.id) : [], d = e.duree, bas = d >= 25 ? 16 : 9, h = d - 6;   // après l'annonce du nom, avant « plus que 10 secondes »
   if (!c.length || d < 12) return plan;
   const idx = (e.serie > 1 || e.t > 1 || e.autreCote) ? [2] : dejaDit ? [1, 2] : [0, 1, 2];
   while (idx.length > 1 && (h - bas) / (idx.length - 1) < 8) idx.splice(idx.includes(1) ? idx.indexOf(1) : idx.length - 1, 1);
   const pas = idx.length > 1 ? Math.min(14, (h - bas) / (idx.length - 1)) : 0;
   let der = 1e9;   // pas juste avant ni juste après le changement de côté, et 7 s d'écart au moins entre deux consignes
-  idx.forEach((k, j) => { let r = h - Math.round(j * pas); const ic = j ? instantsCh(e).find(x => r - x > -3 && r - x < 7) : undefined; if (ic !== undefined) r = ic - 3; if (r >= bas && der - r >= 7) plan[der = r] = c[k]; });
+  idx.forEach((k, j) => { let r = h - Math.round(j * pas); const ic = j ? instantsCh(e).find(x => r - x > -3 && r - x < 7) : undefined; if (ic !== undefined) r = ic - 3; if (r >= bas && der - r >= 7 && c[k]) plan[der = r] = c[k]; });
   return plan;
 }
 function programmerConseils(e, dejaDit) { $("conseil").textContent = ""; planConseils = planDe(e, dejaDit); }
 // au repos, la première consigne du prochain exercice suit son annonce ; même texte en direct et dans la piste écran éteint
 const consigneRepos = (e, d) => conseilsActifs && d >= 10 && !(e.serie > 1 || e.t > 1) && consignes(e.id)[0];
-const texteRepos = (e, prec, d) => { const c0 = consigneRepos(e, d); return PH("repos") + annonce(e, prec, true) + (c0 ? ". " + c0 : ""); };
+const texteRepos = (e, prec, d) => { if (guidageActif) return gvRepos(e, prec, d); const c0 = consigneRepos(e, d); return PH("repos") + annonce(e, prec, true) + (c0 ? ". " + c0 : ""); };
 function direConseil(r) {
-  const t = conseilsActifs && planConseils[r]; if (!t) return false;
-  $("conseil").textContent = t; parler(t, 0, 1); return voixActive;
+  const t = planConseils[r]; if (!t) return false;
+  $("conseil").textContent = t; parler(t, 0, t.length < 12 ? 1.1 : 1); return voixActive;
 }
 const tonPhase = e => mode === "calme" || /calme|cool|récup|recovery|étirement|stretch|respir|breath|relax/i.test(e.bn || "") ? "calme"
   : mode === "echauffement" || /échauff|warm|mobilis|mobility|élever|raise|activer|activate|approche|préparer|prepare/i.test(e.bn || "") ? "doux" : "fort";
 function coach(e, r) {
   if (!coachActif || !voixActive || e.duree < 20) return;
   const P = COACH[langueVoix], ton = tonPhase(e), calme = ton === "calme", ph = k => P[ton === "fort" ? k : ton + k[0].toUpperCase() + k.slice(1)];
-  if (r === Math.floor(e.duree / 2) && (e.duree >= 30 || calme) && !coteDe(e.id) && !(conseilsActifs && Object.keys(planConseils).length)) parler(auHasard(ph("mi")), 0, 1);
-  else if (r === 10 && e.duree >= 25) parler(auHasard(ph("fin")), 0, 1);
+  if (r === Math.floor(e.duree / 2) && (e.duree >= 30 || calme) && !coteDe(e.id) && !Object.keys(planConseils).length) parler(auHasard(ph("mi")), 0, 1);
+  else if (r === 10 && e.duree >= 25) parler(auHasard(P[finDe(e)]), 0, 1);
   else if (r >= 1 && r <= 3 && !calme && e.duree >= 15) parler(String(r), 0, 1.1);
 }
 function majCoach() { $("coachBtn").textContent = T(coachActif ? "Activé" : "Coupé"); $("coachBtn").setAttribute("aria-pressed", coachActif); }
@@ -189,7 +192,7 @@ function celebrer() {   // renvoie false si la séance est écourtée (moins de 
     ["fBilan", "fTrophees", "fRessenti", "fCharges", "fPartage"].forEach(id => $(id).innerHTML = ""); if (typeof finClub === "function") finClub(routine); return false;
   }
   const mn = Math.max(1, Math.round(sReel / 60)), n = mode === "souffle" ? (routine.blocs || []).length : mode === "tabata" ? cycles : new Set(ids).size;
-  const h = lireHist(); h.push({ j: jourCle(), hr: new Date().getHours(), k: routineCle, t: routine.titre, m: mode, s: sReel, n, c: routine.cat || routine.grp || "", b: routine.blessure ? 1 : 0, p: routine.prog ? 1 : 0, g: routine.gym || routine.salle ? 1 : 0, tb: routine.tbt ? 1 : 0, nv: routine.niv || "", e: mode === "tabata" || mode === "souffle" ? [] : [...new Set(ids)].slice(0, 60), ...(routine.v != null && { v: routine.v }), ...(fc.n && { fc: Math.round(fc.somme / fc.n), fcMax: fc.max }) });
+  const h = lireHist(); h.push({ j: jourCle(), hr: new Date().getHours(), k: routineCle, t: routine.titre, m: mode, s: sReel, n, c: routine.cat || routine.grp || "", b: routine.blessure ? 1 : 0, p: routine.prog ? 1 : 0, g: routine.gym || routine.salle ? 1 : 0, tb: routine.tbt ? 1 : 0, nv: routine.niv || "", e: mode === "tabata" || mode === "souffle" ? [] : [...new Set(ids)].slice(0, 60), ...(routine.v != null && { v: routine.v }), ...(m => Object.keys(m).length && { mu: m })(seriesMu()), ...(fc.n && { fc: Math.round(fc.somme / fc.n), fcMax: fc.max }) });
   if (!stocker("historique", JSON.stringify(h.slice(-3000)))) setTimeout(() => alert(L("⚠️ Mémoire du téléphone pleine : cette séance n’a pas pu être enregistrée. Sauvegarde ton suivi (Réglages → Mes données) puis libère de la place.", "⚠️ Phone storage full: this workout could not be saved. Back up your progress (Settings → My data) then free some space.")), 1500);
   if (routine.prog) progTerminer(routine.prog, routine.progI, routine.sautes);
   if (typeof compter === "function") { if (routine.s1) s1Valider(routine.s1); compter("seance", "seance_" + (mode === "tabata" ? "tabata" : routine.cat || routine.grp || routineCle)); }

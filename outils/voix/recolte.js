@@ -25,10 +25,12 @@
     M.regl.forEach(r => (r[3] || []).forEach(o => { const R2 = { ...R, [r[0]]: Array.isArray(o) ? o[0] : o }; Object.keys(SP).concat([undefined]).forEach(g => essai(() => M.phases(R2, g).flat().forEach(p => { if (p.voix) paire(...p.voix); if (p.c) paire(...p.c); }))); }));
     Object.keys(SP).concat([undefined]).forEach(g => essai(() => fouille(M.appels && M.appels(g)))); });
   // 4. noms de blocs des séances toutes prêtes (annoncés quand le bloc change)
-  const blocs = r => r && r.plan && r.plan.forEach(q => q.bn && ajout(LANGUE, q.bn.replace(/\s*\d+\/\d+$/, "")));
+  const blocs = r => r && r.plan && r.plan.forEach(q => q.bn && ajout(LANGUE, (q.g && q.g.bv || q.bn).replace(/\s*\d+\/\d+$/, "")));
   Object.keys(SP).forEach(sp => Object.keys(SP[sp].S || {}).forEach(code => essai(() => blocs(spSeance(sp, code, {})))));
   Object.keys(SP).forEach(sp => Object.keys(SP[sp].S || {}).forEach(code => ["debutant", "inter", "avance", "club", "compet"].forEach(niv => [0, 1].forEach(m => essai(() => blocs(spSeance(sp, code, { niv, mat: m ? (SP[sp].mat || []) : [] })))))));
-  Object.keys(typeof RENFOS !== "undefined" ? RENFOS : {}).forEach(g => ["debutant", "inter", "avance"].forEach(niv => [0, 1].forEach(m => essai(() => blocs(seanceRenfo(g, m, niv))))));
+  Object.keys(typeof RENFOS !== "undefined" ? RENFOS : {}).forEach(g => ["debutant", "inter", "avance", "expert"].forEach(niv => [0, 1].forEach(m => ["muscle", "circuit"].forEach(f => { stocker("renfoFmt", f); essai(() => blocs(seanceRenfo(g, m, niv))); }))));
+  // accompagnement pas à pas (js/guidage.js) : tempo, muscles, souffle, effort, repos
+  phrasesGuidage().forEach(p => paire(...p));
   Object.values(ROUTINES).forEach(blocs);
   // étirements : noms de blocs (js/etirements.js)
   [...ETIRS, ...Object.values(RECUPS)].forEach(l => DUR_ETIR.forEach(d => essai(() => blocs(seanceEtir(l, d)))));

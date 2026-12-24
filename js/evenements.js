@@ -116,7 +116,7 @@ document.addEventListener("click", entrer); addEventListener("DOMContentLoaded",
 $("mEch").onclick = () => ouvrirListe("echauffement");
 $("mSeance").onclick = () => ouvrirListe("seance");
 $("mCalme").onclick = vueCalme;
-$("homeBack").onclick = () => retour(() => ({ cat: vueCats, zones: vueSCats, smode: () => ["haut", "bas", "complet"].includes(grpCourant) ? vueZones() : vueSCats(), scats: vuePlan, salle: vuePlan, methode: vueSalle, libres: vueSalle, blessure: vuePlan, favoris: vuePlan, kcat: vueCalme, tabata: vuePlan, ech: () => ROUTINES[echCle].cat === "renfo" ? vueCat("renfo") : vueCats() }[vueListe] || (() => ecran("menu")))());
+$("homeBack").onclick = () => retour(() => ({ cat: vueCats, zones: () => ouvrirMuscles(), smode: () => ["haut", "bas", "complet"].includes(grpCourant) ? vueZones() : vueSCats(), scats: vuePlan, salle: vuePlan, methode: vueSalle, libres: vueSalle, blessure: vuePlan, favoris: vuePlan, kcat: vueCalme, tabata: vuePlan, ech: () => ROUTINES[echCle].cat === "renfo" ? vueCat("renfo") : vueCats() }[vueListe] || (() => ecran("menu")))());
 
 function setRepos(r) {
   if (routine && routine.reglerRepos) { const v = Math.min(300, Math.max(0, r)); reposGarder(routine.reposId, v); ROUTINES[routineCle] = routine.reglerRepos(v); return ouvrirApercu(routineCle); }

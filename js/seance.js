@@ -275,7 +275,7 @@ function ecran(nom, avant) {
   if (nom !== "pret") clearInterval(tPret);
   if (ONGLETS_APP.includes(nom)) depuisAccueil = ""; else if (ecranCourant === "menu" && nom !== "home") depuisAccueil = nom;
   const change = nom !== ecranCourant || avant, sens = sensRetour ? "retour" : "avant";
-  sensRetour = false;
+  sensRetour = false; dernierSens = sens;
   const g = ++genEcran;   // un écran demandé entre-temps l'emporte (sinon une transition en retard couperait le chrono)
   const maj = () => { if (avant) avant(); if (g === genEcran) afficherEcran(nom); };
   if (!change || mouvementReduit() || sansAnim) return maj();
@@ -285,6 +285,7 @@ function ecran(nom, avant) {
   maj();
   const el = $(nom); el.classList.remove("entre-avant", "entre-retour"); void el.offsetWidth; el.classList.add("entre-" + sens);
 }
+let dernierSens = "avant";
 const retour = fn => { sensRetour = true; fn(); };
 /* Écran ouvert directement depuis l'accueil (Quick start, séance du jour, programme…) : son bouton retour ramène à l'accueil,
    pas à son menu habituel (Outils, écran du sport, Programmes). Les écrans ouverts ensuite gardent leur retour normal.
@@ -293,6 +294,7 @@ const ONGLETS_APP = ["accueil", "menu", "progres", "progs", "outils", "moi", "re
 let depuisAccueil = "";
 const versAccueil = () => depuisAccueil && depuisAccueil === ecranCourant && (retour(() => ecran("menu")), true);
 function afficherEcran(nom) {
+  if (nom !== ecranCourant && dernierSens === "avant") scrollTo(0, 0);   // un nouvel écran s'ouvre toujours en haut, même depuis une liste déroulée
   ecranCourant = nom;
   if (nom !== "session") clearInterval(timer);
   $("plusRepos").classList.add("hidden");   // aucun chrono ne tourne hors de la séance
@@ -408,7 +410,7 @@ function lireAudio(src, boucle, decale = 0) {
    3 notes à la fin). Refaite à chaque départ, pause, reprise, passage ou retour ; à défaut (séries aux répétitions), la piste muette. */
 let guide = null, jetonGuide = 0, prepGuide = -1;
 function etapesRestantes() {   // [durée, "ex" | "rep", annonce au début, annonce 10 s avant la fin, consignes { secondes restantes: texte }]
-  const l = [], tons = e => { if (!coachActif || !e || e.duree < 25) return ""; const P = COACH[langueVoix], t = tonPhase(e); return auHasard(P[t === "fort" ? "fin" : t + "Fin"]); };
+  const l = [], tons = e => { if (!coachActif || !e || e.duree < 25) return ""; return auHasard(COACH[langueVoix][finDe(e)]); };
   if (mode === "tabata") {
     const t = { ...tab }, D = { ex: dureeGlobale, rep: repos, rec: recup };
     for (let k = 0; k < 600; k++) {
@@ -421,16 +423,16 @@ function etapesRestantes() {   // [durée, "ex" | "rep", annonce au début, anno
     const ok = i => liste[i] && Number.isFinite(liste[i].duree) && liste[i].duree > 0;   // séries aux répétitions : la piste s'arrête là
     const rp = i => ["seance", "salle"].includes(mode) ? (liste[i].r ?? repos) : 0, ex = i => annonce(liste[i], liste[i - 1]), re = i => texteRepos(liste[i + 1], liste[i], rp(i));
     // consignes de l'exercice i, la première sautée si elle a déjà suivi l'annonce du repos (comme en direct)
-    const cs = i => conseilsActifs ? planDe(liste[i], i > 0 && rp(i - 1) > 0 && !!consigneRepos(liste[i], rp(i - 1))) : {}, etape = i => [liste[i].duree, "ex", ex(i), tons(liste[i]), cs(i)];
-    l.push(enRepos ? [reste, "rep", reste >= rp(index) - 1 ? re(index) : ""] : [reste, "ex", reste >= liste[index].duree - 1 ? ex(index) : "", tons(liste[index]), conseilsActifs ? planConseils : {}]);
+    const cs = i => planDe(liste[i], i > 0 && rp(i - 1) > 0 && !!consigneRepos(liste[i], rp(i - 1))), cr = i => guidageActif ? guideRepos(liste[i + 1], liste[i], rp(i), i) : {}, etape = i => [liste[i].duree, "ex", ex(i), tons(liste[i]), cs(i)];
+    l.push(enRepos ? [reste, "rep", reste >= rp(index) - 1 ? re(index) : "", "", planReposV] : [reste, "ex", reste >= liste[index].duree - 1 ? ex(index) : "", tons(liste[index]), planConseils]);
     let i = enRepos ? index + 1 : index;
     if (enRepos) { if (!ok(i)) return l; l.push(etape(i)); }
-    for (; i < liste.length - 1; i++) { const r = rp(i); if (r > 0) l.push([r, "rep", re(i)]); if (!ok(i + 1)) break; l.push(etape(i + 1)); }
+    for (; i < liste.length - 1; i++) { const r = rp(i); if (r > 0) l.push([r, "rep", re(i), "", cr(i)]); if (!ok(i + 1)) break; l.push(etape(i + 1)); }
   }
   return l.filter(([d]) => d > 0);
 }
 let textesGuide = new Set();   // annonces enregistrées dans la piste en cours : la page ne les redit pas (les autres restent dites en direct)
-const dansGuide = t => textesGuide.has(t) || textesGuide.has("#fin") && ["fin", "calmeFin", "douxFin"].some(k => COACH[langueVoix][k].includes(t));   // « 10 secondes » : la piste a tiré la sienne au hasard
+const dansGuide = t => textesGuide.has(t) || textesGuide.has("#fin") && ["fin", "mu", "calmeFin", "douxFin"].some(k => COACH[langueVoix][k].includes(t));   // « 10 secondes » : la piste a tiré la sienne au hasard
 async function pisteGuide(j) {   // j : jeton de la préparation ; une préparation dépassée s'arrête aussitôt
   const et = etapesRestantes(); if (!et.length || (!volSons && !voixActive)) return null;
   const SR = 10000, tot = Math.min(3600, et.reduce((s, [d]) => s + d, 0) + 3), n = Math.round(SR * tot), dits = [], voix = [], textes = new Set();   // 20 Ko par seconde
@@ -750,7 +752,7 @@ const FIXE_NIV = /calme|cool|étire|stretch|respir|breath|souffle|apn|mise en ro
 const blocFixe = (q, k = cleBloc(q.bn)) => q.tr === 0 || FIXE_NIV.test(k) || ECHAUF.test(k);
 // pas de difficulté : salle (charges), reprise après blessure (progression encadrée), Tabata (protocole 20 s / 10 s),
 // échauffement, récupération et respiration (leur dosage est fixe)
-const nivPossible = () => !!(routine && routine.plan) && !routine.gym && !routine.reprise && !routine.blessure && !routine.tbt && !["salle", "echauffement", "calme", "souffle"].includes(mode);
+const nivPossible = () => !!(routine && routine.plan) && !routine.gym && !routine.mus && !routine.reprise && !routine.blessure && !routine.tbt && !["salle", "echauffement", "calme", "souffle"].includes(mode);
 function planNiveau(plan, niv) {
   if (!niv) return plan;
   const s = Math.sign(niv), B = {};
@@ -877,6 +879,7 @@ function adapterPlan(v) {
   // on repart du réglage d'avant, en gardant les choix de « Quelque chose à changer ? » (exercice remplacé, séance raccourcie)
   const c = JSON.parse(JSON.stringify(prAvant)), { _rem: r, _r: rp, _re, _rt } = ajustDe(), long = document.querySelector('[data-av="long"][aria-pressed="true"]');
   Object.assign(c, { ...(r && { _rem: r }), ...(rp && { _r: rp }), ...(_re && { _re }), ...(_rt && { _rt }) }); stockerAjust(c); $("prRes").innerHTML = "";
+  if (routine.mus && v !== 2) { const t = muPalierSeance(v === 1 ? 1 : -1); if (t) { $("prRes").innerHTML = `<p class="sh-ok">✓ ${t}</p>`; return; } }
   if (long && v !== 1) { const m = document.querySelector('[data-prv="-1"]'); m && m.click(); }
   if (v === 2) return;
   const b = s => document.querySelector(s), ordre = v === 3 ? ['[data-prv="-1"]', '[data-prn="-1"]'] : ['[data-prn="1"]', '[data-prv="1"]'];
@@ -935,7 +938,7 @@ function ouvrirApercu(cle) {
   const tb = mode === "tabata", so = mode === "souffle", sa = mode === "salle";
   // en salle, chaque exercice est joué en plusieurs séries (repos entre chaque)
   const choixAj = routine.plan ? ajustDe() : {};
-  liste = (routine.plan ? planAjuste(routine.plan, choixAj).map(q => ({ ...EXERCICES[q.id], id: q.id, duree: q.d, r: q.r, bn: q.bn, t: q.t, tt: q.tt, ft: q.ft, lab: q.lab, presc: q.presc, serie: q.serie, series: q.series })) : ids.filter(id => !sansAuj.has(id)).flatMap(id => Array.from({ length: sa ? cycles : 1 }, (_, k) => ({ ...EXERCICES[id], id, duree: dureeGlobale, ...(sa && { serie: k + 1, series: cycles }) }))))
+  liste = (routine.plan ? planAjuste(routine.plan, choixAj).map(q => ({ ...EXERCICES[q.id], id: q.id, duree: q.d, r: q.r, bn: q.bn, t: q.t, tt: q.tt, ft: q.ft, lab: q.lab, presc: q.presc, serie: q.serie, series: q.series, g: q.g && (q._o ? { ...q.g, k: "" } : q.g) })) : ids.filter(id => !sansAuj.has(id)).flatMap(id => Array.from({ length: sa ? cycles : 1 }, (_, k) => ({ ...EXERCICES[id], id, duree: dureeGlobale, ...(sa && { serie: k + 1, series: cycles }) }))))
     .flatMap(e => { const a = PASSAGES[e.id] && " · " + L(...PASSAGES[e.id]); return a ? [{ ...e, r: 0 }, { ...e, autreCote: 1, nom: e.nom + a, lab: e.lab && e.lab + a }] : [e]; });
   $("dureeVal").textContent = dureeGlobale + (so ? " min" : " s");
   const rr = routine.reglerRepos, rProp = rr ? routine.reposProp : !routine.fixe && (sa || mode === "seance") ? reposPropose(mode, cle) : null;
@@ -990,7 +993,7 @@ function ouvrirApercu(cle) {
   $("start").disabled = !tb && !so && (ids.length === 0 || !liste.length);
   if (!tb && !so) majAjout();
   // séance de salle : charges conseillées aujourd'hui, d'après le carnet (même règle qu'en fin de séance)
-  const cc = typeof exosCharges === "function" && (routine.gym || routine.salle) ? exosCharges().map(id => [id, chargeConseillee(id)]).filter(x => x[1]) : [];
+  const cc = typeof exosCharges === "function" && (routine.gym || routine.salle || routine.mus || routine.renfoS) ? exosCharges().map(id => [id, chargeConseillee(id)]).filter(x => x[1]) : [];
   if (cc.length) $("pList").insertAdjacentHTML("afterbegin", `<li class="etude"><div><small><b>🏋️ ${L("Charges conseillées aujourd’hui", "Advised weights today")}</b><br>${cc.map(([id, C]) => `${EXERCICES[id].nom} : ${kgTxt(C.kg)} kg${C.monte ? " 📈" : ""}`).join(" · ")}</small></div></li>`);
   // douleur notée ce matin : exercices qui sollicitent la zone, à retirer pour aujourd'hui seulement (la séance enregistrée ne change pas)
   // séance à blocs (plan, programme, Tabata) : les exercices sont signalés, pas retirés, pour ne pas casser ses blocs
@@ -1025,16 +1028,18 @@ VIDEOS.forEach(id => { if (EXERCICES[id]) EXERCICES[id].video = `videos/${id}.mp
    image par image dans chaque vidéo). L'isométrie de la nuque enchaîne 4 positions : posture, mais vidéo en boucle. */
 const ARRET = {"chaise": 2.65, "planche": 2.5, "planchelat": 3.35, "hollow": 4.6, "ours": 3.95, "suspension": 3.0, "equilibre": 3.1, "skisquat": 3.0, "grandissement": 2.95, "nuqueFlex": 3.75, "nuqueLat": 2.75, "brasCroise": 0.9, "triceps": 3.4, "dosMains": 3.75, "poignets": 2.5, "murPecs": 2.15, "genouxPoitrine": 0.9, "torsionAllongee": 3.5, "lateralDebout": 2.55, "flexionAssise": 2.75, "figure4": 4.2, "papillon": 3.1, "quadDebout": 2.0, "ischioCouche": 3.45, "molletMur": 2.55, "soleaire": 3.4, "straddle": 3.4, "fenteLatTenue": 2.4, "fenteBasse": 3.1, "enfantStat": 4.05, "chien": 2.6, "relaxation": 3.35, "etSofa": 1.7, "etPigeon": 2.45, "etGrenouille": 1.7, "etDemiSplit": 1.7, "etIschioDebout": 1.7, "etLezard": 1.7, "etTfl": 1.7, "etDorsal": 1.7, "etSphinx": 1.7, "etTibial": 1.7, "etOrteils": 1.7, "etExtPoignets": 1.7, "etElevateur": 1.7, "etBiceps": 1.7, "etSquatProfond": 1.7, "etTorsionAssise": 1.7, "etHappyBaby": 1.7, "etJambesMur": 1.7, "etFessierChaise": 1.7};
 const posture = id => id in ARRET || id === "nuqueIso";
+// consigne de la série (répétitions, façon de faire, effort) juste sous le nom : lisible sans faire défiler l'écran
+const serieBloc = e => { const [a, ...r] = String(e && e.presc || "").split(" · "); $("serieBloc").innerHTML = a ? `<b>${a}</b>${r.length ? `<span>${r.join(" · ").replace(/^./, c => c.toUpperCase())}</span>` : ""}` : ""; };
 function typeEx(e) {
-  const b = $("typeEx"); if (!e) return b.textContent = "";
+  const b = $("typeEx"); serieBloc(e); if (!e || e.presc && !posture(e.id) && e.allure === undefined) return b.textContent = "";
   b.className = "type-ex " + (posture(e.id) ? "tenue" : "mvt");
   b.textContent = e.allure !== undefined ? L(...[["🟢 Allure facile · respire", "🟢 Easy pace · breathe"], ["🟠 Allure dure · reste régulier", "🟠 Hard pace · stay even"], ["🔴 À fond · donne tout", "🔴 All out · give everything"]][e.allure]) : posture(e.id) ? L("⏸ Posture · tiens la position de fin de la vidéo", "⏸ Hold · keep the end position of the video") : L("🔁 Mouvement · répète le geste de la vidéo", "🔁 Movement · repeat the motion in the video");
 }
 /* Texte de l'exercice : trois étapes courtes (placement, mouvement, point d'attention) tirées des consignes, dans la langue de l'appli ;
-   à défaut, la description d'origine. La prescription de la séance (séries, charge) reste en tête. */
+   à défaut, la description d'origine. La prescription de la séance (séries, charge) est au-dessus, sous le nom (serieBloc). */
 function etapesEx(e) {
   const c = typeof CONSIGNES !== "undefined" && CONSIGNES[e.id] ? CONSIGNES[e.id][LANGUE === "en" ? 1 : 0].split("|") : [], T3 = L("Position|Mouvement|Attention", "Set-up|Movement|Watch out").split("|");
-  return (e.presc ? `<b class="presc">${e.presc}</b>` : "") + (c.length === 3 ? c.map((t, i) => `<span class="pas"><i>${T3[i]}</i>${t}</span>`).join("") : e.description);
+  return (c.length === 3 ? c.map((t, i) => `<span class="pas"><i>${T3[i]}</i>${t}</span>`).join("") : e.description);
 }
 /* Repère de mouvement : petite pastille animée dans le coin de la vidéo (haut-bas, côté à côté, rotation ou saut), déduite du texte
    de l'exercice. Rien pour les postures tenues : la vidéo s'y arrête déjà sur la position. */
@@ -1068,7 +1073,7 @@ function afficher() {
   // première fois qu'on fait cet exercice : le nom puis l'explication complète, d'une seule traite et sans pause (une 2e phrase couperait le nom) ;
   // les consignes déjà dites ne reviennent pas pendant l'exercice ; pas en écran éteint (la piste est déjà enregistrée)
   const vus = lireJSON("exVus", {}), premiere = !vus[e.id] && !e.autreCote && !(e.serie > 1) && !(e.t > 1) && e.duree >= 10 && !guideJoue() && voixActive && consignes(e.id).length === 3;
-  if (premiere) { stocker("exVus", JSON.stringify({ ...vus, [e.id]: 1 })); planConseils = {}; bulleMs(L("Première fois : écoute l’explication, la séance continue.", "First time: listen to the explanation, the workout keeps going.")); }
+  if (premiere) { stocker("exVus", JSON.stringify({ ...vus, [e.id]: 1 })); planConseils = guidageActif ? planDe(e, true, 3 + Math.round(consignes(e.id).join(" ").length / 14)) : {}; bulleMs(L("Première fois : écoute l’explication, la séance continue.", "First time: listen to the explanation, the workout keeps going.")); }
   parler(annonce(e, liste[index - 1]) + (premiere ? ". " + consignes(e.id).join(" ") : ""));
   $("desc").innerHTML = etapesEx(e) + (consignes(e.id).length === 3 ? `<button class="lien explique" id="explique">🔊 ${L("Explique-moi", "Explain it to me")}</button>` : "");
   $("zones").textContent = e.muscles;
@@ -1110,7 +1115,7 @@ function tic() {
   reste--;
   if (reste <= 3 && reste > 0) sons.alerte(); else if (reste > 3 && (!enRepos || routine.tbt)) sons.tic();
   if (reste <= 0) return suivant(true);
-  if (enRepos) { $("time").textContent = reste; return; }
+  if (enRepos) { $("time").textContent = reste; direRepos(reste); return; }
   const jc = instantsCh(liste[index]).indexOf(reste);
   if (jc >= 0) changerCote(liste[index], jc);
   else if (!direConseil(reste)) coach(liste[index], reste);
@@ -1296,6 +1301,10 @@ function afficherRepos() {
   $("time").style.color = "var(--chrono-repos, var(--muted))";   // sur la pastille sombre, le gris du thème clair serait illisible
   $("time").textContent = reste;
   $("desc").textContent = T(e.series ? "Prochaine série : " : "Prochain exercice : ") + e.nom + ". " + e.description;
+  // série de renfo finie : « trop facile / trop dur » adapte la suite ; l'écran du repos se met à jour
+  if (avisSerie(liste[index])) { $("serieBloc").innerHTML = muAvisHtml();
+    $("serieBloc").querySelectorAll("[data-ma]").forEach(b => b.onclick = () => { $("serieBloc").querySelectorAll("[data-ma]").forEach(x => { x.setAttribute("aria-pressed", x === b); x.disabled = true; });
+      const t = muAdapter(+b.dataset.ma); $("maRes").textContent = t; const n = liste[index + 1]; media(n); $("zones").textContent = n.muscles; if (+b.dataset.ma) majGuide(); }); }
   $("zones").textContent = e.muscles;
   media(e);
   [...$("bars").children].forEach((el, i) => {
@@ -1306,6 +1315,7 @@ function afficherRepos() {
   timer = horloge(tic);
   $("pause").textContent = T(enPause ? "Reprendre" : "Pause");
   bip(440, 350, 0.2, "sine"); vibrer(220); $("conseil").textContent = "";
+  planReposV = guidageActif ? guideRepos(e, liste[index], reste) : {};
   parler(texteRepos(e, liste[index], reste)); if (consigneRepos(e, reste)) conseilDejaDit = index + 1;
   $("plusRepos").classList.remove("hidden");
 }

@@ -41,7 +41,8 @@ function comprendre(q) {
   t = t.replace(/(\d+)\s*(minutes?|min|mn|m|')?(?=\s)/, (s, n) => { if (+n >= 3 && +n <= 120) { r.min = +n; return " "; } return s; });
   if (/\b(sans (materiel|rien)|poids du corps|maison|chez moi|bodyweight|no equipment|at home|hotel)\b/.test(t)) r.mat = 0; else if (/\b(salle|machine|gym|barre)s?\b/.test(t)) r.mat = 2; else if (/\b(haltere|kettlebell|elastique|dumbbell|band|materiel)s?\b/.test(t)) r.mat = 1;
   if (/\b(intens\w*|dur\w*|expert|hard|max|fond|difficile|violent\w*|avance|exigeant\w*|costaud)\b/.test(t)) r.int = 3; else if (/\b(facile|doux|douce|leger\w*|tranquille|debutant\w*|easy|gentle|beginner|senior|simple)\b/.test(t)) r.int = 1;
-  if (!r.min && /\b(rapide|vite|court\w*|express|presse|quick|short|fast)\b/.test(t)) r.min = 10;
+  if (/\bexpert/.test(t)) r.expert = 1;
+  if (!r.min && /\b(rapide|vite|court\w*|expr\w*|presse|quick|short|fast)\b/.test(t)) r.min = 10;
   t = t.replace(/\b(sans materiel|sans rien|poids du corps|no equipment|chez moi|at home|a fond)\b/g, " ");
   motsR(t).map(singulier).forEach(m => { if (VIDES.has(m) || m.length < 2 || /^(maison|salle|intense?|dur|dure|facile|expert|materiel|rapide|vite|express|court|debutant|halter\w*|kettlebell|elastique|bodyweight|gym|easy|hard)$/.test(m)) return;
     let mieux = 0, l = []; r.mots.push(m);
@@ -97,8 +98,22 @@ function chercher(q, puces = {}) {
   const vus = {}, out = []; for (const x of res) { const f = (x.sp || "") + (x.m === 2 ? "salle" : x.g.has("etirer") ? "et" : x.s); vus[f] = (vus[f] || 0) + 1; if (vus[f] <= 3 && !out.some(y => y.t === x.t && y.s === x.s)) out.push(x); if (out.length >= 9) break; }
   return { R, l: out, zones, compris: !!(T.length || S.length || R.min || R.mat !== null || R.int || R.vu) };
 }
+// muscles demandés : les noms précis d'abord (« biceps », « mollets »), sinon ceux de la zone reconnue
+const MU_MOTS = { quads: "quadri quadriceps cuisse thigh quad", ischios: "ischio hamstring", mollets: "mollet molet calf calve", adducteurs: "adducteur adductor", biceps: "biceps biscoto", triceps: "triceps", obliques: "oblique", pecs: "pec pecto pectoral pectoraux poitrine chest", dos: "dos dorsal dorsaux back lat", epaules: "epaule deltoide shoulder", abdos: "abdo abdominaux abs", fessiers: "fesse fessier glute booty" };
+const MU_TAGS = { jambes: "quads fessiers ischios mollets", fessiers: "fessiers", haut: "dos pecs epaules triceps biceps", pecs: "pecs", dos: "dos", epaules: "epaules", bras: "triceps biceps", abdos: "abdos obliques", complet: "quads fessiers dos pecs epaules abdos" };
+function musclesDe(R) {
+  const mots = R.mots || [], p = Object.entries(MU_MOTS).filter(([, w]) => w.split(" ").some(x => mots.some(m => m === x || m.length > 4 && ecartMots(m, x, 1) <= 1))).map(([k]) => k), zones = Object.keys(MU_TAGS).filter(k => R.tags[k]);
+  // une zone sans muscle nommé (« haut du corps ») ajoute les siens ; un muscle nommé suffit pour sa zone (« biceps » n'ajoute pas les triceps)
+  const l = [...new Set([...p, ...zones.filter(z => !MU_TAGS[z].split(" ").some(k => p.includes(k))).flatMap(z => MU_TAGS[z].split(" "))])];
+  if (mots.some(m => /^(interieur|inner)$/.test(m)) && (R.tags.jambes || p.includes("quads"))) return ["adducteurs"];   // « intérieur des cuisses »
+  return l.length ? l : R.tags.force || R.int === 3 && !Object.keys(R.tags).length ? MU_TAGS.complet.split(" ") : [];
+}
 // première proposition : une séance composée exactement avec la zone, le temps et le matériel demandés
 function surMesure({ R, zones }) {
+  // des muscles ou de la force : une vraie séance muscle par muscle (js/muscles.js), avec les muscles exacts s'ils sont nommés
+  const M = musclesDe(R), force = M.length && !["etirer", "calme", "echauf", "blessure", "programme", "souffle", "explosif", "cardio"].some(k => R.tags[k]) && !Object.keys(R.sports).length && (!R.min || R.min >= 15);
+  if (force) { const nv = lireNiv(), o = { m: M, min: Math.min(60, R.min || (M.length > 3 ? 45 : 30)), mat: R.mat === 2 ? "salle" : R.mat === 1 || R.mat === null && monMatos().length ? "mien" : "sans", niv: R.expert ? "expert" : R.int === 1 ? "debutant" : R.int === 3 && MU_ORD(nv) < 2 ? "avance" : nv, fmt: lireFmt() }, S = composerMuscles(o), n = S && NIV_RENFO.find(x => x[0] === o.niv);
+    if (S) return { t: L(...muTitre(M)) + " · " + S.total + " min", s: [L(n[1], n[2]), o.mat === "salle" ? L("salle", "gym") : o.mat === "mien" ? L("ton matériel", "your equipment") : L("sans matériel", "no equipment"), Object.entries(S.vol).map(([k, v]) => nomMu(k) + " " + v).join(", ") + L(" séries", " sets")].join(" · "), c: "#EA580C", go: () => lancerMuscles(o, () => ouvrirMuscles({ m: M, min: o.min, mat: o.mat })) }; }
   const autres = ["etirer", "calme", "echauf", "blessure", "programme", "souffle", "explosif"].some(k => R.tags[k]) || Object.keys(R.sports).length || R.mat === 2; if (autres || !(zones.length || R.min || R.int || R.tags.cardio || R.tags.force)) return null;
   const z = zones.some(k => ["jambes", "fessiers"].includes(k)) && !zones.some(k => ["haut", "pecs", "dos", "epaules", "bras", "complet"].includes(k)) ? "bas" : zones.length && zones.every(k => ["haut", "pecs", "dos", "epaules", "bras"].includes(k)) ? "haut" : zones.length && zones.every(k => k === "abdos") ? "tronc" : "tout";
   const o = { min: Math.min(45, Math.max(5, R.min || 20)), z, m: R.mat === 1 || R.mat === null && monMatos().length ? "mien" : "sans", int: ["", "calme", "normal", "intense"][R.int || 2] };
@@ -115,7 +130,8 @@ function poserRecherche() {
   const M = $("menu"), E = M.querySelector(".entete"); if ($("rech")) return;
   E.insertAdjacentHTML("afterend", `<div class="rech" id="rech" role="search"><label class="recherche"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="rQ" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="${L("Jambes 20 min, mal au dos, cardio…", "Legs 20 min, back pain, cardio…")}" aria-label="${L("Chercher une séance", "Search for a workout")}"><button type="button" id="rX" class="rech-x" aria-label="${L("Fermer la recherche", "Close search")}" hidden>✕</button></label><div class="rech-puces" id="rP"></div><div class="rech-res" id="rR" aria-live="polite" hidden></div></div>`);
   const ouvre = () => { if (!M.classList.contains("cherche")) { M.classList.add("cherche"); $("rX").hidden = false; $("rR").hidden = false; dessinerRech(); scrollTo(0, 0); } };
-  $("rQ").onfocus = ouvre; $("rQ").oninput = () => { ouvre(); M.classList.toggle("ecrit", !!$("rQ").value.trim()); resultatsRech(); };   // en écrivant, les résultats passent au-dessus des puces : le clavier ne les cache pas $("rQ").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); $("rQ").blur(); } if (e.key === "Escape") fermerRech(); };
+  $("rQ").onfocus = ouvre; $("rQ").oninput = () => { ouvre(); M.classList.toggle("ecrit", !!$("rQ").value.trim()); resultatsRech(); };   // en écrivant, les résultats passent au-dessus des puces : le clavier ne les cache pas
+  $("rQ").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); $("rQ").blur(); } if (e.key === "Escape") fermerRech(); };
   $("rX").onclick = e => { e.preventDefault(); fermerRech(); };
   $("rP").onclick = e => { const b = e.target.closest("[data-rg]"); if (!b) return; const g = b.dataset.rg, k = ["min", "mat", "int"].includes(g) ? +b.dataset.rk : b.dataset.rk; g === "tags" ? RQ.tags[k] ? delete RQ.tags[k] : RQ.tags[k] = 1 : RQ[g] = RQ[g] === k ? undefined : k; ouvre(); dessinerRech(); };
   $("rR").onclick = e => { const b = e.target.closest("[data-rr]"); if (!b) return; const x = RQ.res[+b.dataset.rr]; $("rQ").blur(); x.go(x.R || {}); fermerRech(); };

@@ -7,7 +7,7 @@ class Muet(http.server.SimpleHTTPRequestHandler):
 srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Muet, directory=str(ROOT))); threading.Thread(target=srv.serve_forever, daemon=True).start()
 PREP = '''l => { localStorage.clear(); stocker('langue', l); stocker('bienvenue','1'); stocker('bienvenue2','1'); sessionStorage.setItem('guideInstall','1'); stocker('guideVu', JSON.stringify([...GUIDE.map(g => g[0]), VERSION_NOUV])); }'''
 ATTENDU = {'fr': [("mal au dos", "Bas du dos"), ("entorse cheville", "Cheville"), ("dormir", "Respiration"), ("stress", "Respiration"), ("etirment dos", "Étirements"), ("echauffement foot", "Échauffement · Football"), ("boxe 50 min intense", "oxe"),
-    ("maigrir", "sur mesure"), ("jambe expret", "Cuisses et fessiers"), ("j'ai 15 min pour les abdos", "15 min"), ("perdre du ventre", "Abdos"), ("courir plus vite", "course"), ("salle jambes 45 min", "Jambes complètes"), ("tabta", "Tabata"), ("biscep", "Haut du corps"),
+    ("maigrir", "sur mesure"), ("jambe expret", "Cuisses et fessiers"), ("j'ai 15 min pour les abdos", "15 min"), ("perdre du ventre", "Abdos"), ("courir plus vite", "course"), ("salle jambes 45 min", "Bas du corps"), ("tabta", "Tabata"), ("biscep", "Biceps"), ("pecs triceps expert", "Expert"), ("interieur des cuisses", "Adducteurs"),
     ("velo", "Cycl"), ("reprendre le sport", "Programme"), ("apres la course", "Après la course"), ("explosivité basket", "Basket"), ("xyzzy", "")], 'en': [("back pain", "Lower back"), ("glutes 30 min hard", "30 min"), ("sleep", "Breathing"), ("swimming", "wim"), ("upper body no equipment", "Upper body")]}
 with sync_playwright() as p:
     b = p.chromium.launch(args=['--no-sandbox'])
