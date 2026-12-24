@@ -66,7 +66,7 @@ function s1Valider(n) {   // appelé par celebrer() à la fin d'une séance lanc
   const s = S1(); if (!s || s.f.includes(n)) return; s.f.push(n); s.j = jourCle(); s1Garder(s); compter("s1_j" + n); if (s.f.length === 7) compter("s1_fini");
 }
 function majS1() {
-  let Z = $("s1Carte"); if (!Z) { const v = $("vitaCarte"); if (!v) return; v.insertAdjacentHTML("beforebegin", `<div class="semaine-carte" id="s1Carte"></div>`); Z = $("s1Carte"); }
+  let Z = $("s1Carte"); if (!Z) { const v = $("jeuCarte"); if (!v) return; v.insertAdjacentHTML("beforebegin", `<div class="semaine-carte" id="s1Carte"></div>`); Z = $("s1Carte"); }
   const s = S1(); Z.classList.toggle("hidden", !(s1Eligible() || (s && !s.fin)));
   if (Z.classList.contains("hidden")) return;
   const pts = f => `<div class="bv-points s1-points">${[1, 2, 3, 4, 5, 6, 7].map(i => `<i class="${f.includes(i) ? "on" : ""}"></i>`).join("")}</div>`;

@@ -251,13 +251,10 @@ function ouvrirProgres() {
   setTimeout(() => $("prCorps").querySelectorAll("[data-v]").forEach(b => compteur(b, +b.dataset.v)), 350);
 }
 function majTableau() {
-  const n = statsSemaine().n;   // la série en cours est affichée une seule fois, sur la carte de vitalité ; cette tuile compte les séances de la semaine
-  $("tSerie").textContent = n; $("tSerieTxt").textContent = L(n > 1 ? "séances cette semaine" : "séance cette semaine", n > 1 ? "workouts this week" : "workout this week");
-  $("tProgres").classList.toggle("eteint", n === 0);
+  const sr = series(), n = sr.cur;   // flamme à côté du prénom : jours d'affilée ; elle ouvre Mes progrès
+  $("tSerie").textContent = n; $("tProgres").classList.toggle("eteint", !n); $("tProgres").setAttribute("aria-label", L(`${n} jour${n > 1 ? "s" : ""} d’affilée · Mes progrès`, `${n} day${n > 1 ? "s" : ""} in a row · My progress`));
   const prec = moisPrecedent(), aRecap = lireHist().some(x => x.j.startsWith(prec)) && localStorage.getItem("recapVu") !== prec;
   let pt = $("tProgres").querySelector(".nouveau"); if (aRecap && !pt) { pt = document.createElement("i"); pt.className = "nouveau"; $("tProgres").appendChild(pt); } else if (!aRecap && pt) pt.remove();
-  const enCours = PROGRAMMES.find(([id]) => progAvance(id) > 0 && progAvance(id) < NB_PROG);
-  $("tProgsTxt").textContent = enCours ? L(enCours[1], enCours[2]) + " · " + L("jour", "day") + " " + (progAvance(enCours[0]) + 1) + "/" + NB_PROG : L("4 semaines guidées", "4 guided weeks");
 }
 $("tProgres").onclick = () => { const prec = moisPrecedent(); if ($("tProgres").querySelector(".nouveau")) ouvrirRecap(prec); else ouvrirProgres(); };
 $("progresRetour").onclick = () => retour(() => ecran("menu"));
@@ -582,7 +579,6 @@ function ouvrirReprise(id, sens) {
   const go = () => { ecran("prog"); setTimeout(() => { const el = $("chemin").querySelector(".actuel"); if (el && a > 0) el.scrollIntoView({ block: "center", behavior: "smooth" }); }, 750); };
   sens ? retour(go) : go();
 }
-$("tProgs").onclick = () => ouvrirProgs();
 $("progsRetour").onclick = () => retour(() => ecran("menu"));
 // programme ouvert depuis un club : « Retour » y ramène (progRetourVers, js/clubs.js), sinon à la liste des programmes
 let progRetourVers = null;

@@ -233,7 +233,7 @@ function rendreSemaine() {   // séance du jour et salutation
   const p = lireProfil(), Z = $("semaineCarte"); if (!Z) return;
   if (typeof carteBilan === "function") carteBilan();   // le dimanche et le lundi : bilan de la semaine (js/masemaine.js)
   if (typeof carteSuivi === "function") carteSuivi();   // séances faites, à faire et à rattraper cette semaine
-  document.querySelector("#menu .entete h1").textContent = p.nom ? L(`On s’y met, ${p.nom} ?`, `Ready, ${p.nom}?`) : T("On s’y met ?");
+  $("hTxt").innerHTML = p.nom ? L("On s’y met,<br>", "Ready,<br>") + `<span class="h-nom">${propre(p.nom)}${L(" ?", "?")}</span>` : T("On s’y met ?");   // le prénom et la flamme sur la même ligne
   const S = semaine(), auj = jourSemaine(), x = S.find(s => s.j === auj), fait = lireHist().some(h => h.j === jourCle());
   if (!x && carteJourComplet(Z)) return;   // clubs ou programme : le club du jour, la mobilité prévue ou le repos
   if (!S.length) { Z.innerHTML = `<button class="sc-corps" id="scOuvrir" data-planifier><span class="sc-ico">${ico("agenda")}</span><span><strong>${L("Planifie ta semaine", "Plan your week")}</strong><small>${L("Choisis tes jours, l’appli place tes séances", "Pick your days, the app places your workouts")}</small></span></button>`; }
@@ -442,11 +442,11 @@ function ouvrirPage(id) {
   R.insertAdjacentHTML("beforeend", `<h2 class="sec">${L("Informations", "Information")}</h2><div class="infos-liens">${Object.entries(PAGES).map(([k, [f, e]]) => `<button class="toggle contour" data-page="${k}">${L(f, e)}</button>`).join("")}</div>`);
   $("rgProfil").onclick = () => ouvrirProfil("reglages"); $("rgPlanning").onclick = () => ouvrirPlanning("reglages");
   R.querySelectorAll("[data-page]").forEach(b => b.onclick = () => ouvrirPage(b.dataset.page));
-  // bandeau (installer, sauvegarder) en haut de l'accueil, au-dessus des tuiles, pour être vu sans défiler
-  document.querySelector("#menu .tableau").insertAdjacentHTML("beforebegin", `<div class="semaine-carte banniere" id="banniere"></div>`);
-  // la séance du jour passe en tête, au-dessus des tuiles : un seul geste pour s'entraîner
-  document.querySelector("#menu .tableau").insertAdjacentHTML("beforebegin", `<div class="semaine-carte" id="semaineCarte"></div>`);
-  document.querySelector("#menu .tableau").insertAdjacentHTML("afterend", `<div class="semaine-carte" id="formeCarte"></div><div class="semaine-carte vita" id="vitaCarte"></div><div class="semaine-carte jeu" id="jeuCarte"></div><div class="semaine-carte" id="repriseCarte"></div><div class="semaine-carte quick" id="quickCarte"></div>`);
+  // ordre de l'accueil : recherche, vitalité, séance du jour (un seul geste pour s'entraîner), puis le bandeau (installer, sauvegarder)
+  poserRecherche();
+  $("rech").insertAdjacentHTML("afterend", `<div class="semaine-carte vita" id="vitaCarte"></div>`);
+  document.querySelector("#menu .tableau").insertAdjacentHTML("beforebegin", `<div class="semaine-carte" id="semaineCarte"></div><div class="semaine-carte banniere" id="banniere"></div>`);
+  document.querySelector("#menu .tableau").insertAdjacentHTML("afterend", `<div class="semaine-carte" id="formeCarte"></div><div class="semaine-carte jeu" id="jeuCarte"></div><div class="semaine-carte" id="repriseCarte"></div><div class="semaine-carte quick" id="quickCarte"></div>`);
   $("profilRetour").onclick = () => retour(() => profilRetourVers === "planning" ? ouvrirPlanning(planningRetourVers) : ecran(profilRetourVers));
   $("planningRetour").onclick = () => retour(() => planningRetourVers === "profil" ? ouvrirProfil(profilRetourVers === "planning" ? "reglages" : profilRetourVers) : ecran(planningRetourVers));
   $("pageRetour").onclick = () => retour(() => ecran("reglages"));

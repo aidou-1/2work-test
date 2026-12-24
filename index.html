@@ -197,7 +197,6 @@ background: color-mix(in srgb, var(--surface) 80%, transparent); border: 1px sol
 .nav svg { width: 22px; height: 22px; }
 .nav button[aria-current="page"] { color: var(--ink); background: var(--soft); } .nav button[aria-current="page"] svg { color: var(--accent-txt); }
 body:has(.nav:not(.hidden)) main { padding-bottom: 120px; }
-:is(#progres, #progs, #reglages) > .back { display: none; }   /* la barre remplace « ← Retour » sur ces écrans */
 .voix-secours { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 12px); left: 12px; right: 110px; z-index: 20; padding: 10px 14px; border-radius: 16px; font-weight: 600; font-size: .92rem; background: var(--ink); color: var(--bg); box-shadow: 0 12px 26px -10px rgba(0,0,0,.5); animation: frais .3s ease-out; }
 .chips.avis-choix { flex-wrap: wrap; overflow: visible; gap: 6px; margin-bottom: 4px; } .avis-choix .toggle { flex: none; font-size: .82rem; padding: 7px 11px; } #avisTxt, .avis-zone { border-radius: 16px; width: 100%; margin-top: 10px; } .avis-zone { margin: 6px 0 4px; }
 .avis-etoiles { display: flex; justify-content: center; gap: 4px; } .avis-etoiles button { background: none; padding: 0 4px; font-size: 2.3rem; line-height: 1; color: var(--soft); } .avis-etoiles button.on { color: #F5B301; }
@@ -697,7 +696,6 @@ div.zones b { display: block; font-family: var(--titre); font-size: 1.1rem; } di
 .cl-jours { display: flex; gap: 4px; margin: 4px 0 2px; } .cl-jours i { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 8px; font-style: normal; font-size: .78rem; font-weight: 700; background: var(--soft); color: var(--muted); }
 .cl-jours i.ok { background: color-mix(in srgb, var(--ok) 22%, var(--surface)); color: var(--ink); } .cl-jours i.dur { background: color-mix(in srgb, var(--rouge) 25%, var(--surface)); color: var(--ink); }
 .obj-chips { flex-wrap: wrap; overflow: visible; } .obj-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; } .obj-liste li { display: grid; gap: 4px; } .obj-tete { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; } .obj-liste small { color: var(--muted); } .moi-records { margin-top: 14px; }
-.moi-retour { display: block; width: 100%; min-height: 48px; margin: 14px 0 calc(90px + env(safe-area-inset-bottom)); }
 /* Explique-moi : explication complète à la voix */
 .explique { display: inline-flex; align-items: center; min-height: 44px; margin-top: 4px; } #expliqueOk { width: 100%; margin-top: 8px; }
 #desc.explication .pas { background: color-mix(in srgb, var(--brand) 14%, transparent); border-radius: 10px; }
@@ -853,7 +851,7 @@ h1 { font-size: clamp(2.1rem, 9.4vw, 2.6rem); }
 .quick-corps strong .ico-c { width: 30px; height: 30px; border-radius: 10px; vertical-align: -8px; margin-right: 4px; } .quick-corps strong .ico-c .ic { width: 18px; height: 18px; }
 .sc-ico .ic { display: block; width: 28px; height: 28px; color: var(--accent-txt); } .sc-go .ic { display: block; margin: 0 auto; width: 24px; height: 24px; } h3 .ic { color: var(--accent-txt); }
 /* bouton retour : une pastille ronde avec un chevron, identique sur tous les écrans (le texte reste lu par les lecteurs d'écran) */
-.back { position: relative; width: 44px; height: 44px; padding: 0; font-size: 0; border-radius: 50%; }
+.back { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 10px); z-index: 30; width: 44px; height: 44px; padding: 0; font-size: 0; border-radius: 50%; }
 .back::before { content: ""; position: absolute; inset: 0; background: var(--ink); -webkit-mask: var(--chevron) center / 22px no-repeat; mask: var(--chevron) center / 22px no-repeat; }   /* chevron dessiné, centré par le masque */
 :root { --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15.5 5l-7 7 7 7'/%3E%3C/svg%3E"); }
 
@@ -1556,6 +1554,17 @@ button.nouveau-trophee { width: 100%; color: inherit; font: inherit; cursor: poi
   @keyframes articleCoffre {from {transform:rotateY(180deg) scale(.4)} to {transform:none}}
 }
 .et-dur .toggle { min-width:0; padding-inline:6px }
+/* accueil : flamme de série à côté du prénom, vitalité en une ligne, recherche de séance */
+.serie { display: inline-flex; align-items: center; gap: 5px; position: relative; min-height: 44px; padding: 0 12px 0 8px; border: 0; border-radius: 999px; background: color-mix(in srgb, #F97316 18%, var(--surface)); vertical-align: middle; } .serie b { font: 800 1.35rem/1 var(--titre); color: color-mix(in srgb, #EA580C 80%, var(--ink)); } .serie .flamme { width: 20px; height: 27px; }
+#menu .entete { gap: 8px; } #menu .entete h1 { flex: 1 1 auto; min-width: 0; font-size: clamp(1.6rem, 7.8vw, 2.2rem); line-height: 1.12; } .h-nom { display: inline-block; max-width: 36vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; } #menu .serie { min-height: 40px; margin-left: 2px; }
+#menu .vol-kettlebell { width: 66px; height: 78px; margin: -6px -4px -6px 0; } @media (max-width: 359px) { #menu .vol-kettlebell { display: none; } }
+.serie.eteint { background: var(--soft); } .serie.eteint b { color: var(--muted); } .serie.eteint .flamme { filter: grayscale(1) opacity(.5); } .serie.eteint .flamme path { animation: none; } .serie .nouveau { position: absolute; top: 2px; right: 2px; }
+.semaine-carte.vita { padding: 7px 14px 7px 8px; margin: 0 0 12px; } .semaine-carte.vita .vita-av { width: 46px; height: 48px; } .vita-l1 { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; } .vita-l1 small { white-space: nowrap; } .semaine-carte.vita .vita-barre { height: 8px; margin: 5px 0 2px; }
+.rech { margin: 10px 0 14px; } .rech .recherche { margin: 0; box-shadow: var(--ombre); } .rech-x { flex: none; width: 44px; height: 44px; margin-right: -12px; border: 0; border-radius: 50%; background: none; color: var(--ink); font-size: 1rem; } .rech input::-webkit-search-cancel-button { display: none; }
+.rech-ligne { display: flex; gap: 8px; overflow-x: auto; margin: 10px -16px 0; padding: 0 16px 4px; scrollbar-width: none; } .rech-ligne::-webkit-scrollbar { display: none; } .rech-ligne .toggle { flex: none; min-height: 44px; } .rech-res .sec { margin-top: 16px; }
+#menu.cherche .rech { display: flex; flex-direction: column; } #menu.ecrit #rP { order: 2; } #menu.cherche > :not(.rech) { display: none !important; } #menu.cherche .rech { margin-top: 4px; }
+.rech-r { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 8px 2px; border: 0; background: none; color: inherit; font: inherit; text-align: left; } .rech-r > span { flex: 1; min-width: 0; } .rech-r :is(b, small, span em) { display: block; } .rech-r span em { margin-top: 2px; font-style: normal; font-size: .8rem; font-weight: 600; color: #047857; } html[data-theme="dark"] .rech-r span em { color: #34D399; }
+.rech-r > i { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 12px; font-style: normal; color: #fff; background: var(--c); } .rech-r > em { font-style: normal; font-size: 1.3rem; color: var(--muted); }
 </style>
 <script>/* thème appliqué avant l'affichage pour éviter un flash clair */
 try { const t = localStorage.getItem("theme") || "clair"; document.documentElement.dataset.theme = t === "auto" ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : t === "sombre" ? "dark" : "light"; let s = localStorage.getItem("style") || "socle"; const m = localStorage.getItem("minuteur") || "chiffres"; if (s === "liquide" || s === "actuel") s = "socle"; if (s !== "actuel") document.documentElement.dataset.style = s; if (s === "titane") document.documentElement.dataset.theme = "dark"; if (m !== "chiffres") document.documentElement.dataset.minuteur = m; if (localStorage.getItem("verre") !== "0") document.documentElement.dataset.verre = ""; } catch (e) {}</script>
@@ -1590,11 +1599,8 @@ addEventListener("load", () => setTimeout(() => { const a = document.getElementB
   document.getElementById("bloqueBtn").onclick = e => { e.stopPropagation(); e.target.textContent = "…"; reparer2work(); }; }, 7000));
 </script>
 <section id="menu" class="hidden">
-<div class="entete"><h1>On s’y met ?</h1><button class="info-btn" id="infoBtn" aria-label="Infos et aide"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r=".6" fill="currentColor"/></svg></button></div>
-<p class="sub">Échauffe-toi, entraîne-toi, puis récupère.</p>
+<div class="entete"><h1><span id="hTxt">On s’y met ?</span> <button class="serie" id="tProgres"><span class="flamme"><svg viewBox="0 0 24 32" aria-hidden="true"><defs><linearGradient id="flG" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#F43F5E"/><stop offset=".55" stop-color="#F97316"/><stop offset="1" stop-color="#FACC15"/></linearGradient></defs><path class="fl1" d="M12 1C13 7 20 10 20 19a8 8 0 0 1-16 0c0-4 2-6 3-8 .5 3 2 4 3 4-1-5 1-10 2-14z" fill="url(#flG)"/><path class="fl2" d="M12 14c.6 3 4 4.5 4 8.5a4 4 0 0 1-8 0c0-2 1-3 1.6-4 .3 1.4 1 2 1.6 2-.4-2.4.3-4.6.8-6.5z" fill="#FFF3C4"/></svg></span><b id="tSerie">0</b></button></h1><button class="info-btn" id="infoBtn" aria-label="Infos et aide"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r=".6" fill="currentColor"/></svg></button></div>
 <div class="tableau">
-<button class="tuile feu" id="tProgres" aria-label="Mes progrès"><span class="flamme"><svg viewBox="0 0 24 32" aria-hidden="true"><defs><linearGradient id="flG" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#F43F5E"/><stop offset=".55" stop-color="#F97316"/><stop offset="1" stop-color="#FACC15"/></linearGradient></defs><path class="fl1" d="M12 1C13 7 20 10 20 19a8 8 0 0 1-16 0c0-4 2-6 3-8 .5 3 2 4 3 4-1-5 1-10 2-14z" fill="url(#flG)"/><path class="fl2" d="M12 14c.6 3 4 4.5 4 8.5a4 4 0 0 1-8 0c0-2 1-3 1.6-4 .3 1.4 1 2 1.6 2-.4-2.4.3-4.6.8-6.5z" fill="#FFF3C4"/></svg></span><b id="tSerie">0</b><span><strong id="tSerieTxt">jour d’affilée</strong><small>Mes progrès · trophées</small></span></button>
-<button class="tuile chemin" id="tProgs" aria-label="Programmes"><span class="pastilles"><i></i><i></i><i></i></span><span><strong>Programmes</strong><small id="tProgsTxt">4 semaines guidées</small></span></button>
 <button class="tuile" id="defiBtn"><span class="ico"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><radialGradient id="etG" cx=".38" cy=".3" r=".8"><stop offset="0" stop-color="#FFF6B0"/><stop offset=".45" stop-color="#FFD21F"/><stop offset="1" stop-color="#F59E0B"/></radialGradient></defs><path d="M32 4l8.2 17.2 18.8 2.4-13.8 13 3.6 18.6L32 46l-16.8 9.2 3.6-18.6-13.8-13 18.8-2.4z" fill="url(#etG)" stroke="#C2410C" stroke-width="3" stroke-linejoin="round"/><path d="M24 20q4-7 9-8" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" opacity=".85"/></svg></span><span><strong data-en="Daily challenge">Défi du jour</strong><small id="defiTxt"></small></span><i id="defiFait" class="hidden">✓</i></button>
 <button class="tuile" id="muscleBtn"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.409 13.017A5 5 0 0 1 22 15c0 3.866-4 7-9 7-4.077 0-8.153-.82-10.371-2.462-.426-.316-.631-.832-.62-1.362C2.118 12.723 2.627 2 10 2a3 3 0 0 1 3 3 2 2 0 0 1-2 2c-1.105 0-1.64-.444-2-1"/><path d="M15 14a5 5 0 0 0-7.584 2"/><path d="M9.964 6.825C8.019 7.977 9.5 13 8 15"/></svg></span><span><strong data-en="Muscle of the day">Muscle du jour</strong><small data-en="Anatomy in one minute">L’anatomie en 1 minute</small></span><i id="muscleNouveau"></i></button>
 </div>
@@ -1817,7 +1823,7 @@ addEventListener("load", () => setTimeout(() => { const a = document.getElementB
 <p class="sub note">Sur Android, d’autres voix s’installent dans les paramètres du téléphone : Accessibilité ou Langues, puis « Synthèse vocale ». Sur iPhone : Réglages → Accessibilité → Contenu énoncé → Voix.</p>
 </section>
 
-<section id="outils" class="hidden"><h1 id="otTitre"></h1><p class="sub" id="otSub"></p><div class="choices" id="otListe"></div></section>
+<section id="outils" class="hidden"><button class="back" id="outilsRetour">← Retour</button><h1 id="otTitre"></h1><p class="sub" id="otSub"></p><div class="choices" id="otListe"></div></section>
 <section id="outil" class="hidden"><button class="back" id="outilRetour">← Retour</button><h1 id="oTitre"></h1><p class="sub" id="oSub"></p><div id="oCorps"></div></section>
 <section id="infos" class="hidden">
 <button class="back" id="infosRetour">← Retour</button>
@@ -1833,7 +1839,7 @@ addEventListener("load", () => setTimeout(() => { const a = document.getElementB
 <div id="clCorps"></div>
 </section>
 <section id="bienvenue" class="hidden"><button class="lien-discret bv-passer" id="bvPasser">Passer</button><div id="bvCorps"></div></section>
-<section id="moi" class="hidden"><div class="entete"><h1 id="moiTitre">Moi</h1></div><div id="moiCorps"></div></section>
+<section id="moi" class="hidden"><button class="back" id="moiRetour">← Retour</button><div class="entete"><h1 id="moiTitre">Moi</h1></div><div id="moiCorps"></div></section>
 <section id="profil" class="hidden"><button class="back" id="profilRetour">← Retour</button><h1 id="pfTitre"></h1><p class="sub" id="pfSub"></p><div id="pfCorps"></div></section>
 <section id="planning" class="hidden"><button class="back" id="planningRetour">← Retour</button><h1 id="plTitre"></h1><p class="sub" id="plSub"></p><div id="plCorps"></div></section>
 <section id="page" class="hidden"><button class="back" id="pageRetour">← Retour</button><h1 id="pgPageTitre"></h1><div id="pageCorps"></div></section>
@@ -1900,6 +1906,7 @@ addEventListener("load", () => setTimeout(() => { const a = document.getElementB
 <script src="js/seance.js?v=2026-12-24f"></script>
 <script src="js/progres.js?v=2026-12-24f"></script>
 <script src="js/catalogue.js?v=2026-12-24f"></script>
+<script src="js/recherche.js?v=2026-12-24f"></script>
 <script src="js/profil.js?v=2026-12-24f"></script>
 <script src="js/anatomie.js?v=2026-12-24f"></script>
 <script src="js/evenements.js?v=2026-12-24f"></script>

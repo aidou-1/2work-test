@@ -148,8 +148,8 @@ function avatarSvg(v = vitalite(), a = lireAvatar()) {   // buste du personnage 
 }
 function majVitalite() {   // carte du menu : avatar, barre de vitalité et série (les 5 minutes pour la recharger : carte Quick start juste en dessous)
   const Z = $("vitaCarte"); if (!Z) return; const v = vitalite(), e = etatVita(v), fait = bougeAuj(), sr = series();
-  Z.innerHTML = `<button class="vita-av" id="vitaAv" aria-label="${L("Modifier mon avatar", "Edit my avatar")}">${avatarSvg(v)}</button><div class="vita-txt"><strong>${L(e[1], e[2])}</strong><div class="vita-barre vb-${e[0]}" role="progressbar" aria-label="${L("Vitalité", "Vitality")}" aria-valuenow="${v}" aria-valuemin="0" aria-valuemax="100"><i style="width:${Math.max(4, v)}%"></i></div>
-    <small>${L("Vitalité", "Vitality")} ${v} % · ${icoT("flamme", "#FB923C")}${sr.cur} ${L(sr.cur > 1 ? "jours d’affilée" : "jour d’affilée", sr.cur > 1 ? "days in a row" : "day in a row")}${sr.joker ? " · " + icoT("bouclier", "#38BDF8") : ""} · ${fait ? L("rechargée aujourd’hui, reviens demain", "recharged today, come back tomorrow") : v >= 80 ? L("garde le feu allumé", "keep the fire burning") : L("5 minutes suffisent pour la remonter", "5 minutes is enough to raise it")}</small></div>`;
+  Z.innerHTML = `<button class="vita-av" id="vitaAv" aria-label="${L("Modifier mon avatar", "Edit my avatar")}">${avatarSvg(v)}</button><div class="vita-txt"><div class="vita-l1"><strong>${L(e[1], e[2])}</strong><small>${L("Vitalité", "Vitality")} ${v} %${sr.joker ? " · " + icoT("bouclier", "#38BDF8") : ""}</small></div><div class="vita-barre vb-${e[0]}" role="progressbar" aria-label="${L("Vitalité", "Vitality")}" aria-valuenow="${v}" aria-valuemin="0" aria-valuemax="100"><i style="width:${Math.max(4, v)}%"></i></div>
+    ${v < 60 && !fait ? `<small>${L("5 minutes suffisent pour la remonter.", "5 minutes is enough to raise it.")}</small>` : ""}</div>`;
   $("vitaAv").onclick = () => ouvrirMoi();
 }
 function blocAvatar() {   // profil : le personnage et sa vitalité ; l'apparence se règle dans l'onglet Moi
@@ -395,6 +395,7 @@ majCardio();
 /* ============ BARRE DE NAVIGATION ============ */
 $("nMenu").onclick = () => ecranCourant !== "menu" && retour(() => ecran("menu"));
 $("nProgres").onclick = () => ecranCourant !== "progres" && ouvrirProgres();
+$("outilsRetour").onclick = () => retour(() => ecran("menu", () => scrollTo(0, 0)));
 $("nProgs").onclick = () => ecranCourant !== "progs" && ouvrirProgs();
 if (LANGUE === "en") document.querySelectorAll("[data-en]").forEach(e => { e.textContent = e.dataset.en; });   // libellés fixes ajoutés hors du dictionnaire UI_EN
 

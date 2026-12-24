@@ -301,6 +301,7 @@ function afficherEcran(nom) {
   if (typeof garderEcran === "function") garderEcran(nom === "pret" || nom === "session" || (typeof mnActif === "function" && mnActif()));
   ["accueil","menu","home","preview","session","pret","end","reglages","muscle","progres","progs","prog","recap","profil","planning","page","bienvenue","outils","outil","moi","infos","clubs"].forEach(s => $(s).classList.toggle("hidden", s !== nom));
   $("quitBtn").classList.toggle("hidden", ["menu", "accueil", "reglages", "muscle", "progres", "progs", "prog", "recap", "profil", "planning", "page", "bienvenue", "outils", "outil", "moi", "infos", "clubs"].includes(nom));
+  if (nom !== "menu" && typeof fermerRech === "function") fermerRech();
   if (nom === "menu" && typeof majTableau === "function") majTableau();
   if (nom === "menu" && typeof majSemaine === "function") majSemaine();
   if (nom === "menu" && typeof majBanniere === "function") majBanniere();
@@ -314,7 +315,7 @@ function afficherEcran(nom) {
   if (nom !== "outil") clearInterval(tMin);   // un minuteur libre ne tourne que sur son écran
   const onglet = { menu: "nMenu", progres: "nProgres", progs: "nProgs", outils: "nOutils", moi: "nMoi", reglages: "reglagesBtn" }[nom];   // barre de navigation : écrans principaux seulement
   $("nav").classList.toggle("hidden", !onglet); [...$("nav").children].forEach(b => b.setAttribute("aria-current", b.id === onglet ? "page" : "false"));
-  if (nom === "menu") { majReprise(); majVitalite(); majJeu(); majQuick();  if (typeof guideAuto === "function") guideAuto(); if (typeof majCarteClubs === "function") majCarteClubs(); if (typeof majS1 === "function") majS1(); }
+  if (nom === "menu") { dessinerRech(); majReprise(); majVitalite(); majJeu(); majQuick();  if (typeof guideAuto === "function") guideAuto(); if (typeof majCarteClubs === "function") majCarteClubs(); if (typeof majS1 === "function") majS1(); }
   if (["pret", "session"].includes(nom)) try { document.activeElement && document.activeElement.blur && document.activeElement.blur(); getSelection().removeAllRanges(); } catch (e) {}   // iPhone : rien de sélectionné ni de saisi en cours, sinon secouer le téléphone en courant propose « Annuler »
   if (!["pret", "session"].includes(nom)) { clearTimeout(tSecours); $("voixSecours").classList.add("hidden"); }   // pas d'annonce de secours hors séance
   if (musiqueReglage !== null && !["pret", "session"].includes(nom)) { avecMusique = musiqueReglage; musiqueReglage = null; majSession(); }   // choix « écran éteint / musique » : pour cette séance seulement

@@ -44,7 +44,7 @@ with sync_playwright() as p:
     ouvre("spGarder('boxe', { ...spPref('boxe'), jours: [(jourSemaine() + 3) % 7] })"); assert pg.evaluate("$('aujCarte').contains($('scGo')) && $('aujCarte').contains($('quickCarte')) && !$('aujCarte').querySelector('details').open")
     assert pg.evaluate("document.querySelectorAll('#aujCarte [data-jk]').length") <= 2; pg.locator('#scGo').tap(); pg.locator('#fmPasser').tap(); pg.wait_for_timeout(500); assert pg.evaluate('ecranCourant') == 'preview'
     pg.evaluate('ouvrirMesStats(2)'); assert pg.evaluate("document.querySelectorAll('#oCorps .sv-col, #oCorps .b8').length") == 2
-    for f in ['ouvrirProgres()', *[f'ouvrirMesStats({i})' for i in range(6)], "$('tProgs').click()", "$('reglagesBtn').click()"]: pg.evaluate(f); pg.wait_for_timeout(250); r = pg.evaluate(COLLES); assert not r, (f, r)
+    for f in ['ouvrirProgres()', *[f'ouvrirMesStats({i})' for i in range(6)], "$('nProgs').click()", "$('reglagesBtn').click()"]: pg.evaluate(f); pg.wait_for_timeout(250); r = pg.evaluate(COLLES); assert not r, (f, r)
     assert not err, err; c.close()
     # 6. hors ligne : le site a marche encore après l'ouverture du site b (même domaine, autre version)
     c = b.new_context(**D); pg = c.new_page()
