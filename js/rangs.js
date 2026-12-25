@@ -398,7 +398,7 @@ function carteIle(c, ouverts) {
 
 /* --- Écran « Saison » : un seul grand écran, une seule histoire ---
    Le personnage avance sur l'île ; la créature de la semaine barre le chemin ; chaque tranche de 20 min de sport (50 XP = 50 dégâts) est un tampon sur sa carte,
-   et la carte pleine donne son coffre. Un seul bouton, celui du moment. Ligue, missions et village d'hiver sont derrière l'emblème de ligue ; XP, PR et PV restent dans l'aide.
+   et la carte pleine donne son coffre. Un seul bouton, celui du moment. Ligue, missions et village d'hiver sont derrière l'emblème de ligue ; XP et PR restent dans l'aide, la barre rouge montre les PV de la créature.
    Les anciens noms d'écran mènent toujours quelque part. */
 let arVue = "accueil";
 const AR_ALIAS = { butin: "accueil", ile: "accueil", boss: "accueil", maitrise: "vitrine" }, AR_PARENT = { plus: "accueil", missions: "plus", ligue: "plus", fete: "plus", vitrine: "plus" };
@@ -425,6 +425,10 @@ function tampons(g, d, avant = d) {
   const n = Math.ceil(g.pv / 50), plein = x => x >= g.pv ? n : n - nbSeances(g.pv - x), k = plein(d), im = imJeu("coffres", RARETES[g.rar][0] + (lireCombats(kCourant()).pris.includes(g.w) ? "-ouvert" : ""));
   return `<div class="sa-tampons${n > 6 ? " long" : ""}" role="img" aria-label="${L(`${k} tampon${k > 1 ? "s" : ""} sur ${n}`, `${k} stamp${k > 1 ? "s" : ""} out of ${n}`)}">${Array.from({ length: n }, (_, i) => `<i class="${i < k ? "ok" + (i >= plein(avant) ? " neuf" : "") : ""}">${i < k ? icoRg("ok") : ""}</i>`).join("")}${im ? `<img src="${im}" alt="">` : `<span>${icoRg("coffre")}</span>`}</div>`;
 }
+// barre de vie de la créature : le rouge descend à chaque coup, une trace claire montre ce qui vient d'être enlevé
+const pvVie = (g, d) => [Math.max(0, (g.pv - d) / g.pv * 100), `${Math.max(0, g.pv - Math.round(d))} / ${g.pv}${L(" PV", " HP")}`];
+const barreVie = (g, d) => { const [p, t] = pvVie(g, d); return `<div class="sa-vie" id="saVie" role="progressbar" aria-label="${L("Points de vie", "Health points")} · ${nomEnnemi(infoSaison().M, g)}" aria-valuenow="${g.pv - g.d}" aria-valuemin="0" aria-valuemax="${g.pv}"><i style="width:${p}%"></i><i style="width:${p}%"></i><b>${t}</b></div>`; };
+function majVie(g, d) { const Z = $("saVie"); if (!Z) return; const [p, t] = pvVie(g, d); Z.querySelectorAll("i").forEach(i => i.style.width = p + "%"); Z.lastElementChild.textContent = t; }
 // la créature se tient en face du premier virage devant le personnage, là où le chemin laisse la place ; tout en haut de l'île, elle garde le sommet, sur la droite
 function posBete(fait) {
   const V = [1, 2, 3, 4, 5].map(n => fait + n).filter(e => e <= NB_ETAPES).map(posEt), v = V.find(([x]) => Math.abs(x - 180) >= 80);
@@ -508,7 +512,7 @@ function ouvrirArene(vue) {
       <button class="sa-coupe" data-arv="plus" aria-label="${L("Ma ligue, mes missions", "My league, my missions")}${nF ? " · " + L(`${nF} à ouvrir`, `${nF} to open`) : ""}">${embleme(c.idx)}<b>${nomRang(c.idx, c.pr)}</b>${nF ? `<span class="sa-point">${nF}</span>` : ""}</button>
       <div class="ar-cadre" id="arCadre"><div class="sa-ile">${carteIle(c, lireOuverts(c.k))}
         <button class="ar-bete${g.boss ? " final" : ""}${V.d[g.w] === undefined ? " arrive" : ""}" id="arBete" style="left:${bx / 3.6}%;top:${(by / HC * 100).toFixed(2)}%" aria-label="${nomEnnemi(M, g)}">${bossSvg(M, g.boss, g.ko && avant >= g.pv ? "ko" : "")}</button><div class="ar-degats" id="arDeg" aria-live="polite" style="left:${bx / 3.6}%;top:${((by - 60) / HC * 100).toFixed(2)}%"></div></div></div>
-      <div class="sa-bas"><h2>${titre}</h2><p>${sous}</p><div id="saCarte">${tampons(g, avant)}</div>${act.fini ? `<p class="ar-fini">✓ ${act.fini}</p>` : `<button class="primary" id="${act.id}">${act.t}</button>`}</div></div>`, () => ecran("menu"));
+      <div class="sa-bas"><h2>${titre}</h2><p>${sous}</p>${barreVie(g, avant)}<div id="saCarte">${tampons(g, avant)}</div>${act.fini ? `<p class="ar-fini">✓ ${act.fini}</p>` : `<button class="primary" id="${act.id}">${act.t}</button>`}</div></div>`, () => ecran("menu"));
     animerCombat(c); marcher(c, fait);
   } else {
     const fondA = ["ligue", "vitrine"].includes(arVue) && imJeu("fonds", "arene");
@@ -584,7 +588,7 @@ function animerCombat(c) {
   if (g.d <= avant) return;
   const coups = Math.min(4, Math.ceil((g.d - avant) / 60)), pas = (g.d - avant) / coups;
   for (let k = 1; k <= coups; k++) setTimeout(() => { const d = Math.round(avant + pas * k), B = $("arBete"); if (!B) return;
-    $("saCarte").innerHTML = tampons(g, k === coups ? g.d : d, avant + pas * (k - 1));
+    $("saCarte").innerHTML = tampons(g, k === coups ? g.d : d, avant + pas * (k - 1)); majVie(g, k === coups ? g.d : d);
     $("arDeg").insertAdjacentHTML("beforeend", `<b style="--x:${(k * 37) % 60 - 30}px">${L("Touché !", "Hit!")}</b>`); B.classList.remove("touche"); void B.offsetWidth; B.classList.add("touche"); SON_RG.coup(k === coups);
     if (k === coups && g.ko) setTimeout(() => { B.innerHTML = bossSvg(c.I.M, g.boss, "ko"); B.classList.add("tombe"); SON_RG.ko(); setTimeout(() => !$("rgFete") && $("arBete") === B && ecranCourant === "outil" && prendreCoffre(c, g, true), 1300); }, 500);
   }, (calme ? 100 : 650) + k * (calme ? 100 : 520));

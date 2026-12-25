@@ -74,6 +74,8 @@ with sync_playwright() as p:
         # tampons : pleins + séances restantes = toute la carte, et la carte pleine seulement quand la créature est battue
         assert page.evaluate('''()=>{const t=document.createElement('div'),pb=[];for(const pv of [250,550,775,1000])for(let d=0;d<=pv;d+=7){const g={pv,d,rar:1,w:3,ko:d>=pv};t.innerHTML=tampons(g,d);const n=t.querySelectorAll('i').length,k=t.querySelectorAll('i.ok').length;
           if(n!==Math.ceil(pv/50)||(k===n)!==(d>=pv)||(d<pv&&k+nbSeances(pv-d)!==n))pb.push([pv,d,k,n])}return pb}''')==[]
+        # barre de vie : ce qui reste au bon endroit, à zéro seulement quand la créature est battue
+        page.evaluate('ouvrirArene()'); assert page.evaluate("(()=>{const g=ennemi(etatJeu().cur),Z=$('saVie');return +Z.getAttribute('aria-valuenow')===g.pv-g.d&&[0,g.pv/2,g.pv].every(d=>(majVie(g,d),Z.children[1].style.width===(g.pv-d)/g.pv*100+'%'&&Z.textContent.startsWith(g.pv-d+' / '+g.pv)))})()")
         # la créature n'est jamais posée sur le chemin ni hors de l'île, quelle que soit l'étape
         assert page.evaluate("Array.from({length:31},(_,f)=>posBete(f)).every(([x,y])=>x>=90&&x<=270&&y>120&&y<HC)")
         # le personnage marche depuis la dernière étape vue, une seule fois, sans rien effacer de « bossVu »
