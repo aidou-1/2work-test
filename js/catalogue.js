@@ -234,14 +234,14 @@ function ficheRecup() {
     <h3>${L("Ce que dit la science", "What the science says")}</h3><p>${L("Pour gagner en souplesse, on recommande de tenir chaque étirement 10 à 30 secondes, 2 à 4 fois. En revanche, s’étirer ne réduit presque pas les courbatures : les étirements servent surtout la souplesse et la détente. La respiration lente avec expiration allongée active le système nerveux parasympathique, celui du repos.", "To improve flexibility, holding each stretch for 10 to 30 seconds, 2 to 4 times, is recommended. However, stretching barely reduces muscle soreness: stretching mainly serves flexibility and relaxation. Slow breathing with a longer exhale activates the parasympathetic “rest” nervous system.")}</p></details>`;
 }
 function vueCalme() {
-  vue("choicesR", "calme", "Retour au calme", L("Récupère après ta séance : mobilité douce, étirements ciblés et respiration.", "Recover after your workout: gentle mobility, targeted stretches and breathing."), () => {
-    const Z = $("choicesR"); Z.innerHTML = `${chipsEtir()}<h2 class="sec">${L("Après quoi ?", "After what?")}</h2>`; brancherEtir(vueCalme);
-    RECUPS.forEach(r => bouton(Z, L(r[1], r[2]), L(r[3], r[4]) + " · " + seanceEtir(r).total + " min", r[5], () => lancerEtir(r)));
-    Z.insertAdjacentHTML("beforeend", `<h2 class="sec">${L("À la carte", "À la carte")}</h2>`);
-    bouton(Z, "Étirements par zone", L("10 zones du corps, de la nuque aux chevilles", "10 body areas, from neck to ankles"), "#2A9D8F", vueEtir);
+  const Z = $("choicesR"), dessiner = () => { Z.innerHTML = `<h2 class="sec">${L("À la carte", "À la carte")}</h2>`;
     bouton(Z, "Cohérence cardiaque", "Respiration guidée : express, classique, récupération", "#3B82C4", () => vueK("coherence", "Cohérence cardiaque", "Choisis ta séance de respiration."));
-    Z.insertAdjacentHTML("beforeend", ficheRecup());
-  });
+    bouton(Z, "Étirements par zone", L("10 zones du corps, de la nuque aux chevilles", "10 body areas, from neck to ankles"), "#2A9D8F", vueEtir);
+    // la durée ne règle que les séances du dessous : elle reste juste au-dessus d'elles, et la changer ne fait pas remonter la page
+    Z.insertAdjacentHTML("beforeend", `<h2 class="sec">${L("Après quoi ?", "After what?")}</h2>${chipsEtir()}`); brancherEtir(dessiner);
+    RECUPS.forEach(r => bouton(Z, L(r[1], r[2]), L(r[3], r[4]) + " · " + seanceEtir(r).total + " min", r[5], () => lancerEtir(r)));
+    Z.insertAdjacentHTML("beforeend", ficheRecup()); };
+  vue("choicesR", "calme", "Retour au calme", L("Récupère après ta séance : mobilité douce, étirements ciblés et respiration.", "Recover after your workout: gentle mobility, targeted stretches and breathing."), dessiner);
 }
 
 /* ============ ÉCHAUFFEMENTS EN 4 PHASES ============
