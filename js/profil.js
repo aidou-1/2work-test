@@ -481,7 +481,7 @@ async function installer() {
   ouvrirFeuilleInfo(L("Installer 2 WORK", "Install 2 WORK"), htmlInstall()); brancherInstall();
 }
 function htmlInstall() {   // étapes d'installation propres au téléphone et au navigateur (feuille « Installer » et guide d’installation)
-  const atouts = `<p class="inst-atouts">${L("Gratuit · sans compte · fonctionne hors ligne · moins de 1 Mo", "Free · no account · works offline · under 1 MB")}</p>`;
+  const atouts = `<p class="inst-atouts">${L("Gratuit · sans compte · fonctionne hors ligne · environ 2 Mo", "Free · no account · works offline · about 2 MB")}</p>`;
   const etapes = l => `<ol class="etapes-inst">${l.map(x => `<li>${x}</li>`).join("")}</ol>`;
   let html;
   if (navIntegre()) html = `<p>${L("Tu es dans le navigateur d’une autre appli (Instagram, Facebook, TikTok…), qui ne permet pas d’installer 2 WORK.", "You are in another app’s browser (Instagram, Facebook, TikTok…), which cannot install 2 WORK.")}</p>`
@@ -497,7 +497,7 @@ function htmlInstall() {   // étapes d'installation propres au téléphone et a
         : [L(`Touche le bouton <b>Partager</b> ${ICO_PARTAGE} dans la barre d’adresse.`, `Tap the <b>Share</b> button ${ICO_PARTAGE} in the address bar.`), L(`Choisis <b>« Ajouter à l’écran d’accueil »</b> ${ICO_AJOUT}.`, `Choose <b>“Add to Home Screen”</b> ${ICO_AJOUT}.`), L("Si l’option n’apparaît pas, ouvre cette page dans <b>Safari</b> et recommence.", "If the option does not appear, open this page in <b>Safari</b> and try again.")])
       + `<p class="sh-aide">${L("Ensuite, ouvre 2 WORK depuis son icône : plein écran, hors ligne, et tes données sont protégées.", "Then open 2 WORK from its icon: full screen, offline, and your data is protected.")}</p>`;
   } else if (android()) html = atouts + etapes([L(`Touche ${ICO_MENU} en haut à droite de Chrome.`, `Tap ${ICO_MENU} at the top right of Chrome.`), L("Choisis <b>« Installer l’application »</b> ou <b>« Ajouter à l’écran d’accueil »</b>.", "Choose <b>“Install app”</b> or <b>“Add to Home screen”</b>."), L("Confirme : l’icône 2 WORK apparaît avec tes autres applis.", "Confirm: the 2 WORK icon appears with your other apps.")])
-    + `<p class="sh-aide">${L("Samsung Internet : menu ☰ puis « Ajouter la page à » → « Écran d’accueil ». Firefox : ⋮ puis « Installer ».", "Samsung Internet: menu ☰ then “Add page to” → “Home screen”. Firefox: ⋮ then “Install”.")}</p>`;
+    + `<p class="sh-aide">${L("Samsung Internet : menu ☰ puis « Ajouter la page à » → « Écran d’accueil ». Firefox : ⋮ puis « Installer ».", "Samsung Internet: menu ☰ then “Add page to” → “Home screen”. Firefox: ⋮ then “Install”.")}</p>`;
   else html = `<div class="inst-qr"><img src="icons/qr.png" width="180" height="180" alt="QR code"><p>${L("Scanne ce code avec l’appareil photo de ton téléphone pour ouvrir 2 WORK, puis touche « Installer l’appli ».", "Scan this code with your phone’s camera to open 2 WORK, then tap “Install the app”.")}</p></div>`
     + `<p class="sh-aide">${L("Sur ordinateur, avec Chrome ou Edge : icône d’installation à droite de la barre d’adresse.", "On a computer, with Chrome or Edge: install icon on the right of the address bar.")}</p>`;
   return html;

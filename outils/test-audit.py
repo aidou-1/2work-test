@@ -94,6 +94,7 @@ with sync_playwright() as p:
         verif(page.evaluate("() => ecranCourant === 'clubs' && CL.vue === 'club' && $('nClubs').getAttribute('aria-current') === 'page'") and page.evaluate(nav_vis), 'Clubs depuis la barre'); photo('8-clubs-barre')
         page.click('#nClubs'); page.wait_for_timeout(500); verif(page.evaluate("() => CL.vue === 'liste' && !!$('clCreer')"), 'second appui : la liste'); photo('8-clubs-liste')
         page.evaluate("() => ouvrirClubs({ vue: 'club', c: 'CLUBTEST01', onglet: 'chat', depuisAccueil: true })"); page.wait_for_timeout(800); verif(not page.evaluate(nav_vis), 'chat : barre cachée'); photo('8-clubs-chat')
+        page.evaluate("() => $('nProgres').click()"); page.wait_for_timeout(500); verif(page.evaluate("() => desab.length") == 0, 'lectures en direct coupées en quittant les clubs'); page.evaluate("() => ouvrirClubs({ vue: 'club', c: 'CLUBTEST01', onglet: 'chat', depuisAccueil: true })"); page.wait_for_timeout(800)
         page.click('#clRetour'); page.wait_for_timeout(500); verif(page.evaluate("() => ecranCourant") == 'menu', 'retour à l’accueil'); page.evaluate("() => ouvrirClubs({ vue: 'club', c: 'CLUBTEST01', onglet: 'seances', depuisAccueil: false })"); page.wait_for_timeout(700)
         for o in page.evaluate("() => [...document.querySelectorAll('[data-ong]')].map(b => b.dataset.ong)"):
             page.evaluate("o => document.querySelector(`[data-ong=\"${o}\"]`).click()", o); page.wait_for_timeout(400); verif(not page.query_selector('[data-casse]'), 'identifiant mal affiché : ' + o)

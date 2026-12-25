@@ -388,7 +388,7 @@ function ongChat(Z, cb) {
         ${Object.entries(m.reac || {}).filter(([, u]) => u.length).map(([e, u]) => `<button class="cl-reac${u.includes(CL.u.uid) ? " moi" : ""}" data-r="${echap(e)}">${echap(e)} ${u.length}</button>`).join("")}</div>`; }).join("")
       : `<p class="vide">${L("Aucun message. Lance la discussion !", "No messages yet. Start the conversation!")}</p>`;
     if (bas) requestAnimationFrame(() => { F.scrollTop = F.scrollHeight; }); bas = false;
-    if (l.length) { stocker("clubLu_" + cb.id + (sal ? "_" + sal : ""), Date.now()); (CL.der = CL.der || {})[cb.id + (sal ? "_" + sal : "")] = l[l.length - 1]; }
+    if (l.length) { stocker("clubLu_" + cb.id + (sal ? "_" + sal : ""), Date.now()); (CL.der = CL.der || {})[cb.id + (sal ? "_" + sal : "")] = l[l.length - 1]; $("nClubsPt").hidden = !CL.clubs.some(c => nonLu(c.id)); }
   }, sal));
   if ($("chSalons")) $("chSalons").onclick = e => { const b = e.target.closest("[data-sal]"); if (b) { CL.sal = b.dataset.sal; rendu(); } };
   if (!muet) {

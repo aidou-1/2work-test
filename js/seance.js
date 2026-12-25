@@ -295,6 +295,7 @@ let depuisAccueil = "";
 const versAccueil = () => depuisAccueil && depuisAccueil === ecranCourant && (retour(() => ecran("menu")), true);
 function afficherEcran(nom) {
   if (nom !== ecranCourant && dernierSens === "avant") scrollTo(0, 0);   // un nouvel écran s'ouvre toujours en haut, même depuis une liste déroulée
+  if (ecranCourant === "clubs" && nom !== "clubs") stop();   // en quittant les clubs, plus aucune lecture en direct (js/clubs.js)
   ecranCourant = nom;
   if (nom !== "session") clearInterval(timer);
   $("plusRepos").classList.add("hidden");   // aucun chrono ne tourne hors de la séance
