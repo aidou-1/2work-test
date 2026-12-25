@@ -56,7 +56,7 @@ function majJeu() {
   const Z = $("jeuCarte"); if (!Z) return; const N = niveauXp(), d = new Date(), j = d.getDay(), E = document.querySelector("#menu .entete");
   const lb = j === 1 ? decaler(lundiDe(), -7) : j === 0 && d.getHours() >= 17 ? lundiDe() : "", aBilan = lb && lire("bilanVu") !== lb && statsSemaine(lb).n;
   if (!$("nivBadge")) { E.insertAdjacentHTML("beforeend", `<button class="niv-badge" id="nivBadge"></button>`); $("nivBadge").onclick = () => typeof ouvrirArene === "function" ? ouvrirArene("accueil") : ouvrirNiveau(); }
-  $("nivBadge").setAttribute("aria-label", L("Niveau", "Level") + " " + N.n + " · " + N.nom); $("nivBadge").style.setProperty("--p", N.pct + "%"); $("nivBadge").innerHTML = `<b>${N.n}</b><small>${L("Niv.", "Lvl")}</small>` + (typeof miniRang === "function" ? miniRang() : "");
+  $("nivBadge").setAttribute("aria-label", L("Niveau", "Level") + " " + N.n + " · " + N.nom); $("nivBadge").style.setProperty("--p", N.pct + "%"); $("nivBadge").innerHTML = typeof miniRang === "function" ? `${miniRang()}<small>${L("Niv.", "Lvl")} ${N.n}</small>` : `<b>${N.n}</b><small>${L("Niv.", "Lvl")}</small>`;
   Z.innerHTML = (aBilan ? `<button class="jeu-bilan" id="jeuBilan">📊 ${L("Ton bilan de la semaine est prêt", "Your weekly summary is ready")} ›</button>` : "") + (typeof banniereSaison === "function" ? banniereSaison() : "");
   // nouvelle île ou montée de rang pas encore vue : après la visite des nouveautés, qui démarre plus tôt
   if (typeof verifierSaison === "function") setTimeout(verifierSaison, 2400);

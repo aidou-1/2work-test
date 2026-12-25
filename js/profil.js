@@ -444,7 +444,7 @@ function ouvrirPage(id) {
   R.querySelectorAll("[data-page]").forEach(b => b.onclick = () => ouvrirPage(b.dataset.page));
   // ordre de l'accueil : recherche, vitalité, séance du jour (un seul geste pour s'entraîner), puis le bandeau (installer, sauvegarder)
   poserRecherche();
-  $("rech").insertAdjacentHTML("afterend", `<div class="semaine-carte vita" id="vitaCarte"></div>`);
+  $("rech").insertAdjacentHTML("beforebegin", `<div class="semaine-carte vita" id="vitaCarte"></div>`);
   document.querySelector("#menu .tableau").insertAdjacentHTML("beforebegin", `<div class="semaine-carte" id="semaineCarte"></div><div class="semaine-carte banniere" id="banniere"></div>`);
   document.querySelector("#menu .tableau").insertAdjacentHTML("afterend", `<div class="semaine-carte" id="formeCarte"></div><div class="semaine-carte jeu" id="jeuCarte"></div><div class="semaine-carte" id="repriseCarte"></div><div class="semaine-carte quick" id="quickCarte"></div>`);
   $("profilRetour").onclick = () => retour(() => profilRetourVers === "planning" ? ouvrirPlanning(planningRetourVers) : ecran(profilRetourVers));

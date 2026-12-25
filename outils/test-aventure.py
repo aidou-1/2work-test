@@ -63,6 +63,10 @@ with sync_playwright() as p:
             if k in ['ligue','vitrine']:
                 page.wait_for_timeout(400)
                 page.screenshot(scale="css",path=f'/tmp/aventure-{theme}-{k}.png')
+        # ◆ de ligue : 25 par division, davantage à chaque nouvelle ligue, comptés une seule fois sur le meilleur rang ; chaque ligue montre ce qu'elle rapporte
+        assert page.evaluate("[piecesLigue(0,1),piecesLigue(2,3),piecesLigue(0,18),piecesLigue(9,9),piecesLigue(5,2),gainsLigue(8,9).R.length]")==[25,100,1800,0,0,2]
+        assert page.evaluate("[0,3,7,18].every(i=>piecesLigue(0,i)+piecesLigue(i,18)===1800)")
+        page.evaluate("ouvrirArene('ligue')"); assert page.evaluate("[document.querySelectorAll('.lg-carte').length,document.querySelectorAll('.lg-carte.ici').length,[...document.querySelectorAll('.lg-carte')].filter(c=>c.querySelector('.lg-gain')).length]")==[7,1,6]
         # la page Saison : trois boutons, pas plus ; l'écran tient sans défiler ; la créature ouvre sa fiche et la route du boss
         page.evaluate('fermerFeuille();ouvrirArene()'); page.wait_for_timeout(900)
         assert page.evaluate("document.querySelectorAll('#oCorps button').length")==3 and page.evaluate("document.documentElement.scrollHeight<=innerHeight+1&&document.querySelector('.sa-bas').getBoundingClientRect().bottom<=innerHeight+1")

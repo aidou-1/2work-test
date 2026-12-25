@@ -290,7 +290,7 @@ const retour = fn => { sensRetour = true; fn(); };
 /* Écran ouvert directement depuis l'accueil (Quick start, séance du jour, programme…) : son bouton retour ramène à l'accueil,
    pas à son menu habituel (Outils, écran du sport, Programmes). Les écrans ouverts ensuite gardent leur retour normal.
    « home » (Entraînement) a ses propres niveaux et revient déjà à l'accueil depuis le premier. */
-const ONGLETS_APP = ["accueil", "menu", "progres", "progs", "outils", "moi", "reglages"];
+const ONGLETS_APP = ["accueil", "menu", "clubs", "progres", "progs", "outils", "moi", "reglages"];
 let depuisAccueil = "";
 const versAccueil = () => depuisAccueil && depuisAccueil === ecranCourant && (retour(() => ecran("menu")), true);
 function afficherEcran(nom) {
@@ -315,9 +315,9 @@ function afficherEcran(nom) {
   $("quitBtn").dataset.conf = "";
   $("quitBtn").textContent = T("✕ Menu");
   if (nom !== "outil") clearInterval(tMin);   // un minuteur libre ne tourne que sur son écran
-  const onglet = { menu: "nMenu", progres: "nProgres", progs: "nProgs", outils: "nOutils", moi: "nMoi", reglages: "reglagesBtn" }[nom];   // barre de navigation : écrans principaux seulement
+  const onglet = { menu: "nMenu", clubs: "nClubs", progres: "nProgres", progs: "nProgs", outils: "nOutils", moi: "nMoi", reglages: "reglagesBtn" }[nom];   // barre de navigation : écrans principaux seulement
   $("nav").classList.toggle("hidden", !onglet); [...$("nav").children].forEach(b => b.setAttribute("aria-current", b.id === onglet ? "page" : "false"));
-  if (nom === "menu") { dessinerRech(); majReprise(); majVitalite(); majJeu(); majQuick();  if (typeof guideAuto === "function") guideAuto(); if (typeof majCarteClubs === "function") majCarteClubs(); if (typeof majS1 === "function") majS1(); }
+  if (nom === "menu") { dessinerRech(); majReprise(); majVitalite(); majJeu(); majQuick();  if (typeof guideAuto === "function") guideAuto(); if (typeof majOngletClubs === "function") majOngletClubs(); if (typeof majS1 === "function") majS1(); }
   if (["pret", "session"].includes(nom)) try { document.activeElement && document.activeElement.blur && document.activeElement.blur(); getSelection().removeAllRanges(); } catch (e) {}   // iPhone : rien de sélectionné ni de saisi en cours, sinon secouer le téléphone en courant propose « Annuler »
   if (!["pret", "session"].includes(nom)) { clearTimeout(tSecours); $("voixSecours").classList.add("hidden"); }   // pas d'annonce de secours hors séance
   if (musiqueReglage !== null && !["pret", "session"].includes(nom)) { avecMusique = musiqueReglage; musiqueReglage = null; majSession(); }   // choix « écran éteint / musique » : pour cette séance seulement

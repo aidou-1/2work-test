@@ -19,9 +19,9 @@ with sync_playwright() as p:
         for q, att in ATTENDU[lg]:
             pg.locator('#rQ').tap(); pg.locator('#rQ').fill(q); r = pg.locator('.rech-r').first.inner_text(); assert att.lower() in r.lower(), (q, att, r)
             assert pg.locator('.rech-r').first.bounding_box()['y'] < 330 and not pg.locator('#aujCarte').is_visible()
-        # puces : elles se combinent avec le texte, puis tout se referme
-        pg.locator('#rX').tap(); assert not pg.locator('#menu.cherche').count() and pg.locator('#aujCarte').is_visible()
-        pg.locator('.rech-ligne [data-rk=abdos]').tap(); pg.locator('[data-rg=min][data-rk="10"]').tap(); assert '10 min' in pg.locator('.rech-r').first.inner_text(); pg.locator('#rX').tap()
+        # puces : absentes de l'accueil, elles arrivent quand on touche la barre, se combinent avec le texte, puis tout se referme
+        pg.locator('#rX').tap(); assert not pg.locator('#menu.cherche').count() and pg.locator('#aujCarte').is_visible() and not pg.locator('#rP button').count()
+        pg.locator('#rQ').tap(); pg.locator('.rech-ligne [data-rk=abdos]').tap(); pg.locator('[data-rg=min][data-rk="10"]').tap(); assert '10 min' in pg.locator('.rech-r').first.inner_text(); pg.locator('#rX').tap()
         # chaque séance du catalogue s'ouvre
         pg.emulate_media(reduced_motion='reduce'); n = pg.evaluate("catalogueRech().length"); ko = pg.evaluate('''async () => { const ko = []; for (const x of catalogueRech()) { ecran('menu'); try { x.go({ min: 20 }); await new Promise(r => setTimeout(r, 0)); if (ecranCourant === 'menu') ko.push(x.t + ' : reste sur l’accueil'); } catch (e) { ko.push(x.t + ' : ' + e.message); } } ecran('menu'); return ko; }''')
         assert not ko, ko[:8]; print(lg, n, 'séances ouvertes depuis la recherche')

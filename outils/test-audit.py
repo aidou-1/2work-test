@@ -69,10 +69,9 @@ with sync_playwright() as p:
         page.evaluate("() => { ouvrirMinuteur(); }"); page.wait_for_timeout(150); page.evaluate("() => { $('mnGo').click(); ouvrirRoutine('legDay'); demarrer(); }"); page.wait_for_timeout(300); verif(page.evaluate('() => !mn.marche && mn.cumul > 0'), 'pause pendant une séance')
         page.evaluate("() => { clearInterval(timer); clearInterval(tPret); ecran('menu'); }"); page.wait_for_timeout(300)
         # 4. textes posés sur les bannières et l'orbe de niveau
-        page.evaluate('() => ouvrirProgres()'); page.wait_for_timeout(1200)
-        if page.query_selector('.ar-resume.ar-ban'):
-            for s in ['small', 'strong', 'em']: v = contraste(page, '.ar-resume.ar-ban ' + s); verif(v >= 4.5, f'carte de ligue, {s} : {v}')
-            photo('5-ligue')
+        page.evaluate("() => ouvrirArene('plus')"); page.wait_for_timeout(1200)
+        for s in ['small', 'em', '.lg-titre', '.lg-gain b', '.lg-plus']: v = contraste(page, '.lg-heros ' + s); verif(v >= 4.5, f'ligue, {s} : {v}')
+        photo('5-ligue')
         # l'annonce de saison, déjà vue, ne doit pas couvrir les mesures
         page.evaluate("() => { const c = etatJeu().cur; stocker('saisonVue', String(c.k)); stocker('rangVu', c.k + ':' + c.idx); }")
         # le buste de la vitalité est le personnage 3D, la légende du calendrier suit les couleurs des cases
@@ -89,6 +88,13 @@ with sync_playwright() as p:
         page.evaluate('() => ouvrirMoi()'); page.wait_for_timeout(1200); v = contraste(page, '.moi-orbe b'); photo('7-moi'); verif(v >= 3, f'niveau dans Moi : {v}')
         # 5. clubs : chaque onglet s'ouvre, les identifiants restent intacts, droits selon le rôle
         page.evaluate("() => ouvrirClubs()"); page.wait_for_timeout(900); page.evaluate("() => ouvrirClubs({ vue: 'club', c: 'CLUBTEST01', onglet: 'seances' })"); page.wait_for_timeout(700)
+        # onglet Clubs de la barre : un seul club s'ouvre directement, un second appui montre la liste, le chat garde toute la hauteur
+        nav_vis = "() => getComputedStyle($('nav')).display !== 'none'"
+        page.evaluate("() => ecran('menu')"); page.wait_for_timeout(700); page.click('#nClubs'); page.wait_for_timeout(900)
+        verif(page.evaluate("() => ecranCourant === 'clubs' && CL.vue === 'club' && $('nClubs').getAttribute('aria-current') === 'page'") and page.evaluate(nav_vis), 'Clubs depuis la barre'); photo('8-clubs-barre')
+        page.click('#nClubs'); page.wait_for_timeout(500); verif(page.evaluate("() => CL.vue === 'liste' && !!$('clCreer')"), 'second appui : la liste'); photo('8-clubs-liste')
+        page.evaluate("() => ouvrirClubs({ vue: 'club', c: 'CLUBTEST01', onglet: 'chat', depuisAccueil: true })"); page.wait_for_timeout(800); verif(not page.evaluate(nav_vis), 'chat : barre cachée'); photo('8-clubs-chat')
+        page.click('#clRetour'); page.wait_for_timeout(500); verif(page.evaluate("() => ecranCourant") == 'menu', 'retour à l’accueil'); page.evaluate("() => ouvrirClubs({ vue: 'club', c: 'CLUBTEST01', onglet: 'seances', depuisAccueil: false })"); page.wait_for_timeout(700)
         for o in page.evaluate("() => [...document.querySelectorAll('[data-ong]')].map(b => b.dataset.ong)"):
             page.evaluate("o => document.querySelector(`[data-ong=\"${o}\"]`).click()", o); page.wait_for_timeout(400); verif(not page.query_selector('[data-casse]'), 'identifiant mal affiché : ' + o)
             if o == 'reglages' and role != 'coach':

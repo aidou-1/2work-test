@@ -41,7 +41,7 @@ async function chargerServeur() {
   if (!SV) { SV = await import("./serveur.js?v=" + VER); SV.langue(LANGUE === "en" ? "en" : "fr");
     SV.surCompte(async u => { CL.u = u;
       try { if (u) { stocker("clubCompte", "1"); await rafraichir(); proposerRestauration(); sauvegardeAuto(); } else { CL.clubs = []; CL.attente = []; CL.sansFiche = false; CL.nais = ""; if (lire("clubSemaine")) stocker("clubSemaine", "{}"); } }   // déconnecté : plus de séances du coach dans Ma semaine
-      finally { if (ecranCourant === "clubs") rendu(); majCarteClubs(); } }); }   // l'écran s'affiche même si une lecture a échoué
+      finally { if (ecranCourant === "clubs") rendu(); majOngletClubs(); } }); }   // l'écran s'affiche même si une lecture a échoué
   return SV;
 }
 // au plus 12 s : un serveur qui ne répond pas laisse la liste telle quelle au lieu de bloquer l'écran
@@ -56,7 +56,7 @@ async function ouvrirClubs(vue) {
     $("clCorps").innerHTML = `<p class="vide">📡 ${L("Le serveur des clubs ne répond pas. Vérifie ta connexion et réessaie.", "The clubs server isn’t responding. Check your connection and try again.")}</p><button class="toggle" id="clReessai">${L("Réessayer", "Retry")}</button>`;
     $("clReessai").onclick = () => location.reload(); } }, 15000);
 }
-// retour : d'un club vers la liste des clubs (en haut de page), ou vers l'accueil si le club a été ouvert directement depuis la carte de l'accueil
+// retour : d'un club vers la liste des clubs (en haut de page), ou vers l'accueil si le club a été ouvert directement depuis la barre du bas
 $("clRetour").onclick = () => { stop(); if (CL.vue === "club" && !CL.depuisAccueil) { CL.vue = "liste"; CL.c = null; sensRetour = true; ecran("clubs", () => { rendu(); scrollTo(0, 0); }); } else { CL.depuisAccueil = false; CL.vue = "liste"; retour(() => ecran("menu")); } };
 
 function rendu() {
@@ -610,19 +610,20 @@ async function qrSvg(t) {
   const q = qrcode(0, "M"); q.addData(t); q.make(); return q.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
 }
 
-/* --- Carte de l'accueil : prochaine séance du club et messages non lus --- */
-async function majCarteClubs() {
-  const Z = $("clubCarte"); if (!Z) return;
-  const vide = `<button class="sc-corps" style="--c:#2563EB" id="clubGo"><span class="sc-ico">${icoC("groupe", "#A493FF")}</span><span><strong>${L("Clubs", "Clubs")}</strong><small>${L("Rejoins le club de ton coach ou crée le tien", "Join your coach’s club or create your own")}</small></span></button>`;
-  if (!lire("clubCompte") || !CL.u) { Z.innerHTML = vide; $("clubGo").onclick = () => ouvrirClubs(); if (lire("clubCompte") && CL.u === undefined) chargerServeur().catch(() => {}); return; }
-  if (!CL.clubs.length) { Z.innerHTML = vide; $("clubGo").onclick = () => ouvrirClubs(); return; }
-  const auj = jourCle(), info = await Promise.all(CL.clubs.slice(0, 3).map(async c => ({ c, p: (await SV.prochaines(c.id, auj, [...mesSections(c), ...(CL.u ? ["u_" + CL.u.uid] : [])]))[0], m: await SV.dernierMessage(c.id), ms: await Promise.all(mesSections(c).map(async sal => [c.id + "_" + sal, await SV.dernierMessage(c.id, sal)])) })));
-  CL.der = Object.fromEntries(info.flatMap(x => [[x.c.id, x.m], ...x.ms]));
-  Z.innerHTML = `<button class="sc-corps" style="--c:#2563EB" id="clubGo"><span class="sc-ico">${icoC("groupe", "#A493FF")}</span><span><strong>${info.map(x => echap(x.c.nom) + (nonLu(x.c.id) ? ' <i class="cl-point"></i>' : "")).join(" · ")}</strong><small>${info.filter(x => x.p).map(x => `${dateLisible(x.p.date)} : ${echap(x.p.titre)}`).join(" · ") || L("Pas de séance prévue", "No workout planned")}</small></span></button>`;
-  $("clubGo").onclick = () => CL.clubs.length === 1 ? ouvrirClubs({ vue: "club", c: CL.clubs[0].id, onglet: nonLu(CL.clubs[0].id) ? "chat" : "seances", depuisAccueil: true }) : ouvrirClubs({ vue: "liste", depuisAccueil: false });
+/* --- Onglet Clubs de la barre du bas : un point quand il y a des messages non lus ; les séances du club arrivent dans « Ma semaine » --- */
+async function majOngletClubs() {
+  const P = $("nClubsPt"), l = lire("clubCompte") && CL.u ? CL.clubs.slice(0, 3) : []; P.hidden = true;
+  if (lire("clubCompte") && CL.u === undefined) chargerServeur().catch(() => {});
+  if (!l.length) return;
+  CL.der = Object.fromEntries(await Promise.all(l.flatMap(c => ["", ...mesSections(c)].map(async sal => [c.id + (sal ? "_" + sal : ""), await SV.dernierMessage(c.id, sal || undefined).catch(() => null)]))));
+  P.hidden = !l.some(c => nonLu(c.id));
   synchroSemaineClubs(0).catch(() => {});
 }
-$("formeCarte").insertAdjacentHTML("beforebegin", `<div class="semaine-carte club-une" id="clubCarte"></div>`);
+// un seul club : il s'ouvre directement (sur le chat s'il y a du nouveau) ; un second appui montre la liste et le compte
+$("nClubs").onclick = () => {
+  if (ecranCourant === "clubs") { if (CL.vue === "club") { stop(); Object.assign(CL, { vue: "liste", c: null, depuisAccueil: false }); rendu(); scrollTo(0, 0); } return; }
+  const c = CL.u && CL.clubs.length === 1 && CL.clubs[0].id; ouvrirClubs(c ? { vue: "club", c, onglet: nonLu(c) ? "chat" : "seances", depuisAccueil: true } : { vue: "liste" });
+};
 // lien d'invitation ouvert (…?club=…&code=…) : on va droit aux clubs, après connexion si besoin
 { const p = new URLSearchParams(location.search); if (p.get("club") && p.get("code")) { rejoindre = { c: p.get("club"), k: p.get("code") }; history.replaceState(null, "", location.pathname); } }
 const rejoindreEnAttente = () => !!rejoindre;

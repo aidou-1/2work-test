@@ -163,7 +163,7 @@ function autresRech(q) {
   return { ex: ex.map(x => x[0].id), pg: pages, direct: pages.length && mots.some(m => MOTS_APPLI.test(m)) ? "pg" : nomme ? "ex" : "" };
 }
 
-/* --- La barre de l'accueil : vide, elle montre quelques puces ; touchée, l'accueil laisse la place aux choix et aux résultats --- */
+/* --- La barre de l'accueil : seule tant qu'on ne la touche pas ; touchée, l'accueil laisse la place aux choix et aux résultats --- */
 const PUCES_R = [["tags", ["jambes", "fessiers", "haut", "pecs", "dos", "epaules", "bras", "abdos", "complet", "cardio", "force", "echauf", "mobilite", "etirer", "souffle"], ["Ce que je veux travailler", "What I want to work on"]],
   ["min", [10, 20, 30, 45], ["Mon temps", "My time"]], ["mat", [0, 1, 2], ["Mon matériel", "My equipment"]], ["int", [1, 2, 3], ["L’intensité", "Intensity"]]];
 const nomPuce = (g, k) => g === "tags" ? L(...NOTIONS.find(n => n[0] === k).slice(1, 3)) : g === "sport" ? L(...SP[k].nom) : g === "min" ? k + " min" : g === "mat" ? [L("Sans matériel", "No equipment"), L("Haltères, élastique…", "Dumbbells, band…"), L("Salle", "Gym")][k] : ["", L("Facile", "Easy"), L("Normale", "Normal"), L("Intense", "Intense")][k];
@@ -184,7 +184,7 @@ function poserRecherche() {
 function fermerRech() { const M = $("menu"); if (!M.classList.contains("cherche")) return; M.classList.remove("cherche", "ecrit"); Object.assign(RQ, { tags: {}, sport: undefined, min: undefined, mat: undefined, int: undefined }); $("rQ").value = ""; $("rQ").blur(); $("rX").hidden = true; $("rR").hidden = true; dessinerRech(); }
 function dessinerRech() {
   const on = $("menu").classList.contains("cherche"), p = (g, k) => `<button type="button" class="toggle" data-rg="${g}" data-rk="${k}" aria-pressed="${g === "tags" ? !!RQ.tags[k] : RQ[g] === k}">${nomPuce(g, k)}</button>`, sports = [...new Set([lireProfil().sport, ...(lireProfil().sportsPratiques || [])])].filter(k => SP[k]);
-  $("rP").innerHTML = on ? PUCES_R.map(([g, l, t], i) => `<div class="rech-ligne" role="group" aria-label="${L(...t)}">${l.map(k => p(g, k)).join("")}${i ? "" : (sports.length ? sports : ["boxe", "foot", "course"]).map(k => p("sport", k)).join("")}</div>`).join("") : `<div class="rech-ligne">${["jambes", "haut", "abdos", "echauf", "mobilite", "etirer"].map(k => p("tags", k)).join("")}${sports.slice(0, 2).map(k => p("sport", k)).join("")}</div>`;
+  $("rP").innerHTML = on ? PUCES_R.map(([g, l, t], i) => `<div class="rech-ligne" role="group" aria-label="${L(...t)}">${l.map(k => p(g, k)).join("")}${i ? "" : (sports.length ? sports : ["boxe", "foot", "course"]).map(k => p("sport", k)).join("")}</div>`).join("") : "";
   if (on) resultatsRech();
 }
 function resultatsRech() {
