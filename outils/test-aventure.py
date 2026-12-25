@@ -53,16 +53,27 @@ with sync_playwright() as p:
           localStorage.clear(); Object.entries(sv).forEach(([k,v])=>localStorage.setItem(k,v)); ouvrirArene(); return o}''')
         print(etats); assert etats[0]=='arTout' and etats[1]=='arJour' and etats[2] in ('arFete','fini'),etats
         before=page.evaluate('[solde(),xpTotal(),etatJeu().cur.pr]')
-        # trois onglets, quatre détails : on entre par une ligne, on ressort par la flèche ; les anciens noms mènent toujours quelque part
+        # un seul écran, tout le reste derrière la coupe : on entre par un bouton, on ressort par la flèche ; les anciens noms mènent toujours quelque part
         assert page.evaluate("Object.keys(AR_ALIAS).every(k=>(ouvrirArene(k),arVue===AR_ALIAS[k]))")
-        for k in ['boss','missions','ligue','vitrine']:
-            page.evaluate("k=>{ouvrirArene(AR_PARENT[k]);document.querySelector('[data-arv='+k+']').click()}",k)
-            assert page.evaluate('arVue')==k and not page.locator('.ar-nav,#arInfo').count()
-            page.locator('#outilRetour').click(); page.wait_for_timeout(150); assert page.evaluate('arVue')==page.evaluate("k=>AR_PARENT[k]",k) and page.locator('[role=tab]').count()==3
+        for k in ['missions','ligue','vitrine','fete']:
+            page.evaluate("ouvrirArene()"); page.locator('.sa-coupe').click(); page.wait_for_timeout(150); page.locator('#oCorps [data-arv='+k+']').click()
+            assert page.evaluate('arVue')==k
+            for parent in ['plus','accueil']: page.locator('#outilRetour').click(); page.wait_for_timeout(150); assert page.evaluate('arVue')==parent
             page.evaluate("k=>ouvrirArene(k)",k)
             if k in ['ligue','vitrine']:
                 page.wait_for_timeout(400)
                 page.screenshot(scale="css",path=f'/tmp/aventure-{theme}-{k}.png')
+        # la page Saison : trois boutons, pas plus ; l'écran tient sans défiler ; la créature ouvre sa fiche et la route du boss
+        page.evaluate('fermerFeuille();ouvrirArene()'); page.wait_for_timeout(900)
+        assert page.evaluate("document.querySelectorAll('#oCorps button').length")==3 and page.evaluate("document.documentElement.scrollHeight<=innerHeight+1&&document.querySelector('.sa-bas').getBoundingClientRect().bottom<=innerHeight+1")
+        page.evaluate("$('arBete').click()"); assert page.locator('#feuille .ar-tuile').count()==7; page.evaluate('fermerFeuille()')
+        # tampons : pleins + séances restantes = toute la carte, et la carte pleine seulement quand la créature est battue
+        assert page.evaluate('''()=>{const t=document.createElement('div'),pb=[];for(const pv of [250,550,775,1000])for(let d=0;d<=pv;d+=7){const g={pv,d,rar:1,w:3,ko:d>=pv};t.innerHTML=tampons(g,d);const n=t.querySelectorAll('i').length,k=t.querySelectorAll('i.ok').length;
+          if(n!==Math.ceil(pv/50)||(k===n)!==(d>=pv)||(d<pv&&k+nbSeances(pv-d)!==n))pb.push([pv,d,k,n])}return pb}''')==[]
+        # la créature n'est jamais posée sur le chemin ni hors de l'île, quelle que soit l'étape
+        assert page.evaluate("Array.from({length:31},(_,f)=>posBete(f)).every(([x,y])=>x>=90&&x<=270&&y>120&&y<HC)")
+        # le personnage marche depuis la dernière étape vue, une seule fois, sans rien effacer de « bossVu »
+        assert page.evaluate("(()=>{const c=etatJeu().cur,P=lireJSON('bossVu',{}),pris=JSON.stringify(P[c.k].pris);P[c.k].e=1;stocker('bossVu',JSON.stringify(P));ouvrirArene();const V=lireJSON('bossVu',{})[c.k];return V.e===Math.min(30,c.etape)&&JSON.stringify(V.pris)===pris})()")
         page.evaluate('ouvrirCoffre({rar:1,n:50,sur:"Test"});document.querySelector("#rgFete button").click()')
         assert page.locator('#rgFete.choc').count()
         page.evaluate('document.querySelector("#rgOk").click()')

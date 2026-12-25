@@ -40,7 +40,7 @@ with sync_playwright() as p:
             pg.locator('#arTout').tap(); pg.wait_for_timeout(1700); pg.locator('#rgOk').tap(); pg.wait_for_timeout(900)
         assert pg.evaluate('arVue') == 'accueil' and not pg.locator('#arTout').count()
         pg.screenshot(path=f'/tmp/ench-3-vide-{lang}.png'); s1 = pg.evaluate('solde()'); assert s1 >= s0
-        pg.locator('[data-arv=plus]').tap(); pg.wait_for_timeout(400); pg.locator('#arBoutique').tap(); pg.wait_for_timeout(500); pg.screenshot(path=f'/tmp/ench-4-boutique-{lang}.png'); assert pg.evaluate('ecranCourant') != 'menu'
+        pg.evaluate('ouvrirMoi()'); pg.wait_for_timeout(500); pg.screenshot(path=f'/tmp/ench-4-boutique-{lang}.png'); assert pg.evaluate('ecranCourant') != 'menu'
         pg.evaluate("ecran('menu')"); pg.wait_for_timeout(300); assert not pg.locator('.ar-banniere:not(.fete)').count()
         # les récompenses déjà ouvertes le restent après un rechargement
         pg.reload(); pg.wait_for_timeout(500); assert pg.evaluate('aOuvrir(etatJeu().cur).length') == 0 and pg.evaluate('solde()') == s1

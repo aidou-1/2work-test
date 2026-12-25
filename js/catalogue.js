@@ -211,6 +211,7 @@ const sensBloc = n => /mobilité articulaire|joint mobility/i.test(n) ? "echauff
 function bandeauCote(t, flash) { const b = $("cote"); b.textContent = t; b.classList.toggle("hidden", !t); b.classList.toggle("flash", !!flash); }
 function changerCote(e, j) {   // j-ième changement de l'exercice e
   const c = changements(e.id), [, fr, en] = c.t[j]; bandeauCote("↔ " + L(fr, en), 1); parler(langueVoix === "fr" ? fr : en, 0, 1);
+  if (c.double && c.t.length === 1) $("mediaBox").querySelector("video")?.classList.toggle("miroir");   // la vidéo montre un seul côté : elle se retourne pour l'autre
   bip(660, 120, .15); bip(880, 160, .15, "sine", .14); vibrer([40, 60, 40]);
   setTimeout(() => { if (!$("cote").classList.contains("hidden") && liste[index] === e) bandeauCote(c.seg[LANGUE === "en" ? 1 : 0][j + 1]); }, 2500);
 }

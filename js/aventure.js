@@ -45,12 +45,6 @@ function villageSvg() {
     <g transform="translate(180 176)"><path d="M0-96l-26 34h11l-20 30h13l-24 32h92l-24-32h13l-20-30h11z" fill="#166534" stroke="#14532D" stroke-width="2"/><rect x="-6" y="0" width="12" height="10" fill="#7C4A1E"/>
       ${[[-12, -54, "#DC2626"], [10, -46, "#38BDF8"], [-18, -22, "#FACC15"], [16, -14, "#A855F7"], [0, -70, "#F43F5E"], [-30, 0, "#FACC15"], [28, -2, "#DC2626"]].map(([x, y, c], k) => `<circle cx="${x}" cy="${y}" r="4" fill="${c}" class="ar-boule" style="--k:${k}"/>`).join("")}<path d="M0-106l4 8 9 1-7 6 2 9-8-4-8 4 2-9-7-6 9-1z" fill="#FACC15" class="ar-etoile"/></g></svg>`;
 }
-function carteFete() {
-  assurerFete(); const A = aOuvrirFete(); if (!feteVisible() && !A.length) return "";
-  const F = infoFete(), an = F.ouvert ? F.an : (A[0] || [F.an])[0], n = joursFete(an), a = A.length, fin = !F.ouvert && a;
-  return `<button class="ar-bloc ar-fete-carte" data-arene="fete">${villageSvg()}<span><small>${F.ouvert ? L(`Événement · encore ${F.reste} jour${F.reste > 1 ? "s" : ""}`, `Event · ${F.reste} day${F.reste > 1 ? "s" : ""} left`) : fin ? L("Terminé : ouvre tes dernières cases", "Over: open your last boxes") : L(`Ouvre dans ${F.dans} jour${F.dans > 1 ? "s" : ""}`, `Opens in ${F.dans} day${F.dans > 1 ? "s" : ""}`)}</small><b>${L("Village d’hiver", "Winter village")}</b>
-    <em>${F.ouvert || a ? L(`${n}/${NB_CASES} cases${a ? ` · ${a} à ouvrir` : ""}`, `${n}/${NB_CASES} boxes${a ? ` · ${a} to open` : ""}`) : L("Du 20 décembre au 3 janvier : un calendrier de 12 cases à ouvrir.", "From 20 December to 3 January: a 12-box calendar to open.")}</em></span>›</button>`;
-}
 // cases gagnées et pas encore ouvertes, toutes éditions confondues (la plus ancienne d'abord)
 const aOuvrirFete = () => { const F = infoFete(), l = []; for (let an = FETE0; an <= F.an; an++) { const vu = lireCases(an); for (let i = 1; i <= joursFete(an); i++) if (!vu.includes(i)) l.push([an, i]); } return l; };
 function vueFete() {

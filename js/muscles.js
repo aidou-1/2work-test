@@ -4,7 +4,7 @@
    Repères publics (sources dans la pull request) : environ 10 séries par muscle et par semaine, chaque muscle deux fois par semaine, séries menées
    près de l'échec quand la charge est légère, 60 à 90 s de repos, descente freinée. La difficulté vient d'une variante plus dure, pas de séries plus longues. */
 
-/* --- Nouveaux exercices sans matériel de sport (une table, une chaise, une serviette) : dessin provisoire en attendant leur planche --- */
+/* --- Nouveaux exercices sans matériel de sport (une table, une chaise, une serviette) ; le dessin ne sert que si la vidéo manque --- */
 exosSp([
   ["muPompesIncl", 40, "", "", "", "Pompes mains surélevées", "Incline push-ups", "Pectoraux, triceps, épaules", "Chest, triceps, shoulders",
     "Mains sur le bord d’un canapé ou d’une table solide, corps aligné de la tête aux talons. Descends la poitrine vers le bord, puis pousse. Plus l’appui est bas, plus c’est dur.", "Hands on the edge of a sofa or sturdy table, body in line from head to heels. Lower your chest towards the edge, then push. The lower the support, the harder it gets.",

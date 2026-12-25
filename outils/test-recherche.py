@@ -26,9 +26,9 @@ with sync_playwright() as p:
         # une flèche en haut à gauche sur chaque écran, toujours visible en bas de page
         for nom, js in [('progrès', 'ouvrirProgres()'), ('programmes', 'ouvrirProgs()'), ('outils', 'ouvrirOutils()'), ('moi', 'ouvrirMoi()'), ('réglages', "ecran('reglages')"), ('infos', 'ouvrirInfos()'), ('calme', 'vueCalme()'), ('sport', "ouvrirSport('foot')"), ('saison', 'ouvrirArene()'), ('stats', 'ouvrirMesStats(0)')]:
             pg.evaluate("ecran('menu')"); pg.evaluate(js); pg.wait_for_timeout(450); pg.evaluate("scrollTo(0, 1e6)"); pg.wait_for_timeout(150)
-            f = pg.evaluate("(b=>{if(!b)return null;const r=b.getBoundingClientRect();return [r.left,r.top,r.width,document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest('.back')===b]})([...document.querySelectorAll('.back')].find(x=>x.offsetParent))")
+            f = pg.evaluate("(b=>{if(!b)return null;const r=b.getBoundingClientRect();return [r.left,r.top,r.width,document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest('.back')===b]})([...document.querySelectorAll('.back')].find(x=>x.getClientRects().length))")
             assert f and f[0] < 40 and 0 <= f[1] < 160 and f[2] >= 44 and f[3], (nom, f)
-            pg.evaluate("[...document.querySelectorAll('.back')].find(x=>x.offsetParent).click()"); pg.wait_for_timeout(350); assert pg.evaluate('ecranCourant') != 'accueil', nom
+            pg.evaluate("[...document.querySelectorAll('.back')].find(x=>x.getClientRects().length).click()"); pg.wait_for_timeout(350); assert pg.evaluate('ecranCourant') != 'accueil', nom
         assert not err, err; pg.close()
     b.close()
 srv.shutdown()
