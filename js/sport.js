@@ -441,58 +441,77 @@ Object.assign(NIV_EX, { echcourse: 2, echtrail: 2, echathle: 2, echfoot: 2, echb
   skisquat: 2, lungetwist: 2, skater: 3, skihop: 3, rotationSurf: 3, surfsquat: 3, sfPopUp: 4, popup: 4, pompesMur: 3, squat: 3, fente: 3, sumo: 3 });
 definirEch("course", [
   ["ankles echGenoux legfwd legside echBassin twist", "calfraise rnEquilibre echFessiers rdl", "echcourse kneeup heelkick askip fouleesBond", "rnLignes"],
-  ["ankles legside echBassin legfwd twist armcircles", "mollet1 equilibre echCentre echFessiers", "rnBras heelkick kneeup askip rnPetitsSauts", "rnLignes"]], { mollet1: 2 });
+  ["ankles legside echBassin legfwd twist armcircles", "mollet1 equilibre echCentre echFessiers", "rnBras heelkick kneeup askip rnPetitsSauts", "rnLignes"],
+  ["ankles echGenoux legfwd echBassin armcross", "rnMolletsFlechis rdl equilibre echCentre", "echcourse rnBras askip rnPetitsSauts fouleesBond", "rnLignes"]], { mollet1: 2 });
 definirEch("trail", [
   ["ankles echGenoux legfwd legside echBassin armcircles", "rnEquilibre calfraise rdl echFessiers", "echtrail trBatons rnBras askip rnPetitsSauts", "rnLignes"],
-  ["ankles legside echBassin twist armcircles rotEpaule", "equilibre rnMolletsFlechis echCentre echDos", "rnMarcheCote trBatons heelkick kneeup rnDescente", "rnLignes"]], { rnMolletsFlechis: 2 });
+  ["ankles legside echBassin twist armcircles rotEpaule", "equilibre rnMolletsFlechis echCentre echDos", "rnMarcheCote trBatons heelkick kneeup rnDescente", "rnLignes"],
+  ["ankles echGenoux legside twist armcross echMains", "mollet1 rnEquilibre echCentre rdl", "echtrail rnBras kneeup rnDescente fouleesBond", "rnLignes"]], { rnMolletsFlechis: 2 });
 definirEch("athle", [
   ["ankles echGenoux legfwd legside echBassin twist", "calfraise rnEquilibre echFessiers echCentre", "atMarcheHaies atHaieVide askip atBondsAlternes", "atDepart"],
-  ["ankles legside echBassin twist armcircles rotEpaule", "mollet1 equilibre rdl echDos", "echathle rnBras heelkick atImpulsion", "atDepart"]]);
+  ["ankles legside echBassin twist armcircles rotEpaule", "mollet1 equilibre rdl echDos", "echathle rnBras heelkick atImpulsion", "atDepart"],
+  ["ankles echGenoux legfwd twist armcross echMains", "rnMolletsFlechis rdl echFessiers equilibre", "echathle atMarcheHaies kneeup atBondsAlternes", "atDepart"]]);
 definirEch("foot", [
   ["ankles echGenoux legfwd legside echBassin twist", "calfraise equilibre echFessiers echCentre", "ftConduite|echfoot pasChasse ftAppuis ftMurPasse|frappeVide ftFreinage", "ftAcceleration"],
-  ["ankles legside echBassin legfwd twist armcircles", "rdl ftEquilibreBallon|equilibre echCentre calfraise", "ftJonglage|echfoot heelkick kneeup ftDemiTour ftFrappe|frappeVide", "ftSprintLance"]], { ftEquilibreBallon: 2 });
+  ["ankles legside echBassin legfwd twist armcircles", "rdl ftEquilibreBallon|equilibre echCentre calfraise", "ftJonglage|echfoot heelkick kneeup ftDemiTour ftFrappe|frappeVide", "ftSprintLance"],
+  ["ankles echGenoux legside twist armcross", "mollet1 echFessiers equilibre rdl", "ftJonglage|echfoot kneeup askip ftAppuis ftFreinage", "ftAcceleration"]], { ftEquilibreBallon: 2 });
 definirEch("basket", [
   ["ankles echGenoux legside echBassin armcircles echMains", "calfraise bkEquilibre echFessiers echCentre", "bkDribble|echbasket bkDefense bkFreinage bkTir|sautTir", "bkAcceleration"],
-  ["ankles legfwd echBassin twist armcross echMains", "mollet1 equilibre echDos echFessiers", "bkCross|echbasket heelkick pasDefensifs pasChasse sautTir", "bkRebond"]], { bkEquilibre: 2 });
+  ["ankles legfwd echBassin twist armcross echMains", "mollet1 equilibre echDos echFessiers", "bkCross|echbasket heelkick pasDefensifs pasChasse sautTir", "bkRebond"],
+  ["ankles echGenoux legside twist rotEpaule echMains", "rdl bkEquilibre echCentre echPresse", "bkCross|echbasket kneeup askip bkDefense bkFreinage", "bkAcceleration"]], { bkEquilibre: 2 });
 definirEch("handball", [
   ["ankles legside echBassin twist armcircles rotEpaule", "bandRotExt|echDos echCentre hbEquilibre calfraise", "echhandball hbDefense pasDefensifs hbPasseMur|lancer", "hbAcceleration"],
-  ["ankles echGenoux twist armcross rotEpaule echMains", "rqCoiffe echPresse equilibre echFessiers", "hbPasseMur|echhandball pasChasse hbFreinage lancer", "hbTir|hbAcceleration"]], { hbEquilibre: 2, rqCoiffe: 2 });
+  ["ankles echGenoux twist armcross rotEpaule echMains", "rqCoiffe echPresse equilibre echFessiers", "hbPasseMur|echhandball pasChasse hbFreinage lancer", "hbTir|hbAcceleration"],
+  ["ankles echGenoux legfwd echBassin armcross rotEpaule", "mollet1 rqCoiffe echFessiers echDos", "echhandball kneeup askip hbDefense hbFreinage", "hbAcceleration"]], { hbEquilibre: 2, rqCoiffe: 2 });
 definirEch("volley", [
   ["ankles echGenoux twist armcircles rotEpaule echMains", "bandRotExt|rqCoiffe echDos calfraise echCentre", "echvolley vbPasse|vbDefense pasChasse sautContre", "vbAttaque"],
-  ["ankles legside echBassin armcross rotEpaule echMains", "rqCoiffe vbEquilibre echFessiers mollet1", "vbManchette|echvolley vbDefense receptionSaut sautContre", "vbService|vbAttaque"]], { vbEquilibre: 2 });
+  ["ankles legside echBassin armcross rotEpaule echMains", "rqCoiffe vbEquilibre echFessiers mollet1", "vbManchette|echvolley vbDefense receptionSaut sautContre", "vbService|vbAttaque"],
+  ["ankles legfwd twist armcross echMains", "echPresse rdl equilibre echDos", "echvolley kneeup pasDefensifs vbPasse|vbDefense receptionSaut", "vbAttaque"]], { vbEquilibre: 2 });
 definirEch("tennis", [
   ["ankles legside twist armcircles rotEpaule echMains", "bandRotExt|rqCoiffe rqPoignet echCentre equilibre", "splitStep tnRetour tnCoupDroit tnRevers tnVolee", "tnService"],
-  ["ankles echBassin twist armcross rotEpaule echMains", "rqCoiffe echDos echFessiers calfraise", "echtennis tnMur|tnRetour rqFreinage coupDroit tnVolee", "tnService"]], { rqPoignet: 2 });
+  ["ankles echBassin twist armcross rotEpaule echMains", "rqCoiffe echDos echFessiers calfraise", "echtennis tnMur|tnRetour rqFreinage coupDroit tnVolee", "tnService"],
+  ["ankles echGenoux legfwd echBassin armcircles echMains", "mollet1 echPresse rdl rqPoignet", "echtennis heelkick pasChasse coupDroit tnRevers", "tnService"]], { rqPoignet: 2 });
 definirEch("padel", [
   ["ankles legside twist armcircles rotEpaule echMains", "rqCoiffe rqPoignet echCentre equilibre", "splitStep echpadel pdVolee pdVitre coupDroit", "bandejaVide"],
-  ["ankles echBassin twist armcross rotEpaule echMains", "bandRotExt|rqCoiffe echDos echFessiers calfraise", "pdBinome echpadel rqFreinage pdLob pdVolee", "bandejaVide"]]);
+  ["ankles echBassin twist armcross rotEpaule echMains", "bandRotExt|rqCoiffe echDos echFessiers calfraise", "pdBinome echpadel rqFreinage pdLob pdVolee", "bandejaVide"],
+  ["ankles echGenoux legfwd echBassin armcircles echMains", "mollet1 echPresse rdl echDos", "echpadel heelkick pasChasse pdVitre pdLob", "bandejaVide"]]);
 definirEch("escalade", [
   ["echBassin twist armcircles armcross rotEpaule echMains", "echDos esExtenseurs|echPresse scap echCentre", "echescalade esPieds esBrasTendus esLolotte", ""],
-  ["legside echBassin twist armcircles rotEpaule echMains", "echPresse rqCoiffe echCentre equilibre", "echescalade esPieds esTalon esBrasTendus", ""]], { scap: 2, esExtenseurs: 2 });
+  ["legside echBassin twist armcircles rotEpaule echMains", "echPresse rqCoiffe echCentre equilibre", "echescalade esPieds esTalon esBrasTendus", ""],
+  ["ankles legfwd echBassin twist armcross echMains", "rqCoiffe echDos echFessiers equilibre", "echescalade esPieds esLolotte esTalon", ""]], { scap: 2, esExtenseurs: 2 });
 definirEch("cyclisme", [
   ["ankles echGenoux legfwd echBassin twist armcircles", "echFessiers calfraise echCentre rdl", "echcyclisme cyVelocite cyVirage", ""],
-  ["ankles legside echBassin twist armcross echMains", "equilibre echFessiers echDos echCentre", "echcyclisme cyVirage cyVelocite", ""]]);
+  ["ankles legside echBassin twist armcross echMains", "equilibre echFessiers echDos echCentre", "echcyclisme cyVirage cyVelocite", ""],
+  ["ankles echGenoux legside twist armcross", "mollet1 rdl echPresse equilibre", "echcyclisme kneeup cyVelocite", ""]]);
 definirEch("natation", [
   ["ankles twist armcircles armcross rotEpaule echMains", "bandRotExt|rqCoiffe echDos echCentre calfraise", "echnatation crawlSec streamline nageElastique|crawlSec", ""],
-  ["ankles echBassin twist armcircles rotEpaule echMains", "nageElastique|echDos rqCoiffe echPresse echCentre", "echnatation streamline battements crawlSec", ""]]);
+  ["ankles echBassin twist armcircles rotEpaule echMains", "nageElastique|echDos rqCoiffe echPresse echCentre", "echnatation streamline battements crawlSec", ""],
+  ["ankles legfwd twist armcross echMains", "scap echFessiers echPresse equilibre", "echnatation crawlSec battements streamline", ""]]);
 definirEch("ski", [
   ["ankles echGenoux legside echBassin twist armcircles", "skisquat calfraise equilibre echFessiers", "echski lungetwist skater skihop", ""],
-  ["ankles legfwd echBassin twist armcross echMains", "echCentre equilibre rdl echFessiers", "echski skisquat skater skihop", ""]], { skisquat: 2 });
+  ["ankles legfwd echBassin twist armcross echMains", "echCentre equilibre rdl echFessiers", "echski skisquat skater skihop", ""],
+  ["ankles echGenoux legfwd echBassin rotEpaule", "mollet1 equilibre echCentre rdl", "echski lungetwist pasChasse skihop", ""]], { skisquat: 2 });
 definirEch("surf", [
   ["ankles legside echBassin twist armcircles rotEpaule", "echDos echCentre echFessiers calfraise", "echsurf rotationSurf surfsquat", "sfPopUp"],
-  ["ankles echGenoux twist armcross rotEpaule echMains", "bandRotExt|rqCoiffe equilibre echCentre echDos", "sfRameSec|echsurf surfsquat rotationSurf", "popup"]], { sfRameSec: 2 });
+  ["ankles echGenoux twist armcross rotEpaule echMains", "bandRotExt|rqCoiffe equilibre echCentre echDos", "sfRameSec|echsurf surfsquat rotationSurf", "popup"],
+  ["ankles legfwd echBassin twist armcross echMains", "scap echPresse equilibre echFessiers", "echsurf lungetwist surfsquat crawlSec", "sfPopUp"]], { sfRameSec: 2 });
 definirEch("yoga", [
   ["ankles echBassin twist armcircles echMains", "echCentre equilibre echDos", "echyoga grandissement", ""],
-  ["echGenoux legside twist armcross rotEpaule", "equilibre echPresse echCentre", "grandissement echyoga", ""]], { grandissement: 2 });
+  ["echGenoux legside twist armcross rotEpaule", "equilibre echPresse echCentre", "grandissement echyoga", ""],
+  ["ankles legfwd echBassin armcross rotEpaule", "echFessiers echDos rdl", "echyoga inchworm", ""]], { grandissement: 2, inchworm: 3 });
 definirEch("pilates", [
   ["ankles echBassin twist armcircles echMains", "echCentre echDos equilibre", "echpilates bird deadbug hundred", ""],
-  ["echGenoux legside twist armcross rotEpaule", "equilibre echCentre echPresse", "grandissement echpilates bird deadbug", ""]], { bird: 3, deadbug: 3, hundred: 3 });
+  ["echGenoux legside twist armcross rotEpaule", "equilibre echCentre echPresse", "grandissement echpilates bird deadbug", ""],
+  ["ankles legfwd echBassin armcross rotEpaule", "echFessiers echDos rdl", "echpilates catcow plBascule hundred", ""]], { bird: 3, deadbug: 3, hundred: 3, catcow: 3, plBascule: 3 });
 definirEch("haut", [
   ["echBassin twist armcircles armcross rotEpaule echMains", "echDos echPresse echCentre bandPullApart|equilibre", "echhaut pompesMur", ""],
-  ["ankles legside twist armcircles echMains", "bandRotExt|rqCoiffe echCentre equilibre echFessiers", "pompesMur echhaut", ""]], { bandPullApart: 2, rqCoiffe: 2 });
+  ["ankles legside twist armcircles echMains", "bandRotExt|rqCoiffe echCentre equilibre echFessiers", "pompesMur echhaut", ""],
+  ["legfwd echBassin twist armcross rotEpaule", "scap echDos rqCoiffe echFessiers", "echhaut inchworm", ""]], { bandPullApart: 2, rqCoiffe: 2, inchworm: 3 });
 definirEch("bas", [
   ["ankles echGenoux legfwd legside echBassin", "calfraise echFessiers echCentre equilibre", "echbas squat fente sumo", ""],
-  ["ankles legside twist armcircles echMains", "bandWalk|rdl mollet1 equilibre echPresse", "squat echbas lungetwist", ""]], { bandWalk: 2 });
+  ["ankles legside twist armcircles echMains", "bandWalk|rdl mollet1 equilibre echPresse", "squat echbas lungetwist", ""],
+  ["ankles legfwd echBassin twist armcross", "mollet1 equilibre echFessiers rdl", "echbas lungetwist sumo fente", ""]], { bandWalk: 2 });
 definirEch("complet", [
   ["ankles echGenoux legside echBassin armcircles rotEpaule", "echFessiers echDos echCentre calfraise", "echcomplet squat lungetwist pompesMur", ""],
-  ["ankles legfwd echBassin twist armcross echMains", "equilibre echPresse echFessiers echCentre", "squat echcomplet pompesMur lungetwist", ""]]);
+  ["ankles legfwd echBassin twist armcross echMains", "equilibre echPresse echFessiers echCentre", "squat echcomplet pompesMur lungetwist", ""],
+  ["ankles echGenoux legfwd twist armcross rotEpaule", "mollet1 rdl scap echDos", "echcomplet kneeup inchworm fente", ""]], { inchworm: 3 });

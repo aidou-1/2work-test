@@ -24,7 +24,8 @@ ECHS.equitation=[[],[],[],[],["À pied, loin du cheval.","On foot, away from the
 // échauffement du cavalier à pied, avant de monter (règle commune : mobilité des pieds à la tête → activation → gestes du cavalier, du lent au vif)
 definirEch("equitation", [
   ["eqTalonBas legside echBassin twist armcircles echMains eqNuque", "echCentre eqAdducteurs echFessiers calfraise", "eqPosAssise eqAides eqTrotSimule eqSuspension", ""],
-  ["ankles legfwd echBassin twist rotEpaule eqNuque", "echFessiers equilibre eqAdducteurs echDos", "eqAides eqPosAssise eqSuspension eqTrotSimule", ""]], { eqAdducteurs: 2, eqPosAssise: 2, eqAides: 2, eqTrotSimule: 3, eqSuspension: 3 });
+  ["ankles legfwd echBassin twist rotEpaule eqNuque", "echFessiers equilibre eqAdducteurs echDos", "eqAides eqPosAssise eqSuspension eqTrotSimule", ""],
+  ["eqTalonBas echGenoux legfwd echBassin armcross echMains", "rdl equilibre echCentre echDos", "eqPosAssise eqAides skisquat eqTrotSimule", ""]], { eqAdducteurs: 2, eqPosAssise: 2, eqAides: 2, eqTrotSimule: 3, eqSuspension: 3 });
 ECH_SANS_PC.push("equitation");
 ROUTINES.equitation={type:"ech",...CATS.equitation,titreFr:"Équitation",cat:"equitation",exercices:ECHS_VAR.equitation[0].flat()};
 CONSEILLES.equitation=ROUTINES.equitation.exercices;

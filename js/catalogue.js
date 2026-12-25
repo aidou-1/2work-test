@@ -203,7 +203,8 @@ const ORDRE_SP = { has: () => true };
 const POSTURE = Object.fromEntries(["bxAigle bxGlisses figure4 ischioCouche pont pontuni deadbug bxRelevesAlt genouxPoitrine torsionAllongee wipers pedalage hollow crunchInverse",
   "openbook bxMoulin bxClam planchelat copenhague", "cobra superman scorpion", "thread catcow bird enfantStat enfant hydrant donkeyKick",
   "hip9090 papillon russian straddle flexionAssise", "fenteBasse bxLancerGenoux", "scap planchetouch tspin inchworm dogpedal ours pompes chien bxPompeYoga"].flatMap((l, r) => l.split(" ").map(id => [id, r])));
-const postureDe = id => id === "relaxation" ? -1 : id in POSTURE ? POSTURE[id] : (([, r] = [[/^debout|^pieds/i, 7], [/^(allongé )?sur le dos/i, 0], [/sur le côté/i, 1], [/sur le ventre/i, 2], [/quatre pattes/i, 3], [/^assis/i, 4], [/genou au sol|à genoux/i, 5], [/planche|position de pompe/i, 6]].find(([x]) => x.test((EXERCICES[id] || {}).description || "")) || [0, 7]) => r)();
+const LIT_POSTURE = [[/^debout|^pieds|^standing|^feet/i, 7], [/^(allongé )?sur le dos|^(lie|lying)?( flat)? ?on your back/i, 0], [/(allongé|couché|^)\s?sur le côté|on your side/i, 1], [/(sur le|à plat) ventre|on your (stomach|belly|front)|face down/i, 2], [/quatre pattes|all fours|hands and knees/i, 3], [/^assis|^sit(ting)?\b|^seated/i, 4], [/genou au sol|à genoux|knee on the (floor|ground)|knee down|kneeling|^kneel/i, 5], [/planche|position de pompe|plank|push-up position/i, 6]];   // lue dans la consigne, en français ou en anglais
+const postureDe = id => id === "relaxation" ? -1 : id in POSTURE ? POSTURE[id] : (LIT_POSTURE.find(([x]) => x.test((EXERCICES[id] || {}).description || "")) || [0, 7])[1];
 const NIV_EX = { jumpingJack: 1, bxGarde: 1, bxJab: 1, lungetwist: 2, bfGarde: 1, kneeup: 2, heelkick: 2, footwork: 2, bxCorde: 2, bxDirect: 2, slips: 2, bxAli: 3, climbers: 3, bxRoule: 3, shadow: 3, chasseGarde: 3, askip: 3, skater: 3, squatsaute: 4, bxCombo: 4, bfCombo: 4 };
 // sens : "sol" (posture croissante), "calme" (décroissante, respiration à la fin), "niv" (intensité croissante)
 const trierFlux = (ids, sens) => ids.map((x, i) => [x, i]).sort(([a, i], [b, j]) => (sens === "echauff" ? AXE_ECH.indexOf(a)-AXE_ECH.indexOf(b) : sens === "niv" ? (NIV_EX[a] || 2) - (NIV_EX[b] || 2) : sens === "calme" ? postureDe(b) - postureDe(a) : postureDe(a) - postureDe(b)) || i - j).map(([x]) => x);
@@ -346,6 +347,9 @@ function phasesEch(cle,v) {
     sauts:["echathle","rnBras","atBondsAlternes","atImpulsion"],
     lancers:["echDos","echPresse","atRotationLancer"]
   };
+  // version C : d'autres gammes pour chaque famille
+  if(v===2) return [...(obj==="lancers"?[["legfwd","twist","armcross","rotEpaule","echMains"],["mollet1","echFessiers","echDos","rdl"]]:phases.slice(0,2)),
+    {sprint:["rnBras","atMarcheHaies","heelkick","atBondsAlternes"],fond:["echcourse","rnBras","kneeup","rnPetitsSauts"],sauts:["echathle","atHaieVide","askip","atBondsAlternes"],lancers:["rnBras","echPresse","atRotationLancer"]}[obj]||phases[2],obj==="lancers"?[]:phases[3]];
   if(obj==="lancers" && v===1) return [["legside","armcross","rotEpaule","echMains","echBassin"],["calfraise","equilibre","echCentre"],["echPresse","atRotationLancer"],[]];
   return [obj==="lancers"?["echBassin","twist","armcircles","rotEpaule","echMains"]:phases[0],
     obj==="lancers"?["echCentre","echFessiers","equilibre","calfraise"]:phases[1],
@@ -401,6 +405,8 @@ function vueEch(cle,intense=false) {
     options.checked=intense;
     FMT_ECH.forEach(([f, nFr, nEn, , , uFr, uEn]) => { const s = seanceEch(cle, f, undefined, intense);
       bouton($("choicesE"), `${L(nFr, nEn)} · ${s.total} min`, `${L(uFr, uEn)} ${s.exercices.length} ${L("exercices", "exercises")}`, R.couleur, () => { ROUTINES.ech = seanceEch(cle, f, undefined, intense); CONSEILLES.ech = ROUTINES.ech.exercices; ouvrirRoutine("ech"); }); });
+    if (MOB_SP[cle]) { $("choicesE").insertAdjacentHTML("beforeend", `<h2 class="sec">${L("Seulement la mobilité", "Mobility only")}</h2>`);
+      bouton($("choicesE"), nomMob(cle), L(`${dureeMob()} min sur un tapis, 3 versions : au réveil, un jour de repos ou avant ton échauffement`, `${dureeMob()} min on a mat, 3 versions: on waking, on a rest day or before your warm-up`), R.couleur, () => lancerMob(cle)); }
     $("choicesE").insertAdjacentHTML("beforeend", `<h2 class="sec">${L("Personnaliser", "Customise")}</h2>`);
     bouton($("choicesE"), L("Version libre", "Free version"), L(`${R.exercices.length} exercices à modifier : ajoute, retire, règle la durée et enregistre-la`, `${R.exercices.length} exercises to edit: add, remove, set the length and save it`), R.couleur, () => ouvrirRoutine(cle));
   });
@@ -425,7 +431,9 @@ const triPref = (a, b) => scorePref(b) - scorePref(a);
 const groupesPref = G => [...G].sort((a, b) => Math.max(...b[2].split(" ").map(scorePref)) - Math.max(...a[2].split(" ").map(scorePref)));   // familles les plus proches de tes réponses en premier
 const tesSports = (C, l, ajouter) => { if (!l.length) return; C.insertAdjacentHTML("beforeend", `<h2 class="sec">${L("Tes sports", "Your sports")}</h2>`); l.forEach(ajouter); };
 function listeSports() {   // guide en tête, sports regroupés par famille (reconstruit à chaque ouverture pour suivre la langue)
-  const C = $("choicesC"); C.innerHTML = ficheEch();
+  const C = $("choicesC"); C.innerHTML = "";
+  bouton(C, L("Mobilité", "Mobility"), L("Réveille tout ton corps, quel que soit ton sport : 5, 10 ou 15 min, 3 versions", "Wake up your whole body, whatever your sport: 5, 10 or 15 min, 3 versions"), "#10B981", () => vueMob("corps"));
+  C.insertAdjacentHTML("beforeend", ficheEch());
   const F = sportsFrequents(GROUPES_ECH.flatMap(g => g[2].split(" "))); tesSports(C, F, k => parCat[k] && C.appendChild(parCat[k]));
   groupesPref(GROUPES_ECH).forEach(([fr, en, l]) => { const r = l.split(" ").filter(k => !F.includes(k)).sort(triPref); if (!r.length) return; C.insertAdjacentHTML("beforeend", `<h2 class="sec">${L(fr, en)}</h2>`); r.forEach(k => parCat[k] && C.appendChild(parCat[k])); });
   Object.values(parCat).forEach(b => !b.isConnected && C.appendChild(b));

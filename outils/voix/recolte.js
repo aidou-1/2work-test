@@ -34,6 +34,8 @@
   Object.values(ROUTINES).forEach(blocs);
   // étirements : noms de blocs (js/etirements.js)
   [...ETIRS, ...Object.values(RECUPS)].forEach(l => DUR_ETIR.forEach(d => essai(() => blocs(seanceEtir(l, d)))));
+  // mobilité : noms de blocs (js/mobilite.js)
+  essai(() => blocs(seanceMob("corps", 10, 0)));
   // 5. changements de côté annoncés pendant l'exercice
   Object.keys(EXERCICES).forEach(id => essai(() => (changements(id).t || []).forEach(([, fr, en]) => paire(fr, en))));
   // 6. consignes de posture (consignes.js), dites plusieurs fois par exercice : sans elles, la voix du téléphone prend le relais

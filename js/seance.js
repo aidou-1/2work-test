@@ -973,7 +973,7 @@ function ouvrirApercu(cle) {
     ? cycles * (reps * dureeGlobale + (reps - 1) * repos) + (cycles - 1) * recup
     : liste.reduce((s, e) => s + e.duree, 0) + (routine.plan ? liste.reduce((s, e) => s + e.r, 0) : mode === "seance" || sa ? repos * Math.max(0, liste.length - 1) : 0);
   totalPrevu = total; dejaFait = 0; debutSeance = 0;
-  $("pTitle").textContent = mode !== "echauffement" || routine.fav || routine.club ? routine.titre : T("Échauffement {t}", { t: LANGUE === "en" ? routine.titre : routine.titre.toLowerCase() });
+  $("pTitle").textContent = mode !== "echauffement" || routine.fav || routine.club || routine.mob ? routine.titre : T("Échauffement {t}", { t: LANGUE === "en" ? routine.titre : routine.titre.toLowerCase() });
   const nb = (n, un, plus, v) => T(n > 1 ? plus : un, { n, ...v });
   const min = String(Math.round(total / 60 * 10) / 10).replace(".", LANGUE === "en" ? "." : ",");
   $("pInfo").textContent = (tb ? nb(cycles, "{n} cycle", "{n} cycles") : so ? nb(routine.blocs.length, "{n} exercice", "{n} exercices") : sa ? T(cycles > 1 ? "{n} exercices × {s} séries" : "{n} exercices × {s} série", { n: ids.length, s: cycles }) : T("{n} exercices", { n: liste.length })) + " · " + T("environ {m} min", { m: min });
@@ -1334,7 +1334,7 @@ function terminer() {
   const R0 = routine || {};
   sons.change();
   const [titre, sous] = {
-    echauffement: R0.ramp ? [L("Échauffement terminé", "Warm-up complete"), L("Tu es prêt ! Lance ton sport dans les 10 minutes pour garder tout l’effet.", "You are ready! Start your sport within 10 minutes to keep the full effect.")] : ["Échauffement terminé", "Tu es prêt pour ta séance."],
+    echauffement: R0.mob ? [L("Mobilité terminée", "Mobility complete"), L("Ton corps est réveillé : profites-en dans l’heure qui suit.", "Your body is awake: make the most of it within the hour.")] : R0.ramp ? [L("Échauffement terminé", "Warm-up complete"), L("Tu es prêt ! Lance ton sport dans les 10 minutes pour garder tout l’effet.", "You are ready! Start your sport within 10 minutes to keep the full effect.")] : ["Échauffement terminé", "Tu es prêt pour ta séance."],
     renfo: [L("Renfo terminé", "Strength session complete"), L("Muscles et tendons plus solides : hydrate-toi et laisse 48 h avant de retravailler les mêmes muscles.", "Stronger muscles and tendons: drink some water and allow 48 hours before working the same muscles again.")],
     tbt: [L("Tabata terminé", "Tabata complete"), L("Ton cœur a travaillé au maximum ! Récupère bien : pas de Tabata demain.", "Your heart worked at its max! Recover well: no Tabata tomorrow.")],
     calme: ["Étirements terminés", "Tes muscles te remercient. Pense à t’hydrater."],
