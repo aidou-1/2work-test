@@ -119,7 +119,7 @@ function feuilleMaitrise(c) {
 
 /* --- Badges et fin de séance --- */
 TROPHEES.push(["maitre10", "Spécialiste", "Specialist", "Atteins le niveau 10 de maîtrise dans un sport", "Reach mastery level 10 in a sport", 2, "10", S => maitrises(S.h).some(m => m.niv >= 10)],
-  ["polyv", "Touche-à-tout", "All-rounder", "Atteins le niveau 3 de maîtrise dans 4 sports", "Reach mastery level 3 in 4 sports", 1, "4", S => maitrises(S.h).filter(m => m.niv >= 3).length >= 4],
+  ["polyv", "Polyvalent", "Versatile", "Atteins le niveau 3 de maîtrise dans 4 sports", "Reach mastery level 3 in 4 sports", 1, "4", S => maitrises(S.h).filter(m => m.niv >= 3).length >= 4],
   ["fete12", "Esprit des fêtes", "Holiday spirit", "Ouvre les 12 cases du Village d’hiver", "Open all 12 boxes of the Winter village", 2, "12", S => { for (let an = FETE0; an <= infoFete().an; an++) if (joursFete(an, S.h) >= NB_CASES) return true; return false; }]);
 Object.assign(AVANCE, { maitre10: S => Math.max(0, ...maitrises(S.h).map(m => m.niv)) / 10, polyv: S => maitrises(S.h).filter(m => m.niv >= 3).length / 4, fete12: S => joursFete(infoFete().an, S.h) / NB_CASES });
 function blocAventure(av, h) {

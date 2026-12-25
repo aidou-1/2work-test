@@ -189,7 +189,7 @@ function brancherCharges() {
       res.push(`<li><b>${EXERCICES[id].nom}</b> : ${kg} kg × ${r} · ${L("force max estimée", "estimated max")} ${now} kg${avant && now > avant ? ` <em>🏆 ${L("record", "record")} (+${now - avant} kg)</em>` : ""}${sug}</li>`); });
     if (!res.length) { $("ckRes").innerHTML = `<p class="vide">${L("Renseigne au moins une charge.", "Enter at least one weight.")}</p>`; return; }
     stocker("charges", JSON.stringify(h.slice(-2000)));
-    $("ckOk").remove(); $("ckRes").innerHTML = `<ul class="carnet-res">${res.join("")}</ul><p class="aide">${L("Retrouve tes courbes dans « Mes progrès ».", "Find your charts in “My progress”.")}</p>`;
+    $("ckOk").remove(); $("ckRes").innerHTML = `<ul class="carnet-res">${res.join("")}</ul><p class="aide">${L("Retrouve tes courbes dans Moi → Mes statistiques → Progrès.", "Find your charts in Me → My statistics → Progress.")}</p>`;
     bip(880, 120, .12, "sine"); bip(1175, 160, .12, "sine", .12);
   };
 }

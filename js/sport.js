@@ -269,7 +269,7 @@ function semaineEquipe(E, P) {
     const priorites = E.priorites || ["force", "vitesse", "activation"];
     const candidats = jours.flatMap((l, d) => l.filter(c => c !== "match").map(c => ({ c, d }))).sort((a, b) => (priorites.indexOf(b.c) < 0 ? 99 : priorites.indexOf(b.c)) - (priorites.indexOf(a.c) < 0 ? 99 : priorites.indexOf(a.c)));
     for (const { c, d } of candidats) { if (actifs() <= maxActifs()) break; jours[d].splice(jours[d].indexOf(c), 1); retires++; }
-    return { L0, f: 1, ...o, avert: retires || actifs() > maxActifs() || jours.flat().filter(c => c !== "match").length < P.n ? L(`Semaine allégée : ${maxActifs()} jours actifs maximum, club et match compris. Des compléments ont été omis. Si le club et les matchs dépassent déjà cette limite, prévois du repos avec ton entraîneur.`, `Lighter week: at most ${maxActifs()} active days including club and matches. Extra sessions were omitted. If club and matches already exceed this limit, arrange rest with your coach.`) : "", jours: jours.map((l, d) => ({ d: plusJ(L0, d), club: club(d), clubNom: ["Entraînement", "Training"], l })) };
+    return { L0, f: 1, ...o, avert: retires || actifs() > maxActifs() || jours.flat().filter(c => c !== "match").length < P.n ? L(`Semaine allégée : ${maxActifs()} jours actifs maximum, club et match compris. Quelques séances ont été retirées. Si le club et les matchs dépassent déjà cette limite, prévois du repos avec ton entraîneur.`, `Lighter week: at most ${maxActifs()} active days including club and matches. A few sessions were removed. If club and matches already exceed this limit, arrange rest with your coach.`) : "", jours: jours.map((l, d) => ({ d: plusJ(L0, d), club: club(d), clubNom: ["Entraînement", "Training"], l })) };
   };
   if (P.match >= 0 && !P.treve) {
     const M = P.match, pris = new Set(); jours[M].push("match");
@@ -338,7 +338,7 @@ function semaineObjectif(E, P, brut) {
   if (nf) liste = liste.filter(c => c !== E.longue).slice(0, Math.min(3, P.n - 1));
   if (liste.includes(E.longue)) { const d = [6, 5, 4].find(d => !jours[d].length && !club(d)) ?? 6; jours[d].push(E.longue); liste = liste.filter(c => c !== E.longue); }
   placerSp(liste, jours, club, dur, lim);
-  return { L0, bloc, f, info, avert: jours.omis ? L(`Des séances ont été omises pour préserver les jours libres : ${maxActifs()} jours actifs maximum, club et compétition compris.`, `Sessions were omitted to preserve free days: at most ${maxActifs()} active days including club and competition.`) : "", jours: jours.map((l, d) => ({ d: plusJ(L0, d), club: club(d), l })) };
+  return { L0, bloc, f, info, avert: jours.omis ? L(`Quelques séances ont été retirées pour garder des jours libres : ${maxActifs()} jours actifs maximum, club et compétition compris.`, `A few sessions were removed to keep some days free: at most ${maxActifs()} active days including club and competition.`) : "", jours: jours.map((l, d) => ({ d: plusJ(L0, d), club: club(d), l })) };
 }
 function parcoursObjectif(h) {
   const G = SP[h.sp], E = G.objectif, P = h.P, S = semaineObjectif(E, P), B = S.bloc ? E.blocs[S.bloc - 1] : E.debut.txt.slice(0, 2).concat(E.debut.txt.slice(2)), sp = h.sp;
