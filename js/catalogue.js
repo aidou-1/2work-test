@@ -191,7 +191,7 @@ function changements(id) {   // { t: [[fraction, fr, en]…], seg: [[fr…], [en
   }
   return CACHE_CH[id] = r;
 }
-const instantsCh = e => { const c = e.duree >= 10 && changements(e.id); return c ? c.t.map(([f]) => Math.round(e.duree * (1 - f))) : []; };   // valeurs de « reste »
+const instantsCh = e => { const c = e.duree >= 10 && changements(e.id); return c ? c.t.map(([f]) => Math.round((e.duree - (e.cp || 0)) * (1 - f)) + (e.cp || 0)) : []; };   // valeurs de « reste »
 const coteDe = id => !!changements(id);
 // exercice qui alterne gauche et droite à chaque répétition (sans changement à mi-temps) : dit à l'annonce et écrit sous le nom pendant tout l'exercice
 const PAS_ALTERNE = ["catcow", "tnService", "bxPivot", "vbDeux"];   // « alterne » y parle d'autre chose que des côtés
@@ -214,7 +214,7 @@ function changerCote(e, j) {   // j-ième changement de l'exercice e
   const c = changements(e.id), [, fr, en] = c.t[j]; bandeauCote("↔ " + L(fr, en), 1); parler(langueVoix === "fr" ? fr : en, 0, 1);
   if (c.double && c.t.length === 1) $("mediaBox").querySelector("video")?.classList.toggle("miroir");   // la vidéo montre un seul côté : elle se retourne pour l'autre
   bip(660, 120, .15); bip(880, 160, .15, "sine", .14); vibrer([40, 60, 40]);
-  setTimeout(() => { if (!$("cote").classList.contains("hidden") && liste[index] === e) bandeauCote(c.seg[LANGUE === "en" ? 1 : 0][j + 1]); }, 2500);
+  setTimeout(() => { if (!$("cote").classList.contains("hidden") && liste[index] === e) bandeauCote(c.seg[LANGUE === "en" ? 1 : 0][j + 1]); }, Math.max(2500, (e.cp || 0) * 1000));
 }
 function ficheRecup() {
   return `<details class="prog-info" style="--c:#0F8A78"><summary>${L("Bien récupérer : le guide", "Recovering well: the guide")}</summary>

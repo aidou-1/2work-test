@@ -109,7 +109,7 @@ const DUR_ETIR = [10, 15, 25], dureeEtir = () => DUR_ETIR.includes(+localStorage
 
 function seanceEtir(ligne, dur = dureeEtir(), v = lireHist().filter(x => x.m === "calme").length % 2) {
   const [, tFr, tEn, mFr, mEn, c, mob, etir, , cs] = ligne, ok = l => l.filter(e => EXERCICES[e]);
-  const nMax = { 10: 6, 15: 8, 25: 10 }[dur], uni = id => !!(changements(id) || {}).double, R = 8;
+  const nMax = { 10: 6, 15: 8, 25: 10 }[dur], uni = id => !!(changements(id) || {}).double, R = 5;
   let souffle = { 10: 60, 15: 90, 25: 150 }[dur];
   // 2 étirements prioritaires toujours présents ; les suivants tournent d'une séance à l'autre quand tout ne tient pas
   const E = ok(etir), suite = E.slice(2), pas = v && E.length > nMax ? E.length - nMax : 0, choix = [...E.slice(0, 2), ...suite.slice(pas), ...suite.slice(0, pas)].slice(0, nMax);

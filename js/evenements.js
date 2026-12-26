@@ -120,7 +120,7 @@ $("homeBack").onclick = () => retour(() => ({ cat: vueCats, zones: () => ouvrirM
 
 function setRepos(r) {
   if (routine && routine.reglerRepos) { const v = Math.min(300, Math.max(0, r)); reposGarder(routine.reposId, v); ROUTINES[routineCle] = routine.reglerRepos(v); return ouvrirApercu(routineCle); }
-  repos = Math.min(mode === "salle" ? 300 : mode === "tabata" ? 120 : 180, Math.max(mode === "tabata" ? 0 : PLACE_MIN, r));
+  repos = Math.min(mode === "salle" ? 300 : mode === "tabata" ? 120 : 180, Math.max(0, r));
   if (mode === "tabata") stocker("reposTabata", repos);
   else if (routine && !routine.fixe) reposGarder((mode === "salle" ? "libre:" : "seance:") + routineCle, repos);
   if (routineCle) ouvrirApercu(routineCle);

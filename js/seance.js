@@ -21,22 +21,38 @@ function reposGarder(id, v) { try { const m = JSON.parse(localStorage.getItem("r
 const reposPropose = (m, cle) => m === "salle" ? REPOS_LIBRES[cle] || 90 : ROUTINES[cle] && ROUTINES[cle].blessure ? 30 : 20;
 const reposTxt = r => r < 60 ? r + " s" : Math.floor(r / 60) + " min" + (r % 60 ? " " + String(r % 60).padStart(2, "0") : "");
 const r5 = x => Math.max(0, Math.round(x / 5) * 5);
-/* Temps pour se placer entre deux exercices : le chrono de l'exercice ne part qu'une fois en position.
-   Automatique : 3 s au moins, plus si on change de position (du sol à debout : 8 s) ou s'il faut prendre un appui ou du matériel (+3 s).
+/* Temps pour se placer : seulement quand l'enchaînement le demande, 0 s sinon (même position, mouvement qui part tout de suite).
+   Du sol à debout ou l'inverse : 5 s, 8 s depuis la position couchée ; d'une position au sol à une autre : 3 s, 5 s s'il faut se retourner ;
+   position tenue à installer : 3 s ; mur, chaise ou matériel à prendre : +3 s ; repartir pour un parcours : 5 s.
    Réglable dans l'aperçu (« reposSeances », clé « place » ; 0 = automatique). Les séances à programme détaillé (sport, circuit, Tabata…) gardent les repos de leur plan ;
-   seuls leurs enchaînements sans aucune pause entre deux exercices différents reçoivent ce temps. Contrôlé par outils/verif.py. */
+   seuls leurs enchaînements sans pause passent par cette règle. Contrôlé par outils/verif.py. */
 const PLACE_MIN = 3, PLACE_PAS = [0, 3, 5, 8, 10, 15, 20, 30], enPlace = () => ["echauffement", "calme"].includes(mode);
-const appuiDe = id => MAT_EX[id] || Object.keys(ETIR_MAT).find(k => ETIR_MAT[k][1].includes(id)) || "";
-const placement = (a, b) => reposLu("place", 0) || (a.id === b.id ? PLACE_MIN : Math.min(10, PLACE_MIN + Math.min(5, Math.round(Math.abs(postureDe(a.id) - postureDe(b.id)))) + (appuiDe(b.id) && appuiDe(b.id) !== appuiDe(a.id) ? 3 : 0)));
+const texteEx = id => (EXERCICES[id] || {}).description || "";
+const appuiDe = id => MAT_EX[id] || Object.keys(ETIR_MAT).find(k => ETIR_MAT[k][1].includes(id)) || (/\bmur\b|\bwall\b/i.test(texteEx(id)) ? "mur" : /appui stable|stable support/i.test(texteEx(id)) ? "appui" : "");
+const parcoursEx = id => /\d ?m\b|\d (mètres|metres)/.test(texteEx(id));
+// position de départ (fin = 1 : d'arrivée) : debout 9, puis au sol, dans l'ordre où l'on passe de l'une à l'autre : côté 0, dos 1, assis 2, genoux et mains 3 à 3.2, ventre 4
+// consignes qui n'annoncent pas la position : dite ici
+const POS_EX = Object.fromEntries([["planche pompesserrees pike copenhagueLong muPompesDecl", 3.2], ["rollUp plBallon muTable muHipUni hipThrust dbPress ezBench ezSkull benchBarre", 1], ["inclineHalteres presseCuisses", 2], ["burpees bkLayup inchworm", 9]].flatMap(([l, p]) => l.split(" ").map(id => [id, p])));
+const positionEx = (id, fin) => { const p = postureDe(id); return POS_EX[id] ?? (p >= 6.5 || fin && /^(sfPopUp|popup)$/.test(id) ? 9 : p < 1 ? 1 : p < 2 ? 0 : p < 3 ? 4 : p < 4 ? 3 : p < 4.5 ? 2 : p < 6 ? 3.1 : 3.2); };
+// changer de côté : se retourner (couché sur le côté) 5 s, réinstaller une jambe ou une grande fente 3 s ; ailleurs, on change sans s'arrêter
+const placeCote = id => { if (!(changements(id) || {}).double && !PASSAGES[id]) return 0; const p = positionEx(id); return p === 0 ? 5 : id === "wgs" || p < 9 && p > 1 && posture(id) || appuiDe(id) && posture(id) ? PLACE_MIN : 0; };
+function placeAuto(a, b) {
+  if (a === b) return placeCote(b) || (posture(b) && !PASSAGES[b] ? PLACE_MIN : 0);
+  const p = positionEx(a, 1), q = positionEx(b), bas = Math.min(p, q) === 9 ? 9 : p === 9 ? q : p, m = appuiDe(b);
+  const t = p === q ? (posture(b) && b !== "relaxation" ? PLACE_MIN : 0) : p === 9 || q === 9 ? ([0, 1, 4].includes(bas) ? 8 : 5) : Math.abs(p - q) <= 1.2 ? PLACE_MIN : 5;
+  return Math.min(10, Math.max(t, parcoursEx(b) ? 5 : 0) + (m !== appuiDe(a) && (m || q < 9) && !(p === q && t) ? 3 : 0));
+}
+const placement = (a, b) => enPlace() && reposLu("place", 0) || placeAuto(a.id, b.id);
 // une vraie récupération prévue par le plan (accélérations de l'échauffement) reste entière
 const apresEx = (a, b) => !b ? 0 : a.r >= 20 ? a.r : placement(a, b);
-// durée d'une séance d'échauffement, de mobilité ou d'étirements, placements compris (en minutes)
-const minutesPlace = plan => Math.round(plan.reduce((s, q, i) => s + (DEUX_PASSAGES.includes(q.id) ? q.d * 2 + placement(q, q) : q.d) + apresEx(q, plan[i + 1]), 0) / 60);
+// placements d'une suite d'exercices (en secondes), changements de côté compris ; puis durée d'une séance d'échauffement, de mobilité ou d'étirements (en minutes)
+const secPlace = l => l.reduce((s, q, i) => s + placeCote(q.id) + (l[i + 1] ? q.r >= 20 ? q.r : reposLu("place", 0) || placeAuto(q.id, l[i + 1].id) : 0), 0);
+const minutesPlace = plan => Math.round((secPlace(plan) + plan.reduce((s, q) => s + q.d * (DEUX_PASSAGES.includes(q.id) ? 2 : 1), 0)) / 60);
 // volontairement sans pause : Tabata, allures qui se suivent en cardio, même exercice qui continue
 const CARDIO_ID = /^(c|rn|na|cy|es)_/, sansPause = (a, b) => routine.tbt || a.id === b.id && !b.autreCote || CARDIO_ID.test(a.id) && CARDIO_ID.test(b.id);
 const repos0 = (a, b) => { const r = a.r ?? repos; return r >= PLACE_MIN || sansPause(a, b) ? r : placement(a, b); };
-const tempsApres = i => enPlace() ? apresEx(liste[i], liste[i + 1]) : !["seance", "salle"].includes(mode) || !liste[i + 1] ? 0 : routine.fixe ? repos0(liste[i], liste[i + 1]) : Math.max(PLACE_MIN, liste[i].r ?? repos);
-const estPlacement = i => !routine.tbt && tempsApres(i) > 0 && tempsApres(i) < 10;
+const tempsApres = i => !liste[i + 1] ? 0 : enPlace() ? apresEx(liste[i], liste[i + 1]) : ["seance", "salle"].includes(mode) ? repos0(liste[i], liste[i + 1]) : 0;
+const estPlacement = i => !routine.tbt && tempsApres(i) > 0 && (enPlace() ? !(liste[i].r >= 20) : tempsApres(i) < 10 || !((liste[i].r ?? repos) >= PLACE_MIN));
 function chargerDuree(cle = routineCle) {
   const lire = (cle, min, max, def) => {
     try { const n = parseInt(localStorage.getItem(cle), 10); if (n >= min && n <= max) return n; } catch (e) {}
@@ -52,11 +68,11 @@ function chargerDuree(cle = routineCle) {
     cycles = lire("cyclesTabata", 1, 30, 3);
   } else if (mode === "salle") {
     dureeGlobale = lire("dureeSalle", 5, 120, 45);
-    repos = Math.max(PLACE_MIN, reposLu("libre:" + cle, lire("reposSalle", 0, 300, reposPropose("salle", cle))));
+    repos = reposLu("libre:" + cle, lire("reposSalle", 0, 300, reposPropose("salle", cle)));
     cycles = lire("seriesSalle", 1, 6, 3);
   } else if (mode === "seance") {
     dureeGlobale = lire("dureeSeance", 5, 120, 40);
-    repos = Math.max(PLACE_MIN, reposLu("seance:" + cle, lire("repos", 0, 180, reposPropose("seance", cle))));
+    repos = reposLu("seance:" + cle, lire("repos", 0, 180, reposPropose("seance", cle)));
   } else if (mode === "calme") {
     dureeGlobale = lire("dureeCalme", 5, 120, 30);
   } else if (mode === "souffle") {
@@ -959,7 +975,8 @@ function ouvrirApercu(cle) {
   // en salle, chaque exercice est joué en plusieurs séries (repos entre chaque)
   const choixAj = routine.plan ? ajustDe() : {};
   liste = (routine.plan ? planAjuste(routine.plan, choixAj).map(q => ({ ...EXERCICES[q.id], id: q.id, duree: q.d, r: q.r, bn: q.bn, t: q.t, tt: q.tt, ft: q.ft, lab: q.lab, presc: q.presc, serie: q.serie, series: q.series, g: q.g && (q._o ? { ...q.g, k: "" } : q.g) })) : ids.filter(id => !sansAuj.has(id)).flatMap(id => Array.from({ length: sa ? cycles : 1 }, (_, k) => ({ ...EXERCICES[id], id, duree: dureeGlobale, ...(sa && { serie: k + 1, series: cycles }) }))))
-    .flatMap(e => { const a = PASSAGES[e.id] && " · " + L(...PASSAGES[e.id]); return a ? [{ ...e, r: 0 }, { ...e, autreCote: 1, nom: e.nom + a, lab: e.lab && e.lab + a }] : [e]; });
+    .flatMap(e => { const a = PASSAGES[e.id] && " · " + L(...PASSAGES[e.id]); return a ? [{ ...e, r: 0 }, { ...e, autreCote: 1, nom: e.nom + a, lab: e.lab && e.lab + a }] : [e];  })
+    .map(e => { const cp = pl && !PASSAGES[e.id] ? placeCote(e.id) : 0; return cp ? { ...e, cp, duree: e.duree + cp } : e; });   // le temps de changer de côté s'ajoute, il ne se prend pas sur l'exercice
   $("dureeVal").textContent = dureeGlobale + (so ? " min" : " s");
   const rr = routine.reglerRepos, rProp = rr ? routine.reposProp : !routine.fixe && (sa || mode === "seance") ? reposPropose(mode, cle) : null;
   $("reposRow").classList.toggle("hidden", rr ? false : mode !== "seance" && !tb && !sa && !pl);
@@ -983,7 +1000,7 @@ function ouvrirApercu(cle) {
   ld.firstChild.textContent = T(sa ? "Durée de l’exercice" : tb ? "Temps d’exercice" : so ? "Durée de la séance" : mode === "calme" ? "Durée de chaque étirement" : "Durée par exercice");
   ld.querySelector("small").textContent = T(tb ? "Durée de chaque effort" : so ? "En minutes, les exercices s’adaptent" : "Appliquée à tous les exercices");
   lr.firstChild.textContent = pl ? L("Temps pour te placer", "Time to get into position") : tb ? T("Temps de repos") : (sa || routine.gym) && !routine.circuit ? L("Repos entre les séries", "Rest between sets") : T("Repos entre exercices");
-  lr.querySelector("small").textContent = pl ? L("Entre deux exercices, en plus du temps d’exercice. Auto : 3 à 10 s selon le changement de position", "Between two exercises, on top of exercise time. Auto: 3 to 10 s depending on the change of position") : tb ? T("Pause entre deux répétitions") : rProp != null ? L("Proposé pour cette séance : ", "Suggested for this session: ") + reposTxt(rProp) + (routine.gym && !routine.circuit ? L(" · accessoires ajustés en proportion", " · accessories scaled to match") : routine.plan ? L(" · récupération entre les tours ajustée en proportion", " · recovery between rounds scaled to match") : "") : T("Pause avant l’exercice suivant");
+  lr.querySelector("small").textContent = pl ? L("En plus du temps d’exercice. Auto : seulement quand tu changes de position ou de matériel, 3 à 10 s", "On top of exercise time. Auto: only when you change position or equipment, 3 to 10 s") : tb ? T("Pause entre deux répétitions") : rProp != null ? L("Proposé pour cette séance : ", "Suggested for this session: ") + reposTxt(rProp) + (routine.gym && !routine.circuit ? L(" · accessoires ajustés en proportion", " · accessories scaled to match") : routine.plan ? L(" · récupération entre les tours ajustée en proportion", " · recovery between rounds scaled to match") : "") : T("Pause avant l’exercice suivant");
     document.documentElement.style.setProperty("--accent", routine.couleur);
   const plan = so ? planSouf(routine, dureeGlobale) : [];
   const total = so ? plan.reduce((t, q) => t + q.sec, 0) : mode === "tabata"
