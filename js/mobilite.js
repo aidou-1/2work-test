@@ -33,11 +33,12 @@ function seanceMob(cle, min = dureeMob(), v = varSuivante(x => x.k === "mob" && 
   // deux côtés : 30 s chacun ; les autres se partagent le temps qui reste (30 à 60 s)
   const tous = [...sol, ...deb, ...fin], passe = id => DEUX_PASSAGES.includes(id) ? 2 : 1, U = tous.filter(uni), S = tous.filter(id => !uni(id)), t = Math.max(30, Math.min(60, r5((min * 60 - U.length * 60 - tous.reduce((n, id) => n + R * passe(id), 0)) / S.reduce((n, id) => n + passe(id), 0))));
   const items = l => l.map(id => [id, uni(id) ? 60 : t]);
-  return seanceBlocs({ type: "ech", mob: cle, cat: MOB_SP[cle] ? ROUTINES[cle].cat : "", couleur: c, rpe: "2–3", titre: nomMob(cle) + " · " + "ABC"[v], v, nv: 3, retour: () => vueMob(cle), relancer: w => lancerMob(cle, min, w),
+  const s = seanceBlocs({ type: "ech", mob: cle, cat: MOB_SP[cle] ? ROUTINES[cle].cat : "", couleur: c, rpe: "2–3", titre: nomMob(cle) + " · " + "ABC"[v], v, nv: 3, retour: () => vueMob(cle), relancer: w => lancerMob(cle, min, w),
     intro: `<b>${L("Ce que ça réveille", "What it wakes up")} : ${L(M[3], M[4])}</b><br>${L("Lentement, sans forcer : l’amplitude vient toute seule. Prends un tapis.", "Slowly, without forcing: range comes on its own. Grab a mat.")}${chipsMob(min)}${chipsVar(3, v)}`,
     blocs: [[L("Au sol", "On the floor"), L("On commence allongé ou à quatre pattes : le dos et les hanches se délient.", "Start lying down or on all fours: your back and hips loosen up."), items(sol), R],
       [L("Debout, des pieds à la tête", "Standing, from feet to head"), L("Chaque articulation, l’une après l’autre, un peu plus loin à chaque passage.", "Each joint in turn, a little further every time."), items(deb), R],
       [L("On met le corps en route", "Get the body going"), L("Plus dynamique, sans être essoufflé.", "More dynamic, without getting out of breath."), items(fin), R]] });
+  return { ...s, total: minutesPlace(s.plan) };
 }
 const chipsMob = min => `<div class="et-dur" role="group" aria-label="${L("Durée", "Length")}">${Object.keys(MOB_DUR).map(d => `<button class="toggle" data-mobd="${d}" aria-pressed="${+d === min}"><b>${d} min</b><small>${{ 5: L("au réveil", "on waking"), 10: L("complet", "complete"), 15: L("en profondeur", "in depth") }[d]}</small></button>`).join("")}</div>`;
 function lancerMob(cle, min, v) { ROUTINES.mob = seanceMob(cle, min, v); CONSEILLES.mob = [...new Set(MOB_AXE.flatMap(z => MOB_Z[z].join(" ").split(" ")))].filter(id => EXERCICES[id]); ouvrirRoutine("mob"); }

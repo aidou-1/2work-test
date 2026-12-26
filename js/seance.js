@@ -14,13 +14,29 @@ let mode = "echauffement", repos = 20, enRepos = false, reps = 8, recup = 60, cy
 
 /* Charge les durées mémorisées : réglages séparés pour les échauffements et les séances */
 /* Repos entre exercices / séries : proposé selon le type de séance, réglable dans l'aperçu, mémorisé séance par séance
-   (clé « reposSeances », incluse dans la sauvegarde). Pas de repos réglable là où il n'a pas de sens : échauffement, retour au calme, respiration. */
+   (clé « reposSeances », incluse dans la sauvegarde). Échauffement, mobilité et étirements : temps de placement ci-dessous. */
 const REPOS_LIBRES = { legDay: 120, backDay: 120, fullBody: 90, chestDay: 90, pushDay: 90, pullDay: 90, gluteDay: 90, shoulderDay: 75, armDay: 60, absDay: 45 };
 const reposLu = (id, def) => { try { const v = JSON.parse(localStorage.getItem("reposSeances") || "{}")[id]; if (Number.isFinite(v)) return v; } catch (e) {} return def; };
 function reposGarder(id, v) { try { const m = JSON.parse(localStorage.getItem("reposSeances") || "{}"); m[id] = v; localStorage.setItem("reposSeances", JSON.stringify(m)); } catch (e) {} }
 const reposPropose = (m, cle) => m === "salle" ? REPOS_LIBRES[cle] || 90 : ROUTINES[cle] && ROUTINES[cle].blessure ? 30 : 20;
 const reposTxt = r => r < 60 ? r + " s" : Math.floor(r / 60) + " min" + (r % 60 ? " " + String(r % 60).padStart(2, "0") : "");
 const r5 = x => Math.max(0, Math.round(x / 5) * 5);
+/* Temps pour se placer entre deux exercices : le chrono de l'exercice ne part qu'une fois en position.
+   Automatique : 3 s au moins, plus si on change de position (du sol à debout : 8 s) ou s'il faut prendre un appui ou du matériel (+3 s).
+   Réglable dans l'aperçu (« reposSeances », clé « place » ; 0 = automatique). Les séances à programme détaillé (sport, circuit, Tabata…) gardent les repos de leur plan ;
+   seuls leurs enchaînements sans aucune pause entre deux exercices différents reçoivent ce temps. Contrôlé par outils/verif.py. */
+const PLACE_MIN = 3, PLACE_PAS = [0, 3, 5, 8, 10, 15, 20, 30], enPlace = () => ["echauffement", "calme"].includes(mode);
+const appuiDe = id => MAT_EX[id] || Object.keys(ETIR_MAT).find(k => ETIR_MAT[k][1].includes(id)) || "";
+const placement = (a, b) => reposLu("place", 0) || (a.id === b.id ? PLACE_MIN : Math.min(10, PLACE_MIN + Math.min(5, Math.round(Math.abs(postureDe(a.id) - postureDe(b.id)))) + (appuiDe(b.id) && appuiDe(b.id) !== appuiDe(a.id) ? 3 : 0)));
+// une vraie récupération prévue par le plan (accélérations de l'échauffement) reste entière
+const apresEx = (a, b) => !b ? 0 : a.r >= 20 ? a.r : placement(a, b);
+// durée d'une séance d'échauffement, de mobilité ou d'étirements, placements compris (en minutes)
+const minutesPlace = plan => Math.round(plan.reduce((s, q, i) => s + (DEUX_PASSAGES.includes(q.id) ? q.d * 2 + placement(q, q) : q.d) + apresEx(q, plan[i + 1]), 0) / 60);
+// volontairement sans pause : Tabata, allures qui se suivent en cardio, même exercice qui continue
+const CARDIO_ID = /^(c|rn|na|cy|es)_/, sansPause = (a, b) => routine.tbt || a.id === b.id && !b.autreCote || CARDIO_ID.test(a.id) && CARDIO_ID.test(b.id);
+const repos0 = (a, b) => { const r = a.r ?? repos; return r >= PLACE_MIN || sansPause(a, b) ? r : placement(a, b); };
+const tempsApres = i => enPlace() ? apresEx(liste[i], liste[i + 1]) : !["seance", "salle"].includes(mode) || !liste[i + 1] ? 0 : routine.fixe ? repos0(liste[i], liste[i + 1]) : Math.max(PLACE_MIN, liste[i].r ?? repos);
+const estPlacement = i => !routine.tbt && tempsApres(i) > 0 && tempsApres(i) < 10;
 function chargerDuree(cle = routineCle) {
   const lire = (cle, min, max, def) => {
     try { const n = parseInt(localStorage.getItem(cle), 10); if (n >= min && n <= max) return n; } catch (e) {}
@@ -36,11 +52,11 @@ function chargerDuree(cle = routineCle) {
     cycles = lire("cyclesTabata", 1, 30, 3);
   } else if (mode === "salle") {
     dureeGlobale = lire("dureeSalle", 5, 120, 45);
-    repos = reposLu("libre:" + cle, lire("reposSalle", 0, 300, reposPropose("salle", cle)));
+    repos = Math.max(PLACE_MIN, reposLu("libre:" + cle, lire("reposSalle", 0, 300, reposPropose("salle", cle))));
     cycles = lire("seriesSalle", 1, 6, 3);
   } else if (mode === "seance") {
     dureeGlobale = lire("dureeSeance", 5, 120, 40);
-    repos = reposLu("seance:" + cle, lire("repos", 0, 180, reposPropose("seance", cle)));
+    repos = Math.max(PLACE_MIN, reposLu("seance:" + cle, lire("repos", 0, 180, reposPropose("seance", cle))));
   } else if (mode === "calme") {
     dureeGlobale = lire("dureeCalme", 5, 120, 30);
   } else if (mode === "souffle") {
@@ -422,9 +438,9 @@ function etapesRestantes() {   // [durée, "ex" | "rep", annonce au début, anno
     }
   } else if (liste.length && mode !== "souffle") {
     const ok = i => liste[i] && Number.isFinite(liste[i].duree) && liste[i].duree > 0;   // séries aux répétitions : la piste s'arrête là
-    const rp = i => ["seance", "salle"].includes(mode) ? (liste[i].r ?? repos) : 0, ex = i => annonce(liste[i], liste[i - 1]), re = i => texteRepos(liste[i + 1], liste[i], rp(i));
+    const rp = tempsApres, ex = i => annonce(liste[i], liste[i - 1]), re = i => estPlacement(i) ? ex(i + 1) : texteRepos(liste[i + 1], liste[i], rp(i));
     // consignes de l'exercice i, la première sautée si elle a déjà suivi l'annonce du repos (comme en direct)
-    const cs = i => planDe(liste[i], i > 0 && rp(i - 1) > 0 && !!consigneRepos(liste[i], rp(i - 1))), cr = i => guidageActif ? guideRepos(liste[i + 1], liste[i], rp(i), i) : {}, etape = i => [liste[i].duree, "ex", ex(i), tons(liste[i]), cs(i)];
+    const cs = i => planDe(liste[i], i > 0 && rp(i - 1) > 0 && !!consigneRepos(liste[i], rp(i - 1))), cr = i => guidageActif ? guideRepos(liste[i + 1], liste[i], rp(i), i) : {}, etape = i => [liste[i].duree, "ex", i > 0 && estPlacement(i - 1) ? "" : ex(i), tons(liste[i]), cs(i)];
     l.push(enRepos ? [reste, "rep", reste >= rp(index) - 1 ? re(index) : "", "", planReposV] : [reste, "ex", reste >= liste[index].duree - 1 ? ex(index) : "", tons(liste[index]), planConseils]);
     let i = enRepos ? index + 1 : index;
     if (enRepos) { if (!ok(i)) return l; l.push(etape(i)); }
@@ -775,7 +791,7 @@ function planNiveau(plan, niv) {
 // repos réglé par bloc (« _r » : { bloc: écart en secondes }) : repos entre exercices et entre tours du bloc, jamais négatif ; les enchaînements sans repos restent sans repos
 // + réglage général (« _re » : repos entre exercices, « _rt » : récupération entre tours et entre blocs), hors échauffement et retour au calme
 const finTour = (plan, i) => !!plan[i].ft || i === plan.length - 1 || cleBloc(plan[i + 1].bn) !== cleBloc(plan[i].bn);
-const planRepos = (plan, c) => !c._r && !c._re && !c._rt ? plan : plan.map((q, i) => { if (!(q.r > 0)) return q;
+const planRepos = (plan, c) => enPlace() || !c._r && !c._re && !c._rt ? plan : plan.map((q, i) => { if (!(q.r > 0)) return q;
   const d = ((c._r || {})[q._b] || 0) + (blocFixe(q) ? 0 : (finTour(plan, i) ? c._rt : c._re) || 0); return d ? { ...q, r: Math.max(5, q.r + d) } : q; });
 function planAjuste(plan, choix) { return planNiveau(planRemplace(planRepos(planVolume(blocsRepetes(plan).flatMap(g => g.l.map(q => ({ ...q, _b: g.c }))), choix), choix), choix._rem), nivPossible() ? choix._niv : 0); }
 function planVolume(plan, choix) {
@@ -926,7 +942,7 @@ function brancherAvis() {
 /* Repos d'une séance toute prête, réglables directement dans l'aperçu (en plus du réglage bloc par bloc dans Modifier) :
    repos entre exercices (± 5 s) et récupération entre les tours et les blocs (± 15 s) ; échauffement et retour au calme ne changent pas. */
 function majReposPlan(choix) {
-  const Z = $("reposPlan"), p = routine && routine.plan && !["tabata", "souffle"].includes(mode) ? planVolume(blocsRepetes(routine.plan).flatMap(g => g.l.map(q => ({ ...q, _b: g.c }))), choix) : [];
+  const Z = $("reposPlan"), p = routine && routine.plan && !enPlace() && !["tabata", "souffle"].includes(mode) ? planVolume(blocsRepetes(routine.plan).flatMap(g => g.l.map(q => ({ ...q, _b: g.c }))), choix) : [];
   const med = l => l.length ? l.sort((a, b) => a - b)[Math.floor(l.length / 2)] : 0, ex = med(p.filter((q, i) => q.r > 0 && !blocFixe(q) && !finTour(p, i)).map(q => q.r)), tr = med(p.filter((q, i) => q.r > 0 && !blocFixe(q) && finTour(p, i)).map(q => q.r));
   Z.classList.toggle("hidden", !ex && !tr); if (!ex && !tr) return Z.innerHTML = "";
   const ligne = (k, t, a, base, pas) => base ? `<div class="reglage"><label>${t}<small>${a} · ${L("proposé", "suggested")} : ${duTxt(base)}${choix[k] ? ` · ${choix[k] > 0 ? "+" : ""}${choix[k]} s` : ""}</small></label><div class="stepper"><button data-rpg="${k}" data-d="${-pas}" ${base + (choix[k] || 0) - pas < 5 ? "disabled" : ""} aria-label="${t} −${pas} s">−</button><output>${duTxt(Math.max(5, base + (choix[k] || 0)))}</output><button data-rpg="${k}" data-d="${pas}" ${(choix[k] || 0) >= 120 ? "disabled" : ""} aria-label="${t} +${pas} s">+</button></div></div>` : "";
@@ -939,15 +955,15 @@ let sansAuj = new Set();   // exercices retirés pour aujourd'hui (douleur) : ho
 function ouvrirApercu(cle) {
   if (routineCle !== cle) ajustOuvert = false, ajustDetail = "", sansAuj = new Set();
   routine = ROUTINES[cle]; routineCle = cle;
-  const tb = mode === "tabata", so = mode === "souffle", sa = mode === "salle";
+  const tb = mode === "tabata", so = mode === "souffle", sa = mode === "salle", pl = enPlace();
   // en salle, chaque exercice est joué en plusieurs séries (repos entre chaque)
   const choixAj = routine.plan ? ajustDe() : {};
   liste = (routine.plan ? planAjuste(routine.plan, choixAj).map(q => ({ ...EXERCICES[q.id], id: q.id, duree: q.d, r: q.r, bn: q.bn, t: q.t, tt: q.tt, ft: q.ft, lab: q.lab, presc: q.presc, serie: q.serie, series: q.series, g: q.g && (q._o ? { ...q.g, k: "" } : q.g) })) : ids.filter(id => !sansAuj.has(id)).flatMap(id => Array.from({ length: sa ? cycles : 1 }, (_, k) => ({ ...EXERCICES[id], id, duree: dureeGlobale, ...(sa && { serie: k + 1, series: cycles }) }))))
     .flatMap(e => { const a = PASSAGES[e.id] && " · " + L(...PASSAGES[e.id]); return a ? [{ ...e, r: 0 }, { ...e, autreCote: 1, nom: e.nom + a, lab: e.lab && e.lab + a }] : [e]; });
   $("dureeVal").textContent = dureeGlobale + (so ? " min" : " s");
   const rr = routine.reglerRepos, rProp = rr ? routine.reposProp : !routine.fixe && (sa || mode === "seance") ? reposPropose(mode, cle) : null;
-  $("reposRow").classList.toggle("hidden", rr ? false : mode !== "seance" && !tb && !sa);
-  $("reposVal").textContent = reposTxt(+(rr ? routine.repos : repos) || 0);
+  $("reposRow").classList.toggle("hidden", rr ? false : mode !== "seance" && !tb && !sa && !pl);
+  $("reposVal").textContent = pl ? reposTxt(reposLu("place", 0)).replace(/^0 s$/, "Auto") : reposTxt(+(rr ? routine.repos : repos) || 0);
   $("repsRow").classList.toggle("hidden", !tb);
   $("cyclesRow").classList.toggle("hidden", !tb && !sa);
   const lc = document.querySelector('label[for="cyclesVal"]');
@@ -966,19 +982,19 @@ function ouvrirApercu(cle) {
   const ld = document.querySelector('label[for="dureeVal"]'), lr = document.querySelector('label[for="reposVal"]');
   ld.firstChild.textContent = T(sa ? "Durée de l’exercice" : tb ? "Temps d’exercice" : so ? "Durée de la séance" : mode === "calme" ? "Durée de chaque étirement" : "Durée par exercice");
   ld.querySelector("small").textContent = T(tb ? "Durée de chaque effort" : so ? "En minutes, les exercices s’adaptent" : "Appliquée à tous les exercices");
-  lr.firstChild.textContent = tb ? T("Temps de repos") : (sa || routine.gym) && !routine.circuit ? L("Repos entre les séries", "Rest between sets") : T("Repos entre exercices");
-  lr.querySelector("small").textContent = tb ? T("Pause entre deux répétitions") : rProp != null ? L("Proposé pour cette séance : ", "Suggested for this session: ") + reposTxt(rProp) + (routine.gym && !routine.circuit ? L(" · accessoires ajustés en proportion", " · accessories scaled to match") : routine.plan ? L(" · récupération entre les tours ajustée en proportion", " · recovery between rounds scaled to match") : "") : T("Pause avant l’exercice suivant");
+  lr.firstChild.textContent = pl ? L("Temps pour te placer", "Time to get into position") : tb ? T("Temps de repos") : (sa || routine.gym) && !routine.circuit ? L("Repos entre les séries", "Rest between sets") : T("Repos entre exercices");
+  lr.querySelector("small").textContent = pl ? L("Entre deux exercices, en plus du temps d’exercice. Auto : 3 à 10 s selon le changement de position", "Between two exercises, on top of exercise time. Auto: 3 to 10 s depending on the change of position") : tb ? T("Pause entre deux répétitions") : rProp != null ? L("Proposé pour cette séance : ", "Suggested for this session: ") + reposTxt(rProp) + (routine.gym && !routine.circuit ? L(" · accessoires ajustés en proportion", " · accessories scaled to match") : routine.plan ? L(" · récupération entre les tours ajustée en proportion", " · recovery between rounds scaled to match") : "") : T("Pause avant l’exercice suivant");
     document.documentElement.style.setProperty("--accent", routine.couleur);
   const plan = so ? planSouf(routine, dureeGlobale) : [];
   const total = so ? plan.reduce((t, q) => t + q.sec, 0) : mode === "tabata"
     ? cycles * (reps * dureeGlobale + (reps - 1) * repos) + (cycles - 1) * recup
-    : liste.reduce((s, e) => s + e.duree, 0) + (routine.plan ? liste.reduce((s, e) => s + e.r, 0) : mode === "seance" || sa ? repos * Math.max(0, liste.length - 1) : 0);
+    : liste.reduce((s, e) => s + e.duree, 0) + liste.reduce((s, e, i) => s + (liste[i + 1] || !routine.plan || pl ? tempsApres(i) : e.r), 0);
   totalPrevu = total; dejaFait = 0; debutSeance = 0;
   $("pTitle").textContent = mode !== "echauffement" || routine.fav || routine.club || routine.mob ? routine.titre : T("Échauffement {t}", { t: LANGUE === "en" ? routine.titre : routine.titre.toLowerCase() });
   const nb = (n, un, plus, v) => T(n > 1 ? plus : un, { n, ...v });
   const min = String(Math.round(total / 60 * 10) / 10).replace(".", LANGUE === "en" ? "." : ",");
   $("pInfo").textContent = (tb ? nb(cycles, "{n} cycle", "{n} cycles") : so ? nb(routine.blocs.length, "{n} exercice", "{n} exercices") : sa ? T(cycles > 1 ? "{n} exercices × {s} séries" : "{n} exercices × {s} série", { n: ids.length, s: cycles }) : T("{n} exercices", { n: liste.length })) + " · " + T("environ {m} min", { m: min });
-  $("dureeVal").closest(".reglage").classList.toggle("hidden", !!routine.plan); if (routine.plan && !rr) $("reposRow").classList.add("hidden");
+  $("dureeVal").closest(".reglage").classList.toggle("hidden", !!routine.plan); if (routine.plan && !rr && !pl) $("reposRow").classList.add("hidden");
   if (routine.plan) $("pInfo").textContent = L("environ {m} min · effort visé {r}/10", "about {m} min · target effort {r}/10").replace("{m}", Math.round(total / 60)).replace("{r}", routine.rpe);
   const resumeAj = () => (routine.listeHtml.match(/^[\s\S]*?<\/li>/) || [""])[0] + blocsRepetes(planAjuste(routine.plan, choixAj)).map(g => blocHtml([g.k, g.l.slice(0, g.p).map(q => [q.id, (g.n > 1 ? g.n + " × " : "") + duTxt(q.d)]), ""])).join("");
   $("pList").innerHTML = routine.listeHtml ? (routine.plan && Object.keys(choixAj).length ? resumeAj() : routine.listeHtml) : routine.blocsProg ? `<li class="etude prog-carte-jour"><div><small><b>${L("Semaine", "Week")} ${routine.semaine + 1} · ${L(SEMAINES[routine.semaine][0], SEMAINES[routine.semaine][1])}</b></small><small>🎯 ${routine.objectif}</small><small>💡 ${routine.conseil}</small></div></li>`
@@ -1065,6 +1081,7 @@ function media(e) {
 /* Fondu du contenu de la séance à chaque nouvel exercice */
 function fondu() { const el = $("session"); el.classList.remove("frais"); void el.offsetWidth; el.classList.add("frais"); }
 
+let dejaAnnonce = -1;   // exercice dont le nom vient d'être dit pendant le temps de placement
 function afficher() {
   noterSeance(); fondu();
   const e = liste[index], kc = e.duree >= 10 && changements(e.id);
@@ -1078,7 +1095,9 @@ function afficher() {
   // les consignes déjà dites ne reviennent pas pendant l'exercice ; pas en écran éteint (la piste est déjà enregistrée)
   const vus = lireJSON("exVus", {}), premiere = !vus[e.id] && !e.autreCote && !(e.serie > 1) && !(e.t > 1) && e.duree >= 10 && !guideJoue() && voixActive && consignes(e.id).length === 3;
   if (premiere) { stocker("exVus", JSON.stringify({ ...vus, [e.id]: 1 })); planConseils = guidageActif ? planDe(e, true, 3 + Math.round(consignes(e.id).join(" ").length / 14)) : {}; bulleMs(L("Première fois : écoute l’explication, la séance continue.", "First time: listen to the explanation, the workout keeps going.")); }
-  parler(annonce(e, liste[index - 1]) + (premiere ? ". " + consignes(e.id).join(" ") : ""));
+  // nom déjà dit pendant le placement : on ne le répète pas
+  const dit = [dejaAnnonce === index ? "" : annonce(e, liste[index - 1]), premiere ? consignes(e.id).join(" ") : ""].filter(Boolean).join(". "); dejaAnnonce = -1;
+  if (dit) parler(dit);
   $("desc").innerHTML = etapesEx(e) + (consignes(e.id).length === 3 ? `<button class="lien explique" id="explique">🔊 ${L("Explique-moi", "Explain it to me")}</button>` : "");
   $("zones").textContent = e.muscles;
   if ($("explique")) $("explique").onclick = () => expliquer(e);
@@ -1131,7 +1150,7 @@ function suivant(auto) {
   if (!enRepos && liste[index] && (auto || reste <= liste[index].duree * .4)) liste[index].fait = 1;   // série faite (ou presque) : elle compte dans les séries par muscle, une série passée ne compte pas
   if (enRepos) { enRepos = false; index++; if (auto) sons.change(); return afficher(); }
   if (index >= liste.length - 1) return terminer();
-  if (auto && (mode === "seance" || mode === "salle") && (liste[index].r ?? repos) > 0) return afficherRepos();
+  if (auto && tempsApres(index) > 0) return afficherRepos();
   index++;
   if (auto) sons.change();
   afficher();
@@ -1295,7 +1314,7 @@ function precedentSouf() { if (souf.i > 0) souf.i--; afficherSouf(); }
 
 // pendant le repos : ce qui vient ensuite, en haut et sous l'image
 function texteApres(e) {
-  $("count").textContent = e.lab ? L("Repos · ensuite : ", "Rest · next: ") + e.lab : e.bn && e.bn !== liste[index].bn ? L("Repos · ensuite : ", "Rest · next: ") + e.bn
+  $("count").textContent = estPlacement(index) && (e.lab || e.bn) ? L("Ensuite : ", "Next: ") + (e.lab || e.bn) : e.lab ? L("Repos · ensuite : ", "Rest · next: ") + e.lab : e.bn && e.bn !== liste[index].bn ? L("Repos · ensuite : ", "Rest · next: ") + e.bn
     : e.series ? T("Repos · prochaine : série {a} sur {b}", { a: e.serie, b: e.series }) : T("Repos · prochain : exercice {a} sur {b}", { a: index + 2, b: liste.length });
   $("desc").textContent = T(e.series ? "Prochaine série : " : "Prochain exercice : ") + e.nom + ". " + e.description;
 }
@@ -1303,9 +1322,9 @@ function texteApres(e) {
 function afficherRepos() {
   fondu(); bandeauCote(""); typeEx(liste[index + 1]);
   enRepos = true;
-  const e = liste[index + 1], fin = liste[index].ft;
-  reste = liste[index].r ?? repos;
-  $("name").textContent = fin ? L("Récupération", "Recovery") : T("Repos"); texteApres(e);
+  const e = liste[index + 1], fin = liste[index].ft, place = estPlacement(index);
+  reste = tempsApres(index);
+  $("name").textContent = place ? L("Place-toi", "Get into position") : fin ? L("Récupération", "Recovery") : T("Repos"); texteApres(e);
   $("time").style.color = "var(--chrono-repos, var(--muted))";   // sur la pastille sombre, le gris du thème clair serait illisible
   $("time").textContent = reste;
   // série de renfo finie : « trop facile / trop dur » adapte la suite ; l'écran du repos se met à jour
@@ -1313,7 +1332,7 @@ function afficherRepos() {
     $("serieBloc").querySelectorAll("[data-ma]").forEach(b => b.onclick = () => { $("serieBloc").querySelectorAll("[data-ma]").forEach(x => { x.setAttribute("aria-pressed", x === b); x.disabled = true; });
       const t = muAdapter(+b.dataset.ma), n = liste[index + 1]; $("maRes").textContent = t; if (!+b.dataset.ma) return;
       // l'écran et la voix passent tout de suite au nouvel exercice
-      media(n); $("zones").textContent = n.muscles; texteApres(n); if (guidageActif) { const P = guideRepos(n, liste[index], liste[index].r ?? repos); planReposV = Object.fromEntries(Object.entries(P).filter(([r]) => +r < reste - 4)); } if (!voixEnregistree()) parler(t, 0, 1); majGuide(); }); }
+      media(n); $("zones").textContent = n.muscles; texteApres(n); if (guidageActif) { const P = guideRepos(n, liste[index], tempsApres(index)); planReposV = Object.fromEntries(Object.entries(P).filter(([r]) => +r < reste - 4)); } if (!voixEnregistree()) parler(t, 0, 1); majGuide(); }); }
   $("zones").textContent = e.muscles;
   media(e);
   [...$("bars").children].forEach((el, i) => {
@@ -1325,7 +1344,7 @@ function afficherRepos() {
   $("pause").textContent = T(enPause ? "Reprendre" : "Pause");
   bip(440, 350, 0.2, "sine"); vibrer(220); $("conseil").textContent = "";
   planReposV = guidageActif ? guideRepos(e, liste[index], reste) : {};
-  parler(texteRepos(e, liste[index], reste)); if (consigneRepos(e, reste)) conseilDejaDit = index + 1;
+  if (place) { parler(annonce(e, liste[index]), 150); dejaAnnonce = index + 1; } else parler(texteRepos(e, liste[index], reste)); if (consigneRepos(e, reste)) conseilDejaDit = index + 1;
   $("plusRepos").classList.remove("hidden");
 }
 $("plusRepos").onclick = () => { if (enRepos) { reste += 15; $("time").textContent = reste; majGuide(); } };

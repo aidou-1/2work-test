@@ -372,7 +372,7 @@ function seanceEch(cle, fmt, v, intense=false) {
       return [x, (u ? "2 × " + cote : DEUX_PASSAGES.includes(x) ? "2 × " + d : d) + " s" + (pc[k] ? " · " + pc[k] + " %" : "")]; });
     blocs.push([`${p + 1}. ${n}`, items, cle === "course" && p === 3 ? L("En ligne droite sur terrain plat, accélère sur 60 à 80 m au maximum, puis marche jusqu’à récupération complète.","On flat ground, build speed over at most 60–80 m, then walk until fully recovered.") : cle === "course" && p === 2 ? L("Éducatifs légers à 3–5/10, sans sauts imposés ni effort maximal. Marche si nécessaire.", "Light drills at 3–5/10, without mandatory jumps or maximal effort. Walk if needed.") : L(dFr, dEn)]);
   });
-  const total = Math.round(plan.reduce((s, q) => s + q.d * (DEUX_PASSAGES.includes(q.id) ? 2 : 1) + q.r, 0) / 60), lv = V ? " · " + "ABC"[v] : "", titre = L(fFr, fEn) + " · " + R.titre + lv;
+  const total = minutesPlace(plan), lv = V ? " · " + "ABC"[v] : "", titre = L(fFr, fEn) + " · " + R.titre + lv;
   const html = `<li class="etude prog-carte-jour" style="--accent:${R.couleur}"><div><small><b>${R.detail}</b></small><small>💡 ${L(E[4][0], E[4][1])}</small>${chipsVar(nv, v)}</div></li>`
     + blocs.map(([n, l, d]) => `<li class="bloc-titre"><div><b>${n}</b><small>${d}</small></div></li>` + l.map(([x, a]) => `<li class="bloc-ex">${vignette(x)}<div><b>${EXERCICES[x].nom}</b><small>${EXERCICES[x].muscles}</small></div><span class="duree">${a}</span></li>`).join("")).join("");
   return { cat: R.cat, fixe: true, ramp: 1, couleur: R.couleur, plan, exercices: plan.map(q => q.id), listeHtml: html, rpe: "3–6", total, titre, titreFr: fFr + " · " + (R.titreFr || R.titre) + lv, detail: R.detail,
