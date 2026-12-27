@@ -96,7 +96,7 @@ JS_PLACE = r"""() => {
     if (t > 0 && !(enRepos && reste === t)) { P.add(`${k} : la pause de ${t} s après ${liste[i].id} n’est pas jouée`); break; } } enRepos = false; oublierSeance(); };
   const tout = Object.keys(MAT_X);
   Object.keys(ROUTINES).filter(k => k !== "essai" && (ROUTINES[k].exercices || []).length).forEach(k => { try { ouvrirRoutine(k); voir(k); } catch (x) { P.add(k + " : erreur " + x.message); } });
-  for (const z of ["corps", ...MOB_CORPS.slice(1).map(m => m[0]), ...Object.keys(MOB_SP)]) for (const d of [5, 10, 15]) for (const v of [0, 1, 2]) voir(`mobilité ${z} ${d} min`, seanceMob(z, d, v));
+  for (const z of ["corps", ...MOB_CORPS.slice(1).map(m => m[0]), ...Object.keys(MOB_SP)]) for (const d of [5, 10, 15, 20, 30]) for (const v of [0, 1, 2]) voir(`mobilité ${z} ${d} min`, seanceMob(z, d, v));
   jouer("mobilité");
   for (const l of [...ETIRS, ...RECUPS]) for (const d of [10, 15, 25]) voir(`étirements ${l[0]} ${d} min`, seanceEtir(l, d, 0));
   jouer("étirements");

@@ -355,7 +355,7 @@ const PROGRAMMES = [
   ["cardioBoxe", "Exceller en cardio · boxe", "Excel at cardio · boxing", "4 semaines pour tenir tous tes rounds : vitesse, tolérance à l’effort, rounds de combat, puis affûtage. Support et niveau se règlent dans Boxe → Cardio boxe.", "4 weeks to last every round: speed, effort tolerance, fight rounds, then a taper. Set your equipment and level in Boxing → Boxing cardio.", "#BE123C", ["Tous niveaux", "All levels"], "15–45 min",
     ["Tenir le rythme jusqu’au dernier round", "Récupérer plus vite entre deux rafales", "Arriver frais le jour du combat ou du sparring"], ["Keep the pace until the last round", "Recover faster between two flurries", "Arrive fresh on fight or sparring day"],
     [["fract", "Séance dure 1", "Hard session 1", ["sprints", "tolerance", "rounds", "sprints-", "rounds"], null],
-     ["mobilite", "Mobilité du corps entier", "Full-body mobility", ["catcow", "wgs", "hip9090", "openbook", "thread", "cossack"], "complet"],
+     ["mobilite", "Mobilité du corps entier", "Full-body mobility", ["catcow", "wgs", "hip9090", "openbook", "thread", "cossack"], "corps"],
      ["fract", "Séance dure 2", "Hard session 2", ["groupes", "groupes", "tolerance", "rounds-"], null],
      ["recup", "Étirements et respiration", "Stretching and breathing", ["catcow", "cascade", "genouxPoitrine", "torsionAllongee", "figure4", "enfantStat"], null],
      ["fract", "Séance dure 3", "Hard session 3", ["pyramide", "tolerance", "rounds", "groupes-"], null],
@@ -366,7 +366,7 @@ const PROGRAMMES = [
     [["force", "Bas du corps", "Lower body", ["squat", "pont", "fente", "donkeyKick", "chaise"], "bas"],
      ["cardio", "Cardio doux", "Gentle cardio", ["jumpingJack", "kneeup", "heelkick", "lateral", "climbers"], "complet"],
      ["force", "Haut du corps & gainage", "Upper body & core", ["pompesMur", "pompes", "planche", "superman", "crunchInverse"], "haut"],
-     ["mobilite", "Mobilité du corps entier", "Full-body mobility", ["catcow", "wgs", "hip9090", "openbook", "thread", "cossack"], "complet"],
+     ["mobilite", "Mobilité du corps entier", "Full-body mobility", ["catcow", "wgs", "hip9090", "openbook", "thread", "cossack"], "corps"],
      ["force", "Corps entier", "Full body", ["squat", "pompes", "pont", "deadbug", "lateral", "planchelat"], "complet"],
      ["hiit", "Fractionné léger", "Light intervals", ["kneeup", "climbers", "skater", "squat", "heelkick"], "bas"],
      ["recup", "Étirements et respiration", "Stretching and breathing", ["catcow", "cascade", "genouxPoitrine", "torsionAllongee", "figure4", "enfantStat"], null]],
@@ -375,7 +375,7 @@ const PROGRAMMES = [
     ["Réveiller les articulations et la posture", "Reprendre de la force sans courbatures excessives", "Améliorer l’équilibre et le souffle"], ["Wake up joints and posture", "Regain strength without excessive soreness", "Improve balance and breathing"],
     [["force", "Jambes et équilibre", "Legs and balance", ["assisDebout", "pont", "calfraise", "equilibre", "lateral"], "bas"],
      ["cardio", "Marche dynamique", "Dynamic marching", ["kneeup", "heelkick", "armcircles", "twist", "lateral"], "complet"],
-     ["mobilite", "Dos et hanches", "Back and hips", ["catcow", "hip9090", "openbook", "thread", "wgs", "ankles"], "complet"],
+     ["mobilite", "Dos et hanches", "Back and hips", ["catcow", "hip9090", "openbook", "thread", "wgs", "ankles"], "mobDos"],
      ["gainage", "Posture et gainage", "Posture and core", ["pompesMur", "bird", "deadbug", "superman", "ours"], "haut"],
      ["force", "Corps entier doux", "Gentle full body", ["assisDebout", "pont", "donkeyKick", "bird", "calfraise"], "bas"],
      ["cardio", "Cardio et équilibre", "Cardio and balance", ["kneeup", "lateral", "equilibre", "heelkick", "calfraise"], "bas"],
@@ -396,7 +396,7 @@ const PROGRAMMES = [
     [["hiit", "Fractionné corps entier", "Full-body intervals", ["burpees", "climbers", "squatsaute", "kneeup", "planchetouch"], "complet"],
      ["force", "Haut du corps", "Upper body", ["pompes", "pike", "tspin", "pompesserrees", "superman"], "haut"],
      ["cardio", "Cardio continu", "Steady cardio", ["jumpingJack", "skater", "heelkick", "fentesalt", "popup", "sautContre"], "bas"],
-     ["mobilite", "Mobilité active", "Active mobility", ["wgs", "scorpion", "catcow", "openbook", "hip9090", "inchworm"], "complet"],
+     ["mobilite", "Mobilité active", "Active mobility", ["wgs", "scorpion", "catcow", "openbook", "hip9090", "inchworm"], "corps"],
      ["hiit", "Fractionné bas du corps", "Lower-body intervals", ["squatsaute", "fentesalt", "sautContre", "skater", "chaise"], "bas"],
      ["gainage", "Sangle abdominale", "Abs and core", ["hollow", "russian", "planchelat", "crunchInverse", "ours", "planche"], "complet"],
      ["recup", "Récupération et souplesse", "Recovery and flexibility", ["chien", "fenteBasse", "papillon", "torsionAllongee", "enfantStat"], null]],
@@ -413,8 +413,9 @@ function progJour(P, i, choix, court) {   // construit la séance du jour i (0-2
       listeHtml: `<li class="etude prog-carte-jour"><div><small><b>${L("Semaine", "Week")} ${w + 1} · ${L(...(PHASES_FRACT[P[12] || "boxe"] || PHASES_FRACT.defaut)[w])}</b></small><small>💡 ${L(...cs)}</small></div></li>` + S.listeHtml };
   }
   if (type === "mobilite" || type === "recup") {
-    if (type === "mobilite") blocs.push({ n: L("Réveil articulaire", "Joint warm-up"), t: 1, ex: ok(ECH.mob).map(e => [e, 30]), r: 5 });
-    blocs.push({ n: L(type === "recup" ? "Séance de récupération" : "Circuit de mobilité", type === "recup" ? "Recovery session" : "Mobility circuit"), t: ww < 3 ? 2 : 1, ex: ok(ex).map(e => [e, type === "recup" ? 50 : 40 + Math.min(ww, 2) * 5]), r: 10, rt: 30 });
+    // mobilité : une vraie séance par zones (js/mobilite.js), version A, B puis C d'une semaine à l'autre
+    if (type === "mobilite") planMob(zonesMob(rac || P[12]), court ? 10 : [15, 15, 20, 15][ww], w % 3).forEach(([z, l]) => blocs.push({ n: L(...titreMob(z)), t: 1, ex: l.map(q => [q.id, q.d]), r: 0 }));
+    else blocs.push({ n: L("Séance de récupération", "Recovery session"), t: ww < 3 ? 2 : 1, ex: ok(ex).map(e => [e, 50]), r: 10, rt: 30 });
   } else {
     const intense = type === "hiit", d = eff + [0, 5, 10, 0][ww] - (intense ? 5 : 0), r0 = Math.max(10, rep - [0, 0, 5, -5][ww] + (intense ? 5 : 0)), r = choix ?? reposLu("prog:" + id + ":" + i, r0);
     regl = { repos: r, reposProp: r0, reposId: "prog:" + id + ":" + i, reglerRepos: v => progJour(P, i, v, court) };
@@ -423,7 +424,7 @@ function progJour(P, i, choix, court) {   // construit la séance du jour i (0-2
     if (rac) blocs.push({ n: L("Retour au calme", "Cool-down"), t: 1, ex: ok(RAC[rac]).map(e => [e, 30]), r: 5 });
   }
   const plan = [];
-  blocs.forEach((b, j) => { for (let t = 1; t <= b.t; t++) b.ex.forEach(([e, d], k) => plan.push({ id: e, d, r: k < b.ex.length - 1 ? b.r : t < b.t ? b.rt : j < blocs.length - 1 ? 15 : 0, b: j, bn: b.n, t, tt: b.t, ft: k === b.ex.length - 1 && t < b.t })); });
+  blocs.forEach((b, j) => { for (let t = 1; t <= b.t; t++) b.ex.forEach(([e, d], k) => plan.push({ id: e, d, r: k < b.ex.length - 1 ? b.r : t < b.t ? b.rt : j < blocs.length - 1 && type !== "mobilite" ? 15 : 0, b: j, bn: b.n, t, tt: b.t, ft: k === b.ex.length - 1 && t < b.t })); });
   plan[plan.length - 1].r = 0;
   const [c, nFr, nEn, oFr, oEn, rpe] = PTYPES[ty], cs = CONSEILS[ty][i % CONSEILS[ty].length];
   return { type: "seance", prog: id, progI: i, fixe: true, couleur: c, plan, blocsProg: blocs, exercices: plan.map(p => p.id),
