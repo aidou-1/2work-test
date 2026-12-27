@@ -185,7 +185,7 @@ function changements(id) {   // { t: [[fraction, fr, en]…], seg: [[fr…], [en
   if (id in CACHE_CH) return CACHE_CH[id];
   const e = EXERCICES[id]; let r = null;
   if (e) {
-    const sp = CH_SPEC[id], m = /change de (jambe|pied|bras|main|côté)/i.exec(e.description), k = typeof sp === "string" ? sp : m ? { "côté": "cote" }[m[1].toLowerCase()] || m[1].toLowerCase() : unilat(id) ? "cote" : null;
+    const sp = CH_SPEC[id], m = /change de (jambe|pied|bras|main|côté)(?! en marchant)/i.exec(e.description), k = typeof sp === "string" ? sp : m ? { "côté": "cote" }[m[1].toLowerCase()] || m[1].toLowerCase() : unilat(id) ? "cote" : null;
     if (sp && typeof sp === "object") r = { ...sp, double: true };
     else if (k) { const c = CH_TXT[k]; r = { t: [[.5, c[0], c[1]]], seg: [[c[2], c[3]], [c[4], c[5]]], double: k !== "sens" }; }
   }
