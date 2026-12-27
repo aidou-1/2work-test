@@ -212,6 +212,15 @@ function celebrer() {   // renvoie false si la séance est écourtée (moins de 
   $("fRessenti").innerHTML = blocRessenti() + blocProchaine() + blocAvis(); brancherRessenti(); brancherEffort(); brancherProchaine(); brancherAvis();
   $("fCharges").innerHTML = formCharges(); brancherCharges();
   $("fPartage").innerHTML = blocPartage(); brancherPartage();
+  // Invitation à donner son avis : une fois après la 3e séance, puis un seul rappel 7 séances plus tard (10e au plus tôt), jamais après un avis envoyé.
+  // « avisInvite » : 0 = jamais montrée, n = montrée à la n-ième séance, -1 = rappel déjà fait.
+  const inv = +lire("avisInvite") || 0;
+  if (!(+lire("avisDonnes")) && (inv === 0 ? h.length >= 3 : inv > 0 && h.length >= Math.max(10, inv + 7))) {
+    stocker("avisInvite", inv ? -1 : h.length);
+    $("fPartage").insertAdjacentHTML("afterbegin", `<div class="carnet fin-install" id="finAvis"><b>💬 ${L("Ton avis compte", "Your feedback matters")}</b><small>${L("Une minute pour dire ce qui te plaît et ce qui coince : chaque avis est lu et décide des prochaines améliorations.", "One minute to say what you like and what bothers you: every review is read and decides the next improvements.")}</small><div class="tour-btns"><button class="toggle" id="finAvisOk">${L("Donner mon avis (1 min)", "Give feedback (1 min)")}</button><button class="lien-discret" id="finAvisPlus">${L("Plus tard", "Later")}</button></div></div>`);
+    $("finAvisOk").onclick = () => { $("finAvis").remove(); ouvrirAvis(); };
+    $("finAvisPlus").onclick = () => $("finAvis").remove();
+  }
   if ((h.length <= 3 || (h.length % 10 === 0 && h.length < 3000)) && typeof installee === "function" && !installee() && /^https?:/.test(location.protocol)) {   // premières séances (puis toutes les 10) : le bon moment pour proposer l'installation
     $("fPartage").insertAdjacentHTML("afterbegin", `<div class="carnet fin-install"><b>📲 ${L("Garde 2 WORK sur ton écran d’accueil", "Keep 2 WORK on your home screen")}</b><small>${L("Une icône comme une vraie appli : plein écran, hors ligne, et ton suivi protégé de l’effacement automatique du navigateur.", "An icon like a real app: full screen, offline, and your progress protected from the browser’s automatic deletion.")}</small><button class="toggle" id="finInstall">${L("Installer", "Install")}</button></div>`);
     $("finInstall").onclick = () => invitInstall && !iOS() ? installer() : ecran("bienvenue", () => guideInstall(() => ecran("end"))); }   // retour à l’écran de fin : ressenti, charges et retour au club restent accessibles
