@@ -112,7 +112,7 @@ async function syncAccordSauvegarde() { if (!SV || !CL.u) return; const a = awai
   // anciens comptes sans le champ : l'accord déjà donné par la case sur ce téléphone est inscrit, avant que la règle exige ce champ
   if (a === undefined && svActive()) await SV.changerAccordSauvegarde(true).catch(() => {}); }
 
-const apresSeance = () => sauvegardeAuto(true);
+const apresSeance = () => { sauvegardeAuto(true); clsSyncTout().catch(() => {}); };
 async function renduSauvegarde() {
   const Z = $("svCarte"); if (!Z) return;
   const ko = t => { Z.querySelector(".cl-erreur").textContent = t; };
@@ -256,13 +256,13 @@ async function renduRejoindre(C) {
 /* --- Un club : onglets Séances · Chat · Membres · Réglages --- */
 function renduClub(C) {
   { const cb = club(); if (cb && ["coach", "cocoach"].includes(cb.role) && lire("purge_" + cb.id) !== jourCle()) { stocker("purge_" + cb.id, jourCle()); SV.purgerAnciens(cb.id, cb.role === "coach").catch(() => {}); } }   // durées de conservation
-  const cb = club(), O = [["seances", "Séances", "Workouts"], ["chat", "Chat", "Chat"], ["membres", "Membres", "Members"], ...(staff() ? [["suivi", "Suivi", "Tracking"]] : []), ["reglages", "Club", "Club"]];
-  if (CL.onglet === "suivi" && !staff()) CL.onglet = "seances";
+  const cb = club(), O = [["seances", "Séances", "Workouts"], ["chat", "Chat", "Chat"], ...(cb.clst || cb.role === "coach" ? [["classement", "Classement", "Leaderboard"]] : []), ["membres", "Membres", "Members"], ...(staff() ? [["suivi", "Suivi", "Tracking"]] : []), ["reglages", "Club", "Club"]];
+  if (!O.some(o => o[0] === CL.onglet)) CL.onglet = "seances";
   C.innerHTML = `<div class="chips cl-onglets">${O.map(([k, f, e]) => `<button class="toggle" data-ong="${k}" aria-pressed="${CL.onglet === k}">${L(f, e)}${k === "chat" && nonLu(cb.id) ? ' <i class="cl-point"></i>' : ""}<span class="cl-badge hidden" id="badge_${k}"></span></button>`).join("")}</div><div id="clOng"></div>`;
   C.querySelectorAll("[data-ong]").forEach(b => b.onclick = () => { CL.onglet = b.dataset.ong; rendu(); scrollTo(0, 0); });
   if (staff()) { const n = [0, 0], maj = () => { const B = $("badge_membres"); if (B) { B.textContent = n[0] + n[1]; B.classList.toggle("hidden", !(n[0] + n[1])); } };
     desab.push(SV.ecouterDemandes(cb.id, l => { n[0] = l.length; maj(); }), SV.ecouterMembres(cb.id, l => { n[1] = l.reduce((a, m) => a + (m.secDem || []).filter(id => sectionsDe(cb).some(x => x.id === id)).length, 0); maj(); })); }
-  ({ seances: ongSeances, chat: ongChat, membres: ongMembres, suivi: ongSuivi, reglages: ongReglages })[CL.onglet]($("clOng"), cb);
+  ({ seances: ongSeances, chat: ongChat, classement: ongClassement, membres: ongMembres, suivi: ongSuivi, reglages: ongReglages })[CL.onglet]($("clOng"), cb);
 }
 
 /* Séances : le staff publie (catalogue, séances enregistrées, programme), chacun lance et coche ; le staff voit qui a fait quoi */
@@ -575,6 +575,7 @@ async function synchroSemaineClubs(force = 1) {
   }
   stocker("clubSemaine", JSON.stringify({ lundi: L0, maj: Date.now(), clubs, propose, ignore: Q.ignore || {} }));
   if (typeof carteSuivi === "function") carteSuivi();
+  await clsSyncTout();
 }
 // planning du club repris dans les réglages du sport (une seule source pour Ma semaine et l'écran du sport) ; le sport apparaît dans Ma semaine
 function appliquerPlanningClub(c, sp, x) {

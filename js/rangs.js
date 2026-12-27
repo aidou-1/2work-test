@@ -47,14 +47,17 @@ const missionsDe = (k, s, D) => Array.from({ length: 6 }, (_, i) => { const n = 
 // image 3D du jeu (js/images-moi.js) si elle existe déjà : sinon le dessin reste
 const imJeu = (cat, id) => typeof imageMoi === "function" && imageMoi(cat, id);
 
+// points de rang d'un lot de séances ; ok : nombre de défis réussis par semaine (aussi utilisé par js/classement.js, pour une seule semaine)
+function prGagnes(s, ok) { const jour = {}; s.forEach(x => jour[x.j] = (jour[x.j] || 0) + Math.min(PR_SEANCE, xpSeance({ ...x, bx: 0 })));
+  return Object.values(jour).reduce((t, v) => t + Math.min(PR_JOUR, v), 0) + ok.reduce((t, n) => t + n * PR_DEFI, 0) + semainesActives(s).filter(n => n >= 3).length * PR_REGULIER; }
+
 /* --- Calcul d'une saison et de toute la carrière (mis en cache : la boutique le demande pour chaque article) --- */
 function calcSaison(k, h, base, tr) {
   const I = infoSaison(k), auj = jourCle(), s = h.filter(x => x.j >= I.deb && x.j <= I.fin);
   const lundis = Array.from({ length: JOURS_SAISON / 7 }, (_, i) => decaler(I.deb, i * 7)).filter(l => l <= auj), D = lundis.map(l => defisSemaine(l, h)), ok = D.map(d => d.filter(x => x.ok).length);
-  const badges = Object.values(tr).filter(d => d >= I.deb && d <= I.fin).length, M = missionsDe(k, s, D), jour = {};
-  s.forEach(x => jour[x.j] = (jour[x.j] || 0) + Math.min(PR_SEANCE, xpSeance({ ...x, bx: 0 })));
+  const badges = Object.values(tr).filter(d => d >= I.deb && d <= I.fin).length, M = missionsDe(k, s, D);
   const B = combats(I, s, D), xp = s.reduce((t, x) => t + xpSeance(x), 0) + ok.reduce((t, n) => t + n * 50 + (n === 3 ? 50 : 0), 0) + badges * 40 + M.filter(m => m.ok).length * 150 + xpCombats(B);
-  const gain = Object.values(jour).reduce((t, v) => t + Math.min(PR_JOUR, v), 0) + ok.reduce((t, n) => t + n * PR_DEFI, 0) + semainesActives(s).filter(n => n >= 3).length * PR_REGULIER;
+  const gain = prGagnes(s, ok);
   return { k, I, s, xp, etape: Math.floor(xp / ETAPE_XP), base, gain, pr: base + gain, idx: rangDe(base + gain), M, badges, B };
 }
 let RGC = { cle: "", v: null };
