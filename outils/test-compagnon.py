@@ -54,6 +54,18 @@ with sync_playwright() as p:
         pg.evaluate("ouvrirArene('accueil')"); assert pg.locator('.ar-cp').count() == 1; vue('ile')
         for j, n in [(0, 'petit'), (30, 'adulte')]: pg.evaluate(f"stocker('compagnon', JSON.stringify({{ id: '{id}', de: decaler(jourCle(), 1), j: {{ '{id}': {j} }} }})); ouvrirArene('compagnon')"); vue(n)
         pg.evaluate("(() => { const e = ennemi; window.formeDe0 = 1; ouvrirFeuilleInfo('x', MONDES.map(M => bossSvg(M, 2)).join('')); })()"); assert pg.locator('#feuille .bs-img').count() == 6
+        # onglet Moi : à côté du personnage, déplaçable, masquable, au repos, et sur l'image à partager ; le tout sans toucher au reste du décor
+        pg.evaluate("fermerFeuille && fermerFeuille()") if pg.evaluate("typeof fermerFeuille === 'function'") else None
+        pg.evaluate("stocker('boutique', JSON.stringify({ a: ['o5'], obj: ['o5'], p3: { o5: [3, 4] }, pos: {} })); moiVue = 'compagnon'; ouvrirMoi()"); vue('moi', True); cp = pg.locator('.scene-devant [data-obj=cp]')
+        assert cp.count() == 1 and pg.evaluate("sceneSvg().includes('data-obj=\"cp\"')") and pg.locator('.cp-rayon .article').count() == 6 and pg.locator('.cp-rayon .mis').count() == 1
+        assert pg.evaluate("[...document.querySelectorAll('.moi-onglets button')].every(b => b.scrollWidth <= b.clientWidth)")
+        assert pg.evaluate("[...document.querySelectorAll('.cp-boutons button')].every(b => b.scrollWidth <= b.clientWidth) && [...document.querySelectorAll('.cp-rayon img.ombre')].every(i => getComputedStyle(i).filter.startsWith('brightness(0)'))")
+        pg.evaluate("scrollTo(0, 0)"); b = pg.locator('.scene-devant [data-obj=cp] image').bounding_box(); x, y = b['x'] + b['width'] / 2, b['y'] + b['height'] / 2; pg.mouse.move(x, y); pg.mouse.down(); pg.mouse.move(x + 60, y - 20, steps=4); pg.mouse.up()
+        P = pg.evaluate("lireBoutique()"); assert P['pos']['cp'][0] > 30 and P['p3'] == {'o5': [3, 4]}, P
+        pg.click('[data-raz]'); P = pg.evaluate("lireBoutique()"); assert 'cp' not in P['pos'] and P['p3'] == {'o5': [3, 4]}, P
+        pg.click('[data-cpvoir]'); assert cp.count() == 0 and pg.evaluate("lireCp().id") == id; pg.click('[data-cpvoir]'); assert cp.count() == 1
+        pg.click('.cp-boutons [data-cpm="0"]'); assert cp.count() == 0 and pg.evaluate("lireCp().id") == '' and pg.evaluate(f"joursCp('{id}')") == 30
+        pg.click(f'[data-cpm={id}]'); assert cp.count() == 1 and not pg.evaluate("/undefined|NaN/.test($('moiCorps').textContent)")
         assert not err, err; print(lang, theme, 'ok'); pg.close()
     nav.close()
 print('Compagnon et bestiaire : tout est bon')

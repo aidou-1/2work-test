@@ -89,6 +89,18 @@ function vueBestiaire() {
 const tuilesBetes = tuile => { const C = lireCp(), A = adoptables(), Ev = evenementsPrets(), vus = MONDES.flatMap(M => FORMES.map(f => ficheBete(M[0], f).vu)).filter(Boolean).length + Ev.filter(e => ficheEvenement(e).ok).length, s = C.id ? stadeCp(joursCp(C.id, C)) : 0, M = infoSaison().M[0];
   return tuile("compagnon", imCp(C.id || A[0] || M, C.id ? s : 1), L("Compagnon", "Companion"), C.id ? L(STADES[s][1], STADES[s][2]) : A.length ? L("à adopter", "to adopt") : L("bats un gardien", "beat a guardian")) + tuile("bestiaire", imJeu("creatures", "boss-" + M), L("Bestiaire", "Bestiary"), vus + "/" + (MONDES.length * 3 + Ev.length)); };
 function compagnonCarte() { const { id } = lireCp(), s = stadeCp(joursCp(id)), im = id && imCp(id, s), t = im ? [38, 46, 54][s] : 0; return im ? `<image class="ar-cp" href="${im}" x="20" y="${34 - t}" width="${t}" height="${t}" preserveAspectRatio="xMidYMax meet"/>` : ""; }
+/* --- Onglet Moi : le compagnon choisi se tient devant le personnage (et sur l'image à partager) ; « boutique.sansCp » le masque, « boutique.pos.cp » garde sa place --- */
+function compagnonMoi(B) {
+  const { id } = lireCp(), s = stadeCp(joursCp(id)), im = id && !B.sansCp && imCp(id, s), t = [84, 100, 116][s];
+  return im ? `<g data-obj="cp" transform="translate(${posObj(B, "cp").join(" ")})"><ellipse cx="${10 + t / 2}" cy="288" rx="${t * .36}" ry="6" fill="#000" opacity=".25"/><image href="${im}" x="10" y="${290 - t}" width="${t}" height="${t}" preserveAspectRatio="xMidYMax meet"/></g>` : "";
+}
+function rayonCompagnon(B) {
+  const C = lireCp(), A = adoptables();
+  return `<div class="articles cp-rayon">${MONDES.map(M => { const k = M[0], actif = C.id === k, ok = actif || A.includes(k), s = stadeCp(joursCp(k, C));
+      return `<button class="article${actif ? " mis" : ""}" data-cpm="${k}" style="--rc:${M[5]}"${ok ? ` aria-pressed="${actif}"` : " disabled"}><span class="vt">${dessinCp(M, ok ? s : 1, !ok)}</span><b>${ok ? nomForme(k, 0) : "???"}</b><small>${actif ? "✓ " + L("Avec toi", "With you") : ok ? L("Appuie pour le choisir", "Tap to pick it") : L("Bats-le sur son île", "Beat it on its isle")}</small>${ok ? `<em>${L(STADES[s][1], STADES[s][2])} · +${STADES[s][3]}${L(" %", "%")}</em>` : ""}</button>`; }).join("")}</div>
+    ${C.id ? `<div class="cp-boutons"><button class="toggle" data-cpvoir="1" aria-pressed="${!B.sansCp}">${L("Visible ici", "Shown here")}</button><button class="toggle contour" data-cpm="0">${L("Le laisser au repos", "Let it rest")}</button></div>` : ""}
+    <p class="sh-aide">${L("C’est le même compagnon que dans Saison : il grandit avec tes jours de sport. Le masquer ici ne change pas son bonus ; au repos, il n’en donne plus et garde ses jours.", "It is the same companion as in Season: it grows with your active days. Hiding it here does not change its bonus; at rest it gives none and keeps its days.")} <button class="lien" data-arene="compagnon">${L("Voir son évolution", "See how it grows")}</button></p>`;
+}
 function brancherBetes(Z) {
   const revoir = () => { const y = scrollY; ouvrirArene(arVue); scrollTo(0, y); }, sur = (id, f) => { if ($(id)) $(id).onclick = f; };
   Z.querySelectorAll("[data-cp]").forEach(b => b.onclick = () => { cpVu = b.dataset.cp; SON_RG.tap(); revoir(); });
