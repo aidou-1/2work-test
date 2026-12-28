@@ -86,7 +86,7 @@ const IMG_CACHE = {}, P3D = {}, P3P = {}, P3B = {};   // P3B : fichier de chaque
 // une image qui n'a pas pu se charger (hors ligne) est redemandée la fois suivante
 const chargeImg = src => IMG_CACHE[src] || (IMG_CACHE[src] = new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = e => { delete IMG_CACHE[src]; ko(e); }; i.src = src; }));
 // couleur des yeux (nouveau réglage ; marron = celle des images)
-const YEUX = ["#6B3F1D", "#9A6B2F", "#3E8E5A", "#3B82C4", "#7C8A99"];
+const YEUX = ["#6B3F1D", "#9A6B2F", "#3E8E5A", "#3B82C4", "#7C8A99", "#8B5CF6", "#14B8A6", "#F5A70A"];
 // coiffure 3D d'après les réglages du dessin (longueur et coupe) ; chaque personnage a sa coiffure de référence, déjà dans son image
 // crête, chignon et afro existent en trois longueurs (la longueur moyenne du chignon et de l'afro, et la crête courte, sont les images d'origine)
 // longueur de cheveux : choisie, sinon mi-longs pour la fille (sa coiffure de base) et courts pour le garçon
@@ -124,11 +124,12 @@ const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 // ombres : la couleur cible assombrie ; reflets : elle s'éclaircit vers le blanc (sans virer au vert ni saturer)
 // une couleur claire (blond, gris) garde dans ses ombres un peu du brun d'origine : sinon elle vire à l'olive
 const BRUN = [90, 58, 34];
-const teinte = (D, i, c, t) => { const cl = c[0] + c[1] > 260; for (let k = 0; k < 3; k++) D[i + k] = t <= 1 ? (cl ? (c[k] * t + BRUN[k] * (1 - t)) * t : c[k] * t) : c[k] + (255 - c[k]) * Math.min(1, (t - 1) / 2.2); };
+const couleurIm = (h, nat) => { const c = hexRgb(h); c.brun = nat && c[0] + c[1] > 260; return c; };   // nat : couleur naturelle (les cheveux colorés gardent des ombres pures)
+const teinte = (D, i, c, t) => { const cl = c.brun; for (let k = 0; k < 3; k++) D[i + k] = t <= 1 ? (cl ? (c[k] * t + BRUN[k] * (1 - t)) * t : c[k] * t) : c[k] + (255 - c[k]) * Math.min(1, (t - 1) / 2.2); };
 function retouche(src, fl, o, peau) {
   const c = document.createElement("canvas"); c.width = src.width; c.height = src.height; const x = c.getContext("2d", { willReadFrequently: true });
   x.drawImage(fl, 0, 0); const F = x.getImageData(0, 0, c.width, c.height).data; x.clearRect(0, 0, c.width, c.height); x.drawImage(src, 0, 0);
-  const I = x.getImageData(0, 0, c.width, c.height), D = I.data, A = peau && o.A, ch = o.ch && hexRgb(o.ch), ye = o.ye && hexRgb(o.ye);
+  const I = x.getImageData(0, 0, c.width, c.height), D = I.data, A = peau && o.A, ch = o.ch && couleurIm(o.ch, CHEVEUX.indexOf(o.ch) < 6), ye = o.ye && couleurIm(o.ye, YEUX.indexOf(o.ye) < 5);
   for (let i = 0; i < D.length; i += 4) {
     if (!D[i + 3] || !F[i + 3]) continue;
     const r = D[i], g = D[i + 1], b = D[i + 2];
@@ -283,7 +284,7 @@ function ouvrirMoi() {
   if (essai) mettre(essai, aE, bE, true);
   const carte = x => { const [id, , fr, en, prix] = x, ok = possede(id, B), mis = porte(id, a, B), R = RARETE(x), couleur = typeof x[5] === "string" && x[5][0] === "#" ? x[5] : x[6] && x[6][0] === "#" ? x[6] : "#EA580C";
     return `<button class="article f-${x[1]} r-${R[0]}${mis ? " mis" : ""}${essai === id ? " essai" : ""}" data-art="${id}"><span class="vt" style="--c:${couleur}">${vignetteArt(x, couleur)}</span><span class="rar">${L(R[1], R[2])}</span><b>${L(fr, en)}</b><small>${mis ? "✓ " + L(/obj|mur|sol/.test(x[1]) ? "Installé" : "Porté", /obj|mur|sol/.test(x[1]) ? "Installed" : "Worn") : ok ? L("À toi", "Owned") : prix === "x" ? "🏆 " + L(...EXPLOITS[id]) : prix < 0 ? "🔒 " + L("Niveau", "Level") + " " + -prix : essai === id ? (pts >= prix ? L("Acheter", "Buy") + " · ◆ " + prix : L("Il te manque", "You need") + " " + (prix - pts) + " ◆") : "◆ " + prix}</small>${BONUS[id] ? `<em>+${BONUS[id][0]} % XP · ${L(BONUS[id][2], BONUS[id][3])}</em>` : ""}</button>`; };
-  const NOMS_RONDS = { ap: [L("Peau", "Skin"), [L("très claire", "very light"), L("claire", "light"), L("mate", "medium"), L("brune", "tan"), L("foncée", "dark")]], ac: [L("Cheveux", "Hair"), [L("noirs", "black"), L("châtains", "brown"), L("auburn", "auburn"), L("blonds", "blond"), L("roux", "red"), L("gris", "grey")]], ay: [L("Yeux", "Eyes"), [L("marron", "brown"), L("noisette", "hazel"), L("verts", "green"), L("bleus", "blue"), L("gris", "grey")]] };
+  const NOMS_RONDS = { ap: [L("Peau", "Skin"), [L("très claire", "very light"), L("claire", "light"), L("mate", "medium"), L("brune", "tan"), L("foncée", "dark")]], ac: [L("Cheveux", "Hair"), [L("noirs", "black"), L("châtains", "brown"), L("auburn", "auburn"), L("blonds", "blond"), L("roux", "red"), L("gris", "grey"), L("bleus", "blue"), L("roses", "pink"), L("verts", "green"), L("blancs", "white")]], ay: [L("Yeux", "Eyes"), [L("marron", "brown"), L("noisette", "hazel"), L("verts", "green"), L("bleus", "blue"), L("gris", "grey"), L("violets", "purple"), L("turquoise", "turquoise"), L("dorés", "golden")]] };
   const rond = (attr, l, sel) => l.map((c, i) => `<button class="pastille" data-${attr}="${i}" aria-pressed="${i === sel}" style="--c:${c}" aria-label="${NOMS_RONDS[attr] ? NOMS_RONDS[attr][0] + " " + NOMS_RONDS[attr][1][i] : attr + " " + (i + 1)}"></button>`).join(""), choix = (attr, l, sel) => `<div class="stepper niv-choix moi-choix">${l.map(([f, e], i) => `<button class="toggle" data-${attr}="${i}" aria-pressed="${sel === i}">${L(f, e)}</button>`).join("")}</div>`;
   const U = article(bE.aura) || article("u0"), T = article(bE.titre), q = Math.round(N.dans / N.pour * 100), vues = [["apparence", "Apparence", "Looks"], ["tenue", "Tenue", "Outfit"], ["style", "Auras et titres", "Auras & titles"], ["decor", "Home gym", "Home gym"], ["compagnon", "Compagnon", "Companion"]], glisse = moiVue === "decor" ? B.obj.length : moiVue === "compagnon" && lireCp().id && !B.sansCp;
   const pins = lireJSON("epingles", []).map(id => TROPHEES.find(t => t[0] === id)).filter(Boolean), svg = persoSvg(aE), vague = (y, o) => `<path class="vague" d="M0 ${y} q15 -5 30 0 t30 0 t30 0 t30 0 V70 H0z" opacity="${o}"/>`;
@@ -300,13 +301,13 @@ function ouvrirMoi() {
     <div class="moi-onglets" role="group" aria-label="${L("Rayons", "Sections")}" style="--n:${vues.length};--i:${vues.findIndex(v => v[0] === moiVue)}"><span class="goutte" aria-hidden="true"></span>${vues.map(([k, f, e]) => `<button data-vue="${k}" aria-pressed="${moiVue === k}">${L(f, e)}</button>`).join("")}</div>
     ${moiVue === "apparence" ? `<div class="carnet avatar-choix">${choix("ag", [["Garçon", "Boy"], ["Fille", "Girl"]], a.g === "f" ? 1 : 0)}<span class="champ-titre">${L("Peau", "Skin")}</span><div class="pastilles-choix">${rond("ap", PEAUX, a.peau)}</div><span class="champ-titre">${L("Couleur des cheveux", "Hair colour")}</span><div class="pastilles-choix">${rond("ac", CHEVEUX, a.chev)}</div>${perso3d(a) ? `<span class="champ-titre">${L("Couleur des yeux", "Eye colour")}</span><div class="pastilles-choix">${rond("ay", YEUX, +a.yeux || 0)}</div>` : ""}
         <span class="champ-titre">${L("Longueur", "Length")}</span>${choix("al", [["Courts", "Short"], ["Mi-longs", "Medium"], ["Longs", "Long"]], lonDe(a))}<span class="champ-titre">${L("Coiffure", "Hairstyle")}</span>${choix("ak", COUPES, +a.coupe || 0)}${!perso3d(a) || Object.keys(IM3.calques).some(k => k.startsWith("P_")) ? `<span class="champ-titre">${L("Pose", "Pose")}</span>${choix("ao", NOMS_POSES.map(n => n.slice(1)), Math.max(0, NOMS_POSES.findIndex(n => n[0] === (a.pose || "auto"))))}` : ""}<p class="sh-aide">${L("L’apparence est gratuite. L’expression du visage suit ta vitalité : entraîne-toi pour garder le sourire.", "Looks are free. The facial expression follows your vitality: train to keep the smile.")}</p></div>`
-      : moiVue === "compagnon" ? rayonCompagnon(B) : (vis => (cat => `<div class="moi-cats" role="group" aria-label="${L("Catégories", "Categories")}">${FAMILLES[moiVue].map(([f, fr, en]) => `<button data-cat="${f}" aria-pressed="${f === cat}">${L(fr, en)}<small>${vis(f).filter(x => possede(x[0], B)).length}/${vis(f).length}</small></button>`).join("")}</div>
+      : moiVue === "compagnon" ? rayonCompagnon(B) : (moiVue === "tenue" && typeof rayonLooks === "function" ? rayonLooks() : "") + (vis => (cat => `<div class="moi-cats" role="group" aria-label="${L("Catégories", "Categories")}">${FAMILLES[moiVue].map(([f, fr, en]) => `<button data-cat="${f}" aria-pressed="${f === cat}">${L(fr, en)}<small>${vis(f).filter(x => possede(x[0], B)).length}/${vis(f).length}</small></button>`).join("")}</div>
       <div class="articles">${vis(cat).map(carte).join("")}</div>`)(moiCat[moiVue] || FAMILLES[moiVue][0][0]))(f => ARTICLES.filter(x => x[1] === f && (typeof articleVisible !== "function" || articleVisible(x, B)))) + `<p class="sh-aide">${L("Un appui pour essayer, un second pour acheter. Tes XP dépensés ne font jamais baisser ton niveau. 🔒 = récompense de niveau, 🏆 = exploit, île ou ligue à atteindre. Les ◆ gagnés sur l’île et avec ta ligue s’ajoutent à ton solde.", "Tap once to try, again to buy. Spending XP never lowers your level. 🔒 = level reward, 🏆 = feat, isle or league to reach. The ◆ won on the isle and with your league add to your balance.")}</p>`}
     ${essai && article(essai) ? (x => `<div class="moi-barre"><span aria-live="polite">${L("Essayage", "Trying on")}<b>${L(x[2], x[3])}</b></span><button class="toggle contour" data-annule="1">${L("Retirer", "Remove")}</button>${x[4] > 0 ? `<button class="toggle" data-art="${x[0]}"${pts < x[4] ? " disabled" : ""}>${pts < x[4] ? L("Il manque", "Need") + " ◆ " + (x[4] - pts) : L("Acheter", "Buy") + " ◆ " + x[4]}</button>` : `<small>${x[4] === "x" ? "🏆 " + L(...EXPLOITS[x[0]]) : "🔒 " + L("Niveau", "Level") + " " + -x[4]}</small>`}</div>`)(article(essai)) : ""}
     <button class="toggle contour moi-partage" data-partage="1">📸 ${L("Partager mon personnage", "Share my character")}</button><div id="shAide"></div>`;
   // en bas de la page, après la boutique : revenir à l'accueil sans remonter jusqu'à la barre de navigation
   $("moiRetour").onclick = () => retour(() => ecran("menu", () => scrollTo(0, 0)));
-  if (ecranCourant !== "moi") ecran("moi");
+  FIG.av = aE; if (ecranCourant !== "moi") { ecran("moi"); if (typeof feterRecord === "function") feterRecord(); }
   if (!FIG.raf) FIG.raf = requestAnimationFrame(figBoucle);
 }
 /* Figurine : s'incline au doigt jusqu'à ±35°, revient en douceur, suit un peu l'inclinaison du téléphone et se balance au repos (sauf si le téléphone demande moins d'animations) */
@@ -321,10 +322,11 @@ function figBoucle(t) {
   el.style.transform = `rotateX(${FIG.b.toFixed(2)}deg) rotateY(${FIG.a.toFixed(2)}deg)`;
   FIG.raf = requestAnimationFrame(figBoucle);
 }
-$("moiCorps").addEventListener("pointerdown", e => { const f = e.target.closest("#moiFig"); if (!f) return; FIG.pris = [e.clientX, e.clientY]; if (!FIG.raf) FIG.raf = requestAnimationFrame(figBoucle); try { f.setPointerCapture(e.pointerId); } catch (_) {} });
+$("moiCorps").addEventListener("pointerdown", e => { const f = e.target.closest("#moiFig"); if (!f) return; FIG.pris = [e.clientX, e.clientY]; FIG.x0 = FIG.pris; if (!FIG.raf) FIG.raf = requestAnimationFrame(figBoucle); try { f.setPointerCapture(e.pointerId); } catch (_) {} });
 $("moiCorps").addEventListener("pointermove", e => { if (!FIG.pris) return; const lim = (v, m) => Math.max(-m, Math.min(m, v));
   FIG.a = lim(FIG.a + (e.clientX - FIG.pris[0]) * .5, 35); FIG.b = lim(FIG.b - (e.clientY - FIG.pris[1]) * .25, 15); FIG.pris = [e.clientX, e.clientY]; });
-["pointerup", "pointercancel"].forEach(n => $("moiCorps").addEventListener(n, () => FIG.pris = null));
+["pointerup", "pointercancel"].forEach(n => $("moiCorps").addEventListener(n, e => { const bref = FIG.pris && n === "pointerup" && Math.hypot(e.clientX - FIG.x0[0], e.clientY - FIG.x0[1]) < 8; FIG.pris = null; if (bref) toucherPerso(); }));
+$("moiCorps").addEventListener("click", e => { if (e.target.closest("[data-obj=cp]")) sautCompagnon(); });
 $("moiCorps").addEventListener("click", ev => {
   const b = ev.target.closest("button"); if (!b) return; const d = b.dataset, a = lireAvatar(), B = lireBoutique(), y = scrollY, fin = () => { ouvrirMoi(); scrollTo(0, y); majVitalite(); };
   if (d.vue) { moiVue = d.vue; essai = ""; ouvrirMoi(); return; }
