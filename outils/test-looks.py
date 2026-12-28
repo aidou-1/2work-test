@@ -39,6 +39,17 @@ with sync_playwright() as p:
         # couleurs : nommées, relues dans la carte de club
         r = pg.evaluate("(() => { moiVue = 'apparence'; ouvrirMoi(); const n = s => [...document.querySelectorAll(s)].map(b => b.getAttribute('aria-label')); const c = lireCarte(maCarte({ ...lireAvatar(), chev: 9, yeux: 7 })); return [n('[data-ac]'), n('[data-ay]'), c.a.chev, c.a.yeux]; })()")
         assert len(r[0]) == 10 and len(r[1]) == 8 and 'undefined' not in str(r) and r[2:] == [9, 7], r
+        # coiffures, barbe, taches, silhouette et poses : chaque combinaison a ses calques ; carte de club aller-retour ; pose du dernier sport
+        r = pg.evaluate('''() => { const T = ARTICLES.filter(x => x[1] === 'tee').map(x => x[0]).filter(calque3d), m = [];
+          for (const g of ['g', 'f']) for (let c = 0; c < COUPES.length; c++) { const h = coiffure3d({ g, coupe: c }); if (h !== (g === 'f' ? 'milongs' : 'courts') && !IM3.calques['h_' + (g === 'f' ? 'fille' : 'garcon') + '_' + h]) m.push(g + c); }
+          for (const p of NOMS_POSES.slice(2).map(n => n[0])) { if (!IM3.perso.sf[p]) m.push('sf ' + p); for (const t of T) if (!piecesPortees({ g: 'g', tee: t, _p: p }).some(i => i === 'P_' + p + '_' + calque3d(t))) m.push(p + t); }
+          const a = lireCarte(maCarte({ ...lireAvatar(), g: 'g', coupe: 8, barbe: 2, rouss: 1, pose: 'ballon' })), vieux = lireCarte(maCarte().split('|').slice(0, 15).join('|'));
+          const h0 = lire('historique'), po = (x, acc = []) => { stocker('historique', JSON.stringify([{ j: jourCle(), t: 'x', s: 600, ...x }])); return posePerso({ acc }); }, poses = [po({ m: 'seance', c: 'foot' }), po({ m: 'salle', c: '' }), po({ m: 'seance', c: 'boxe' }), po({ m: 'seance', c: 'foot' }, ['a10'])]; stocker('historique', h0);
+          return [m, a.a.coupe, a.a.barbe, a.a.rouss, a.pose, vieux.a.barbe, vieux.a.rouss, poses]; }''')
+        assert r[:7] == [[], 8, 2, 1, 'ballon', 0, 0] and r[7][:3] == ['ballon', 'halteres', 'garde'] and r[7][3] != 'ballon', r
+        pg.evaluate("ecrireProfil('avatar', { ...lireAvatar(), g: 'f', lon: 1, lonV: 1 }); moiVue = 'apparence'; ouvrirMoi()"); assert pg.locator('[data-ab]').count() == 0; pg.click('[data-ak="6"]'); pg.click('[data-at="1"]'); vue('apparence', True)
+        assert pg.evaluate("document.querySelector('#moiFig image').getAttribute('href').startsWith('blob:')") and pg.locator('[data-al]').count() == 0
+        pg.evaluate("ecrireProfil('avatar', { ...lireAvatar(), g: 'g', coupe: 0, rouss: 0, lon: 0 }); ouvrirMoi()"); pg.click('[data-ab="1"]'); assert pg.evaluate('lireAvatar().barbe') == 1
         # réaction au toucher ; un glissement n'en est pas une
         pg.evaluate("moiVue = 'tenue'; stocker('compagnon', JSON.stringify({ id: 'givre', de: jourCle(), j: { givre: 12 } })); ouvrirMoi(); scrollTo(0, 0)"); pg.wait_for_timeout(900); b = pg.locator('#moiFig').bounding_box(); x, y = b['x'] + b['width'] / 2, b['y'] + b['height'] / 2
         pg.mouse.move(x, y); pg.mouse.down(); pg.mouse.move(x + 50, y, steps=4); pg.mouse.up(); assert 'r-' not in pg.get_attribute('#moiFig', 'class')
