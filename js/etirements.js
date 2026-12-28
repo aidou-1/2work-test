@@ -109,7 +109,7 @@ const DUR_ETIR = [10, 15, 25], dureeEtir = () => DUR_ETIR.includes(+localStorage
 
 function seanceEtir(ligne, dur = dureeEtir(), v = lireHist().filter(x => x.m === "calme").length % 2) {
   const [, tFr, tEn, mFr, mEn, c, mob, etir, , cs] = ligne, ok = l => l.filter(e => EXERCICES[e]);
-  const nMax = { 10: 6, 15: 8, 25: 10 }[dur], uni = id => !!(changements(id) || {}).double, R = 8;
+  const nMax = { 10: 6, 15: 8, 25: 10 }[dur], uni = id => !!(changements(id) || {}).double, R = 5;
   let souffle = { 10: 60, 15: 90, 25: 150 }[dur];
   // 2 étirements prioritaires toujours présents ; les suivants tournent d'une séance à l'autre quand tout ne tient pas
   const E = ok(etir), suite = E.slice(2), pas = v && E.length > nMax ? E.length - nMax : 0, choix = [...E.slice(0, 2), ...suite.slice(pas), ...suite.slice(0, pas)].slice(0, nMax);
@@ -132,7 +132,7 @@ function seanceEtir(ligne, dur = dureeEtir(), v = lireHist().filter(x => x.m ===
   bloc(L("Étirements au sol", "Floor stretches"), ordre.filter(e => postureDe(e.id) <= 6.5), L("On descend une seule fois au sol, jusqu’à la position allongée. Expire pour aller un peu plus loin.", "You go down to the floor only once, ending lying down. Breathe out to go a little further."));
   const nR = L("Respiration et relâchement", "Breathing and relaxation");
   add(nR, [{ id: "relaxation", d: souffle, r: 0 }]); blocs.push([nR, [["relaxation", Math.floor(souffle / 60) + " min" + (souffle % 60 ? " " + souffle % 60 + " s" : "")]], L("Inspire 4 s par le nez, expire 6 s par la bouche : l’expiration longue aide le corps à se relâcher.", "Breathe in for 4 s through your nose, out for 6 s through your mouth: the long exhale helps your body relax.")]);
-  const total = Math.round(plan.reduce((s, q) => s + q.d + q.r, 0) / 60), ids = plan.map(q => q.id), mat = Object.values(ETIR_MAT).filter(([, l]) => l.some(x => ids.includes(x))).map(([t]) => L(...t));
+  const total = minutesPlace(plan), ids = plan.map(q => q.id), mat = Object.values(ETIR_MAT).filter(([, l]) => l.some(x => ids.includes(x))).map(([t]) => L(...t));
   const html = `<li class="etude prog-carte-jour" style="--accent:${c}"><div><small><b>${L(mFr, mEn)}</b></small><small>💡 ${Array.isArray(cs) ? L(...cs) : L(ligne[8], ligne[9])}</small>${mat.length ? `<small>${L("À portée de main : ", "Have ready: ")}${mat.join(", ")}</small>` : ""}</div></li>` + blocs.map(blocHtml).join("");
   return { type: "calme", recup: 1, fixe: true, couleur: c, plan, exercices: [...new Set(ids)], listeHtml: html, rpe: "1–2", total, titre: L(tFr, tEn), titreFr: tFr, detail: "", zone: ligne[0] };
 }

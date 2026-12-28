@@ -50,7 +50,7 @@ const objProg = (PR, i, court, sautes = []) => { const R = progJour(PR, i, undef
 const durSp = (sp, c) => { const G = SP[sp], l = sp === "boxe" ? DUR_BX : (G.equipe || G.objectif || (G.saison && G.saison.E) || {}).dur; return l ? l.includes(c) : !G.S[c].fixe && /8|9|10/.test(G.S[c].rpe); };
 const objSport = (sp, c, f) => { const G = SP[sp], S = G.S[c];
   return { t: L(...S.t), s: L(...G.nom) + " · " + L("effort", "effort") + " " + S.rpe + "/10" + (f < 1 ? " · " + L("volume allégé", "reduced volume") : ""), c: S.c, dur: durSp(sp, c), cle: G.pre + c, go: () => lancerSp(sp, c, f) }; };
-const objMob = sports => sports.includes("boxe") ? { ...objSport("boxe", "mobilite"), s: L("Hanches, dos, épaules · effort 3/10", "Hips, back, shoulders · effort 3/10") } : { ...tpl("C:" + (sports.some(sp => SP[sp].equipe) ? "collectif" : "complet")), t: L("Mobilité douce", "Gentle mobility") };
+const objMob = sports => sports.includes("boxe") ? { ...objSport("boxe", "mobilite"), s: L("Hanches, dos, épaules · effort 3/10", "Hips, back, shoulders · effort 3/10") } : TPL.M(sports.find(sp => MOB_SP[sp]) || "corps");
 // ce que chaque jour perso peut recevoir : [valeur, FR, EN]
 const choixDispo = (P, sports) => [...(P.prog && PROGRAMMES.some(p => p[0] === P.prog) ? [["prog", ...PROGRAMMES.find(p => p[0] === P.prog).slice(1, 3)]] : []),
   ...sports.filter(sp => spSemaine(sp)).map(sp => ["sport:" + sp, "Prépa " + SP[sp].nom[0].toLowerCase(), SP[sp].nom[1] + " prep"]), ...(P.types.length ? [["types", "Mes types", "My types"]] : []), ["plan", "Mon objectif", "My goal"]];
