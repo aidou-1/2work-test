@@ -228,13 +228,25 @@ const piecesCombats = B => B.G.reduce((t, g) => t + (g.ko ? RARETES[g.rar][4] : 
 const vaincus = B => [...B.G.filter(g => g.ko).map(g => g.w), ...(B.F.ko ? [7] : [])];
 const semaineDe = I => Math.min(8, Math.floor((numJ(jourCle()) - numJ(I.deb)) / 7) + 1);
 const ennemi = c => { const w = semaineDe(c.I); return w <= 6 ? c.B.G[w - 1] : c.B.F; };
-const nomEnnemi = (M, g) => g.boss ? L(BOSS[M[0]][2], BOSS[M[0]][3]) : L(BOSS[M[0]][0], BOSS[M[0]][1]);
+// second gardien, une semaine sur deux (semaines 2, 4 et 6) : [nom FR, EN, histoire FR, EN] ; à partir du 4 janvier 2027 seulement, pour ne pas renommer les victoires déjà acquises
+const GARDIEN2 = {
+  givre: ["Ours des glaciers", "Glacier bear", "Il hiberne d’un œil et barre la route à ceux qui remettent à demain.", "It hibernates with one eye open and blocks those who put things off until tomorrow."],
+  braise: ["Taureau de magma", "Magma bull", "Il charge tout droit. Mieux vaut l’user petit à petit que l’affronter d’un coup.", "It charges straight ahead. Better wear it down bit by bit than face it all at once."],
+  orage: ["Tigre-foudre", "Lightning tiger", "On entend le tonnerre après son passage : il ne craint que la constance.", "Thunder follows in its wake: it only fears consistency."],
+  abysse: ["Crabe corail", "Coral crab", "Il avance de côté, mais il avance toujours. Prends-en de la graine.", "It moves sideways, but it always moves. Take a leaf out of its book."],
+  solstice: ["Cobra solaire", "Sun cobra", "Il se dresse au zénith et hypnotise ceux qui restent assis trop longtemps.", "It rises at noon and hypnotises those who sit for too long."],
+  eclipse: ["Panthère d’obsidienne", "Obsidian panther", "Silencieuse et patiente, elle ne recule que devant plus régulier qu’elle.", "Silent and patient, it only backs down from someone steadier than itself."] };
+// forme d'une créature : 0 gardien, 1 boss, 2 second gardien
+const formeDe = g => g.boss ? 1 : g.w % 2 === 0 && g.l >= "2027-01-04" ? 2 : 0;
+const nomForme = (id, f) => f === 2 ? L(...GARDIEN2[id].slice(0, 2)) : L(...BOSS[id].slice(f * 2, f * 2 + 2)), histoireDe = (id, f) => f === 2 ? L(...GARDIEN2[id].slice(2)) : L(...HISTOIRE[id].slice(f * 2, f * 2 + 2));
+const nomEnnemi = (M, g) => nomForme(M[0], formeDe(g));
 
 /* --- Dessin des créatures : une silhouette commune (corps, bras, yeux lumineux, crocs) et des attributs propres à chaque île ;
    le gardien est plus petit, sans bras ; « ko » : yeux en croix ; « tete » : seulement la tête (trophée) --- */
 let BOSS_N = 0;
 function bossSvg(M, grand, cl = "", tete = false) {
-  const im = !tete && imJeu("creatures", (grand ? "boss-" : "gardien-") + M[0]);
+  const im = !tete && imJeu("creatures", ["gardien-", "boss-", "gardien2-"][+grand || 0] + M[0]);
+  if (grand === 2) grand = 0;
   if (im) return `<svg class="bs bs-img ${cl}" viewBox="0 0 240 220" aria-hidden="true"><ellipse cx="120" cy="208" rx="${grand ? 86 : 64}" ry="9" fill="#000" opacity=".35"/><g class="bs-corps"><image href="${im}" x="6" y="0" width="228" height="214" preserveAspectRatio="xMidYMax meet"/></g></svg>`;
   const [id, , , , , c1, c2, c3] = M, u = "b" + (++BOSS_N), peau = melange(c3, "#000000", .25), ventre = melange(c3, c1, .35), yeux = cl.includes("ko")
     ? [96, 144].map(x => `<path d="M${x - 8} 110l16 14M${x + 8} 110l-16 14" stroke="${c2}" stroke-width="4" stroke-linecap="round"/>`).join("")
@@ -516,7 +528,7 @@ function ouvrirArene(vue) {
       <p class="sa-nom">${I.nom}<small>${jours}</small></p>
       <button class="sa-coupe" data-arv="plus" aria-label="${L("Ma ligue, mes missions", "My league, my missions")}${nF ? " · " + L(`${nF} à ouvrir`, `${nF} to open`) : ""}">${embleme(c.idx)}<b>${nomRang(c.idx, c.pr)}</b>${nF ? `<span class="sa-point">${nF}</span>` : ""}</button>
       <div class="ar-cadre" id="arCadre"><div class="sa-ile">${carteIle(c, lireOuverts(c.k))}
-        <button class="ar-bete${g.boss ? " final" : ""}${V.d[g.w] === undefined ? " arrive" : ""}" id="arBete" style="left:${bx / 3.6}%;top:${(by / HC * 100).toFixed(2)}%" aria-label="${nomEnnemi(M, g)}">${bossSvg(M, g.boss, g.ko && avant >= g.pv ? "ko" : "")}</button><div class="ar-degats" id="arDeg" aria-live="polite" style="left:${bx / 3.6}%;top:${((by - 60) / HC * 100).toFixed(2)}%"></div></div></div>
+        <button class="ar-bete${g.boss ? " final" : ""}${V.d[g.w] === undefined ? " arrive" : ""}" id="arBete" style="left:${bx / 3.6}%;top:${(by / HC * 100).toFixed(2)}%" aria-label="${nomEnnemi(M, g)}">${bossSvg(M, formeDe(g), g.ko && avant >= g.pv ? "ko" : "")}</button><div class="ar-degats" id="arDeg" aria-live="polite" style="left:${bx / 3.6}%;top:${((by - 60) / HC * 100).toFixed(2)}%"></div></div></div>
       <div class="sa-bas"><h2>${titre}</h2><p>${sous}</p>${barreVie(g, avant)}<div id="saCarte">${tampons(g, avant)}</div>${act.fini ? `<p class="ar-fini">✓ ${act.fini}</p>` : `<button class="primary" id="${act.id}">${act.t}</button>`}</div></div>`, () => ecran("menu"));
     animerCombat(c); marcher(c, fait);
   } else {
@@ -596,7 +608,7 @@ function animerCombat(c) {
   for (let k = 1; k <= coups; k++) setTimeout(() => { const d = Math.round(avant + pas * k), B = $("arBete"); if (!B) return;
     $("saCarte").innerHTML = tampons(g, k === coups ? g.d : d, avant + pas * (k - 1)); majVie(g, k === coups ? g.d : d);
     $("arDeg").insertAdjacentHTML("beforeend", `<b style="--x:${(k * 37) % 60 - 30}px">${L("Touché !", "Hit!")}</b>`); B.classList.remove("touche"); void B.offsetWidth; B.classList.add("touche"); SON_RG.coup(k === coups);
-    if (k === coups && g.ko) setTimeout(() => { B.innerHTML = bossSvg(c.I.M, g.boss, "ko"); B.classList.add("tombe"); SON_RG.ko(); setTimeout(() => !$("rgFete") && $("arBete") === B && ecranCourant === "outil" && prendreCoffre(c, g, true), 1300); }, 500);
+    if (k === coups && g.ko) setTimeout(() => { B.innerHTML = bossSvg(c.I.M, formeDe(g), "ko"); B.classList.add("tombe"); SON_RG.ko(); setTimeout(() => !$("rgFete") && $("arBete") === B && ecranCourant === "outil" && prendreCoffre(c, g, true), 1300); }, 500);
   }, (calme ? 100 : 650) + k * (calme ? 100 : 520));
 }
 function prendreCoffre(c, x, ko) {
@@ -606,13 +618,13 @@ function prendreCoffre(c, x, ko) {
 }
 // fiche d'une créature : son histoire, où elle en est, et la route jusqu'au boss
 function feuilleGardien(c, x) {
-  const M = c.I.M, ici = ennemi(c), V = lireCombats(c.k), H = HISTOIRE[M[0]];
+  const M = c.I.M, ici = ennemi(c), V = lireCombats(c.k);
   const tuile = t => { const etat = t.ko ? "ko" : t.w === ici.w ? "ici" : t.f < jourCle() ? "fui" : "ombre", pr = t.ko && !V.pris.includes(t.w);
     return `<button class="ar-tuile ${etat}${t.boss ? " grand" : ""}${pr ? " pret" : ""}" data-gard="${t.w}" aria-label="${nomEnnemi(M, t)} · ${{ ko: L("vaincu", "defeated"), ici: L("en cours", "current"), fui: L("enfui", "escaped"), ombre: L("à venir", "upcoming") }[etat]}${pr ? " · " + L("coffre à ouvrir", "chest to open") : ""}">
-      ${bossSvg(M, t.boss, t.ko ? "ko" : etat === "ombre" ? "ombre" : "")}<small>${t.boss ? "Boss" : L("Sem. ", "Wk ") + t.w}</small>${pr ? `<i class="ar-tuile-cf" style="--rar:${RARETES[t.rar][3]}">${icoRg("coffre")}</i>` : t.ko ? `<i class="ar-tuile-ok">${icoRg("ok")}</i>` : ""}</button>`; };
+      ${bossSvg(M, formeDe(t), t.ko ? "ko" : etat === "ombre" ? "ombre" : "")}<small>${t.boss ? "Boss" : L("Sem. ", "Wk ") + t.w}</small>${pr ? `<i class="ar-tuile-cf" style="--rar:${RARETES[t.rar][3]}">${icoRg("coffre")}</i>` : t.ko ? `<i class="ar-tuile-ok">${icoRg("ok")}</i>` : ""}</button>`; };
   SON_RG.tap();
-  ouvrirFeuilleInfo(nomEnnemi(M, x), `<div class="ar-fiche-b" style="--c1:${M[5]}">${bossSvg(M, x.boss, x.ko ? "ko" : x.l > jourCle() ? "ombre" : "")}</div>
-    <p class="sh-aide">${H ? L(...H.slice(x.boss ? 2 : 0, x.boss ? 4 : 2)) : ""}</p>
+  ouvrirFeuilleInfo(nomEnnemi(M, x), `<div class="ar-fiche-b" style="--c1:${M[5]}">${bossSvg(M, formeDe(x), x.ko ? "ko" : x.l > jourCle() ? "ombre" : "")}</div>
+    <p class="sh-aide">${histoireDe(M[0], formeDe(x))}</p>
     <p><b>${x.ko ? L("Vaincu !", "Defeated!") : x.l > jourCle() ? L(`Le ${dateCourte(x.l)}, il arrive.`, `On ${dateCourte(x.l)}, it arrives.`) : x.f < jourCle() ? L("Reparti, sans pénalité pour toi.", "Gone, at no cost to you.") : L(`Jusqu’au ${dateCourte(x.f)} : encore ${x.pv - x.d} PV sur ${x.pv}.`, `Until ${dateCourte(x.f)}: ${x.pv - x.d} of ${x.pv} HP left.`)}</b> ${L(`Coffre ${RARETES[x.rar][1].toLowerCase()}.`, `${RARETES[x.rar][2]} chest.`)}</p>
     <div class="arene sa-route" style="--m1:${M[5]};--m2:${M[6]};--m3:${M[7]}"><h3>${L("La route du boss", "The road to the boss")} · ${c.B.G.filter(t => t.ko).length}/6</h3><div class="ar-route">${[...c.B.G, c.B.F].map(tuile).join("")}</div></div>
     <p class="sh-aide">${L(`Chaque séance le touche (${DEGATS_JOUR} PV par jour au plus : le repos ne coûte rien). Chaque gardien battu retire 75 PV au boss.`, `Every workout hits it (${DEGATS_JOUR} HP a day at most: rest costs nothing). Each guardian beaten removes 75 HP from the boss.`)}</p>`);

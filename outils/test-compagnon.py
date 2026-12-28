@@ -23,7 +23,7 @@ with sync_playwright() as p:
         pg.goto(f'http://127.0.0.1:{srv.server_port}/')
         # nouvel utilisateur : rien à adopter, silhouettes, pas d'erreur
         debut(1); pg.evaluate("ouvrirArene('compagnon')"); assert pg.locator('#cpOk').count() == 0 and pg.locator('.cp-choix .ombre').count() == 6; vue('vide')
-        pg.evaluate("ouvrirArene('bestiaire')"); assert pg.locator('[data-btong]').count() == 0
+        pg.evaluate("ouvrirArene('bestiaire')"); assert pg.locator('[data-btong]').count() == 2
         debut(75); A = pg.evaluate('adoptables()'); assert A, 'aucun gardien vaincu avec 75 jours de sport'; id = A[0]
         pg.evaluate("ouvrirArene('plus')"); vue('tuiles', True); pg.click('[data-arv=compagnon]'); vue('avant'); pg.click('#cpOk'); assert pg.evaluate('lireCp().id') == id and pg.evaluate(f"joursCp('{id}')") == 0
         # bonus figé, plafonné, et sans effet sur la ligue ni le niveau
@@ -44,11 +44,16 @@ with sync_playwright() as p:
         assert pg.evaluate("'compagnon' in donneesAppli()")
         pg.evaluate(f"stocker('compagnon', JSON.stringify({{ id: '{id}', de: jourCle(), j: {{ '{id}': 12 }} }})); cpVu = ''; ouvrirArene('compagnon')"); vue('compagnon', True); assert pg.locator('.cp-stades .ici').count() == 1
         larg = "[...document.querySelectorAll('#oCorps *')].every(e => { const r = e.getBoundingClientRect(); return !r.width || e.closest('svg') || r.right <= innerWidth + 1; })"; assert pg.evaluate(larg)
-        pg.evaluate("ouvrirArene('bestiaire')"); vue('bestiaire', True); assert pg.evaluate(larg) and pg.locator('.bt-grille button').count() == 12 and pg.locator('.bt-grille .vu').count() >= 1
+        pg.evaluate("ouvrirArene('bestiaire')"); vue('bestiaire', True); assert pg.evaluate(larg) and pg.locator('.bt-grille button').count() == 18 and pg.locator('.bt-grille .vu').count() >= 1
         pg.locator('.bt-grille button:not(.vu)').first.click(); assert pg.locator('.bt-fiche .ombre').count() == 1
+        # second gardien : une semaine sur deux, jamais pour une semaine déjà jouée avant le 4 janvier 2027
+        assert pg.evaluate("[formeDe({ w: 2, l: '2026-12-07' }), formeDe({ w: 6, l: '2027-01-04' }), formeDe({ w: 5, l: '2027-02-22' }), formeDe({ w: 7, l: '2027-01-11', boss: 1 })]") == [0, 2, 0, 1]
+        assert pg.evaluate("MONDES.every(M => FORMES.every(f => nomForme(M[0], f) && histoireDe(M[0], f)) && [0, 1, 2].every(s => imCp(M[0], s))) && EVENEMENTS.length === evenementsPrets().length")
         # images d'événement présentes : l'onglet apparaît
-        pg.evaluate("EVENEMENTS.forEach(e => IM3.images['creatures/' + e[0]] = IM3.images['creatures/gardien-givre']); btOng = 'ev'; ouvrirArene('bestiaire')"); vue('evenements'); assert pg.locator('.bt-grille button').count() == 6 and not pg.evaluate("/undefined|NaN|Invalid/.test($('oCorps').textContent)")
+        pg.evaluate("btOng = 'ev'; ouvrirArene('bestiaire')"); vue('evenements'); assert pg.locator('.bt-grille button').count() == 6 and not pg.evaluate("/undefined|NaN|Invalid/.test($('oCorps').textContent)")
         pg.evaluate("ouvrirArene('accueil')"); assert pg.locator('.ar-cp').count() == 1; vue('ile')
+        for j, n in [(0, 'petit'), (30, 'adulte')]: pg.evaluate(f"stocker('compagnon', JSON.stringify({{ id: '{id}', de: decaler(jourCle(), 1), j: {{ '{id}': {j} }} }})); ouvrirArene('compagnon')"); vue(n)
+        pg.evaluate("(() => { const e = ennemi; window.formeDe0 = 1; ouvrirFeuilleInfo('x', MONDES.map(M => bossSvg(M, 2)).join('')); })()"); assert pg.locator('#feuille .bs-img').count() == 6
         assert not err, err; print(lang, theme, 'ok'); pg.close()
     nav.close()
 print('Compagnon et bestiaire : tout est bon')
