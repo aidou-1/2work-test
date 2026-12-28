@@ -42,6 +42,13 @@ service cloud.firestore {
       && (!('dl' in D()) || (D().dl is int && D().dl >= 0 && D().dl <= 2 && get(membreDoc(c)).data.get('dl', false) == true && ageOk(naissanceDe(moi()), 15)))
       && (!('zn' in D()) || ('dl' in D() && D().zn is list && D().zn.size() <= 6 && D().zn.hasOnly(['epaule', 'poignet', 'dos', 'hanche', 'genou', 'cheville'])))
       && (ageOk(naissanceDe(moi()), 15) || get(membreDoc(c)).data.get('partage', false) == true); }   // moins de 15 ans : seulement après un choix explicite
+    // classement du club : sa propre fiche, classement ouvert, points plafonnés comme dans l'appli (une semaine : 7 × 150 + 3 × 40 + 60), semaine en cours seulement
+    function semaineOk(s) { let p = s.split('-'); let j = timestamp.date(int(p[0]), int(p[1]), int(p[2])); return j < request.time + duration.value(1, 'd') && j > request.time - duration.value(8, 'd'); }
+    function classementOk(c, u) { return membre(c) && moi() == u && get(/databases/$(db)/documents/clubs/$(c)).data.get('clst', false) == true
+      && champs(['pseudo', 's', 'w', 'pw', 'k', 'sa', 'r', 'car', 't', 'exp'], ['pseudo', 's', 'w', 'pw', 'k', 'sa', 'r', 'car', 't', 'exp']) && D().pseudo == monPseudo() && jour(D().s) && semaineOk(D().s)
+      && D().w is int && D().w >= 0 && D().w <= 1230 && D().pw is int && D().pw >= 0 && D().pw <= 1230 && D().k is int && D().k >= 1 && D().k <= 999
+      && D().sa is int && D().sa >= 0 && D().sa <= 9840 && D().r is int && D().r >= 0 && D().r <= 18
+      && D().car is string && D().car.matches('^[A-Za-z0-9_,|]{0,300}$') && maintenant(D().t) && expOk(56); }
     function poli(t) { return !t.lower().matches('(?s)(.*[^a-z])?(connard|connasse|salope|salaud|pute|encul|ntm|nique ta|niquer ta|fdp|fils de pute|batard|bâtard|pédé|negre|nègre|bougnoul|youpin|bitch|fuck|motherf|cunt|nigg|faggot|retardé mental|suicide-toi|va te pendre).*'); }
     // séances, coches et messages : mêmes vérifications pour tout le club et pour chaque section
     function seanceOk() { return champs(['titre', 'date', 'note', 'auteur', 'cree'], ['titre', 'date', 'note', 'auteur', 'cree', 'base', 'ids', 'prog'])
@@ -79,6 +86,7 @@ service cloud.firestore {
         && jour(D().naissance) && ageOk(D().naissance, 10) && D().parental == !ageOk(D().naissance, 15) && maintenant(D().cree) && D().clubs == [] && D().attente == [];
       allow update: if connecte() && moi() == uid && ((seulement(['clubs', 'attente'])
         && D().clubs is list && D().clubs.size() <= 50 && D().attente is list && D().attente.size() <= 50)
+        || (seulement(['clsAccord']) && D().clsAccord is list && D().clsAccord.size() <= 50)   // clubs où un parent accepte le classement (moins de 15 ans)
         || (seulement(['sauvegarde']) && D().sauvegarde is bool));   // accord à la sauvegarde en ligne, valable pour tous ses téléphones
     }
     // profil public : pseudo affiché dans les clubs et le chat (pas modifiable ensuite)
@@ -114,6 +122,7 @@ service cloud.firestore {
       allow update: if staff(c) && seulement(['nom', 'sport', 'desc', 'sections']) && texte(D().nom, 40) && texteVide(D().sport, 30) && texteVide(D().desc, 300)
           && (!('sections' in D()) || (D().sections is list && D().sections.size() <= 12))
         || (coach(c) && seulement(['prev']) && prevOk(D().prev))   // prévention des blessures : réglée par le coach seul (dont qui voit le détail)
+        || (coach(c) && seulement(['clst']) && D().clst is bool)   // classement du club ouvert ou fermé
         || (staff(c) && seulement(['planning']) && planningOk(D().planning));   // jours et types des séances du club, repris dans Ma semaine des membres
       allow delete: if coach(c);
 
@@ -223,6 +232,12 @@ service cloud.firestore {
         allow create: if membre(c) && jour(s) && D().keys().hasOnly(['n', 'j']) && D().n == 1 && D().j == 1;
         allow update: if membre(c) && D().keys().hasOnly(['n', 'j']) && D().n == resource.data.n + 1 && (D().j == resource.data.j || D().j == resource.data.j + 1);
         allow delete: if coach(c);
+      }
+      // classement : lu par les membres, écrit par soi seul ; sous 15 ans, accord parental inscrit dans le compte ; effacé par soi ou par le staff (exclusion, fermeture, ancienneté)
+      match /classement/{uid} {
+        allow read: if membre(c);
+        allow create, update: if classementOk(c, uid) && (ageOk(naissanceDe(moi()), 15) || c in get(/databases/$(db)/documents/comptes/$(moi())).data.get('clsAccord', []));
+        allow delete: if (connecte() && moi() == uid) || staff(c);
       }
       match /sanctions/{uid} {
         allow read: if staff(c) || (connecte() && moi() == uid);
