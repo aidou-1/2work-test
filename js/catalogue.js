@@ -185,13 +185,13 @@ function changements(id) {   // { t: [[fraction, fr, en]…], seg: [[fr…], [en
   if (id in CACHE_CH) return CACHE_CH[id];
   const e = EXERCICES[id]; let r = null;
   if (e) {
-    const sp = CH_SPEC[id], m = /change de (jambe|pied|bras|main|côté)/i.exec(e.description), k = typeof sp === "string" ? sp : m ? { "côté": "cote" }[m[1].toLowerCase()] || m[1].toLowerCase() : unilat(id) ? "cote" : null;
+    const sp = CH_SPEC[id], m = /change de (jambe|pied|bras|main|côté)(?! en marchant)/i.exec(e.description), k = typeof sp === "string" ? sp : m ? { "côté": "cote" }[m[1].toLowerCase()] || m[1].toLowerCase() : unilat(id) ? "cote" : null;
     if (sp && typeof sp === "object") r = { ...sp, double: true };
     else if (k) { const c = CH_TXT[k]; r = { t: [[.5, c[0], c[1]]], seg: [[c[2], c[3]], [c[4], c[5]]], double: k !== "sens" }; }
   }
   return CACHE_CH[id] = r;
 }
-const instantsCh = e => { const c = e.duree >= 10 && changements(e.id); return c ? c.t.map(([f]) => Math.round(e.duree * (1 - f))) : []; };   // valeurs de « reste »
+const instantsCh = e => { const c = e.duree >= 10 && changements(e.id); return c ? c.t.map(([f]) => Math.round((e.duree - (e.cp || 0)) * (1 - f)) + (e.cp || 0)) : []; };   // valeurs de « reste »
 const coteDe = id => !!changements(id);
 // exercice qui alterne gauche et droite à chaque répétition (sans changement à mi-temps) : dit à l'annonce et écrit sous le nom pendant tout l'exercice
 const PAS_ALTERNE = ["catcow", "tnService", "bxPivot", "vbDeux"];   // « alterne » y parle d'autre chose que des côtés
@@ -214,7 +214,7 @@ function changerCote(e, j) {   // j-ième changement de l'exercice e
   const c = changements(e.id), [, fr, en] = c.t[j]; bandeauCote("↔ " + L(fr, en), 1); parler(langueVoix === "fr" ? fr : en, 0, 1);
   if (c.double && c.t.length === 1) $("mediaBox").querySelector("video")?.classList.toggle("miroir");   // la vidéo montre un seul côté : elle se retourne pour l'autre
   bip(660, 120, .15); bip(880, 160, .15, "sine", .14); vibrer([40, 60, 40]);
-  setTimeout(() => { if (!$("cote").classList.contains("hidden") && liste[index] === e) bandeauCote(c.seg[LANGUE === "en" ? 1 : 0][j + 1]); }, 2500);
+  setTimeout(() => { if (!$("cote").classList.contains("hidden") && liste[index] === e) bandeauCote(c.seg[LANGUE === "en" ? 1 : 0][j + 1]); }, Math.max(2500, (e.cp || 0) * 1000));
 }
 function ficheRecup() {
   return `<details class="prog-info" style="--c:#0F8A78"><summary>${L("Bien récupérer : le guide", "Recovering well: the guide")}</summary>
@@ -372,7 +372,7 @@ function seanceEch(cle, fmt, v, intense=false) {
       return [x, (u ? "2 × " + cote : DEUX_PASSAGES.includes(x) ? "2 × " + d : d) + " s" + (pc[k] ? " · " + pc[k] + " %" : "")]; });
     blocs.push([`${p + 1}. ${n}`, items, cle === "course" && p === 3 ? L("En ligne droite sur terrain plat, accélère sur 60 à 80 m au maximum, puis marche jusqu’à récupération complète.","On flat ground, build speed over at most 60–80 m, then walk until fully recovered.") : cle === "course" && p === 2 ? L("Éducatifs légers à 3–5/10, sans sauts imposés ni effort maximal. Marche si nécessaire.", "Light drills at 3–5/10, without mandatory jumps or maximal effort. Walk if needed.") : L(dFr, dEn)]);
   });
-  const total = Math.round(plan.reduce((s, q) => s + q.d * (DEUX_PASSAGES.includes(q.id) ? 2 : 1) + q.r, 0) / 60), lv = V ? " · " + "ABC"[v] : "", titre = L(fFr, fEn) + " · " + R.titre + lv;
+  const total = minutesPlace(plan), lv = V ? " · " + "ABC"[v] : "", titre = L(fFr, fEn) + " · " + R.titre + lv;
   const html = `<li class="etude prog-carte-jour" style="--accent:${R.couleur}"><div><small><b>${R.detail}</b></small><small>💡 ${L(E[4][0], E[4][1])}</small>${chipsVar(nv, v)}</div></li>`
     + blocs.map(([n, l, d]) => `<li class="bloc-titre"><div><b>${n}</b><small>${d}</small></div></li>` + l.map(([x, a]) => `<li class="bloc-ex">${vignette(x)}<div><b>${EXERCICES[x].nom}</b><small>${EXERCICES[x].muscles}</small></div><span class="duree">${a}</span></li>`).join("")).join("");
   return { cat: R.cat, fixe: true, ramp: 1, couleur: R.couleur, plan, exercices: plan.map(q => q.id), listeHtml: html, rpe: "3–6", total, titre, titreFr: fFr + " · " + (R.titreFr || R.titre) + lv, detail: R.detail,
@@ -474,7 +474,7 @@ const blocHtml = ([n, l, d]) => `<li class="bloc-titre"><div><b>${n}</b><small>$
 function seanceBlocs({ blocs, couleur, titre, intro, rpe = "3–6", cat = "", ...plus }) {
   const plan = [], aff = [];
   blocs.forEach(([n, desc, l, r]) => { l = l.filter(([x]) => EXERCICES[x]); if (!l.length) return;
-    l.forEach(([x, d], k) => plan.push({ id: x, d, r, bn: n, lab: `${n} · ${k + 1}/${l.length}` })); aff.push([n, l.map(([x, d]) => [x, unilat(x) ? `2 × ${Math.round(d / 2)} s` : d + " s"]), desc]); });
+    l.forEach(([x, d, q], k) => plan.push({ id: x, d, r, bn: n, lab: `${n} · ${q || k + 1 + "/" + l.length}` })); aff.push([n, l.map(([x, d, q]) => [x, (q ? q + " · " : "") + (unilat(x) || DEUX_PASSAGES.includes(x) && q ? `2 × ${DEUX_PASSAGES.includes(x) ? d : Math.round(d / 2)} s` : d + " s")]), desc]); });   // q : repère affiché à la place du numéro (mobilité)
   if (plan.length) plan[plan.length - 1].r = 0;
   return { type: "seance", fixe: true, couleur, plan, exercices: plan.map(q => q.id), total: Math.round(plan.reduce((t, q) => t + q.d + q.r, 0) / 60), rpe, titre, titreFr: titre, detail: "", cat,
     listeHtml: `<li class="etude prog-carte-jour" style="--accent:${couleur}"><div><small>${intro}</small></div></li>` + aff.map(blocHtml).join(""), ...plus };

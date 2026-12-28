@@ -4,6 +4,7 @@
    3. vidéos et vignettes déclarées présentes ; 4. dans un navigateur (Playwright + Chrome) : démarrage sans erreur,
    accueil du premier lancement, chaque onglet de chaque sport, chaque séance de sport à 20/35/50 min, sans et avec
    tout le matériel, pour plusieurs profils (niveau, objectif, pratique) : aucun exercice inconnu, aucune séance vide.
+   4 bis. du temps pour se placer là où l'enchaînement le demande (et seulement là), dans toutes les séances, réellement joué par le minuteur ;
    5. parcours clés : Ma semaine, Ma forme, douleur, séance guidée, voix enregistrée, planning de club.
    Sortie : la liste des problèmes, et un code de retour 1 s'il y en a (0 sinon)."""
 import asyncio, glob, os, re, subprocess, sys, threading, http.server, functools, json
@@ -72,6 +73,42 @@ JS_SPORTS = r"""() => {
   return [...new Set(P)];
 }"""
 
+# 4 bis. temps pour se placer : dans chaque séance ouverte comme par l'utilisateur, au moins 3 s entre deux exercices différents
+#    (sauf Tabata et allures de cardio qui se suivent), jamais plus court que le repos du plan, et le minuteur le joue vraiment
+JS_PLACE = r"""() => {
+  const P = new Set(), DEPART_FIN = /inchworm|popup/i; let n = 0;
+  // enchaînements témoins : ce que la règle doit donner, à la main
+  Object.entries({ "echcomplet armcircles": 0, "catcow bird": 0, "wipers bxAigle": 0, "squat kneeup": 0, "hip9090 ankles": 5, "deadbug squat": 8, "bird planche": 3, "squat planche": 5, "planche superman": 3, "bird burpees": 5, "wipers scorpion": 5, "openbook wipers": 3,
+    "twist legfwd": 3, "legfwd legside": 0, "quadDebout brasCroise": 3, "figure4 relaxation": 0, "inchworm squat": 0, "sfPopUp squat": 0, "catcow inchworm": 5 })
+    .forEach(([k, v]) => { const t = placeAuto(...k.split(" ")); if (t !== v) P.add(`enchaînement témoin ${k} : ${t} s au lieu de ${v} s`); });
+  Object.entries({ openbook: 5, planchelat: 5, fenteBasse: 3, wgs: 3, murPecs: 3, ankles: 0, bxAigle: 0, figure4: 0, askip: 0 }).forEach(([k, v]) => { if (placeCote(k) !== v) P.add(`changement de côté de ${k} : ${placeCote(k)} s au lieu de ${v} s`); });
+  const voir = (k, s) => { try { if (s) { ROUTINES.essai = s; CONSEILLES.essai = s.exercices || []; ouvrirRoutine("essai"); } n++;
+    if (["tabata", "souffle"].includes(mode)) return;
+    liste.forEach((a, i) => { const b = liste[i + 1]; if (!b) return; const t = tempsApres(i);
+      const sol = x => (POS_EX[x.id] ?? (postureDe(x.id) < 6.5 ? 0 : 9)) < 9, prise = appuiDe(b.id) && appuiDe(b.id) !== appuiDe(a.id), libre = a.id !== b.id && !sansPause(a, b);
+      if (t > 0 && t < 3) P.add(`${k} : pause trop courte (${t} s) entre ${a.id} et ${b.id}`);
+      if (libre && t < 5 && sol(a) !== sol(b) && !DEPART_FIN.test(a.id + " " + b.id)) P.add(`${k} : ${t} s seulement entre le sol et debout, ${a.id} et ${b.id}`);
+      if (libre && t < 3 && (prise || posture(b.id) && b.id !== "relaxation")) P.add(`${k} : pas le temps de s’installer entre ${a.id} et ${b.id}`);
+      if (enPlace() && !(a.r >= 20) && t > 0 && libre && !sol(a) && !sol(b) && !prise && !posture(b.id) && !parcoursEx(b.id)) P.add(`${k} : pause inutile (${t} s) entre ${a.id} et ${b.id}, debout tous les deux`);
+      if (enPlace() && a.cp && (instantsCh(a)[0] !== a.cp + Math.round((a.duree - a.cp) / 2) || routine.plan && !routine.plan.some(q => q.id === a.id && q.d === a.duree - a.cp))) P.add(`${k} : ${a.id} perd du temps au changement de côté`);
+      if (routine.plan && !enPlace() && t < (a.r || 0)) P.add(`${k} : repos du plan raccourci après ${a.id}`); }); } catch (x) { P.add(`${k} : erreur ${x.message}`); } };
+  const jouer = k => { demarrer(); clearInterval(timer); for (let i = 0; i < liste.length - 1; i++) { const t = tempsApres(i); index = i; enRepos = false; reste = 1; tic(); clearInterval(timer);
+    if (t > 0 && !(enRepos && reste === t)) { P.add(`${k} : la pause de ${t} s après ${liste[i].id} n’est pas jouée`); break; } } enRepos = false; oublierSeance(); };
+  const tout = Object.keys(MAT_X);
+  Object.keys(ROUTINES).filter(k => k !== "essai" && (ROUTINES[k].exercices || []).length).forEach(k => { try { ouvrirRoutine(k); voir(k); } catch (x) { P.add(k + " : erreur " + x.message); } });
+  for (const z of ["corps", ...MOB_CORPS.slice(1).map(m => m[0]), ...Object.keys(MOB_SP)]) for (const d of [5, 10, 15, 20, 30]) for (const v of [0, 1, 2]) voir(`mobilité ${z} ${d} min`, seanceMob(z, d, v));
+  jouer("mobilité");
+  for (const l of [...ETIRS, ...RECUPS]) for (const d of [10, 15, 25]) voir(`étirements ${l[0]} ${d} min`, seanceEtir(l, d, 0));
+  jouer("étirements");
+  for (const c of Object.keys(ECHS)) if (ROUTINES[c]) for (const f of FMT_ECH) for (const v of [0, 1, 2]) for (const x of [false, true]) voir(`échauffement ${c}`, seanceEch(c, f[0], v, x));
+  jouer("échauffement");
+  for (const sp of Object.keys(SP)) for (const c of Object.keys(SP[sp].S)) for (const mat of [[], tout]) for (const dur of [20, 50]) voir(`${sp}/${c}`, spSeance(sp, c, { mat, dur }));
+  voir("boxe/forceA", spSeance("boxe", "forceA", { mat: [], dur: 35 })); jouer("séance de sport");
+  for (const g of ["haut", "bas", "complet"]) voir("renfo " + g, seanceRenfo(g, false, "inter"));
+  delete ROUTINES.essai; clearInterval(timer); ecran("menu");
+  return [n, [...P]];
+}"""
+
 # 5. parcours clés (données d'essai effacées ensuite) : Ma semaine et son suivi, Ma forme, une séance guidée avec « Explique-moi »,
 #    voix enregistrée (chaque consigne et chaque nom d'exercice, en français et en anglais), planning de club piégé
 JS_PARCOURS = r"""async () => {
@@ -111,6 +148,7 @@ async def navigateur():
             await pg.evaluate('localStorage.setItem("guideVu", JSON.stringify([...GUIDE.map(g => g[0]), VERSION_NOUV])); ecran("menu")')
         except Exception as x: err.append(f"accueil : {x}")
         pb.extend(await pg.evaluate(JS_SPORTS))
+        n_pl, p_pl = await pg.evaluate(JS_PLACE); pb.extend(p_pl[:15]); print(f"Temps de placement contrôlé dans {n_pl} séances")
         pb.extend(await pg.evaluate(JS_PARCOURS))
         n = await pg.evaluate("[Object.keys(SP).length, Object.keys(EXERCICES).length]")
         pb.extend(dict.fromkeys(err)); await b.close(); return n

@@ -125,9 +125,11 @@ function setRepos(r) {
   else if (routine && !routine.fixe) reposGarder((mode === "salle" ? "libre:" : "seance:") + routineCle, repos);
   if (routineCle) ouvrirApercu(routineCle);
 }
+// échauffement, mobilité, étirements : Auto, puis 3 à 30 s
+const bougerPlace = s => { const i = PLACE_PAS.indexOf(reposLu("place", 0)) + s; if (PLACE_PAS[i] == null) return; reposGarder("place", PLACE_PAS[i]); ouvrirApercu(routineCle); };
 const reposActuel = () => routine && routine.reglerRepos ? routine.repos : repos;   // pas de 15 s au-delà d'une minute
-$("rMoins").onclick = () => { const v = reposActuel(); setRepos(v - (v > 60 ? 15 : 5)); };
-$("rPlus").onclick = () => { const v = reposActuel(); setRepos(v + (v >= 60 ? 15 : 5)); };
+$("rMoins").onclick = () => { if (enPlace()) return bougerPlace(-1); const v = reposActuel(); setRepos(v - (v > 60 ? 15 : 5)); };
+$("rPlus").onclick = () => { if (enPlace()) return bougerPlace(1); const v = reposActuel(); setRepos(v < 5 && v > 0 ? 5 : v + (v >= 60 ? 15 : 5)); };
 $("cycMoins").onclick = () => setCycles(cycles - 1);
 $("cycPlus").onclick = () => setCycles(cycles + 1);
 $("repMoins").onclick = () => setReps(reps - 1);

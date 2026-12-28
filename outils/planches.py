@@ -8,6 +8,7 @@ RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); L, H = 128
 DEUX_COTES = {"muCurlServ", "muHipUni", "muHanches"}   # 16 cases, 8 par côté : on garde le 1er côté, l'appli retourne la vidéo au changement de côté
 VITE = {"bxCorde": 4, "eqCourse": 4, "eqPas": 8, "echcourse": 8, "echtrail": 8}   # images par case
 OBJET = {"muTable": "g", "muPompesDecl": "g", "muHipUni": "g", "muTriMur": "d", "muPompesIncl": "d", "muIschioGliss": "d"}   # bord touché par un meuble ou une serviette : son décor vient de l'autre bord, et l'objet s'arrête net
+DECOR = {"esBrasTendus", "esJete", "esPieds", "gdPlongeon", "naCoulee", "sfChute", "skAlternatif", "skUnSki", "tnVolee", "pdVolee"}   # vrai décor (mur d'escalade, neige, eau, filet) : ses côtés répètent le bord (36 px, donc jamais le personnage), de plus en plus flou
 VUE_DESSUS = {"muYTW"}   # sol vu de haut : pas d'horizon, bord très lissé
 def bandes(clair, n):
     """n intervalles entre les filets blancs"""
@@ -30,6 +31,11 @@ def cote(c, gauche, w, flou=9):
     return np.repeat(ref[:, None], w, 1)
 def image(c, k=""):
     c = cv2.resize(c, (round(c.shape[1] * H / c.shape[0]), H), interpolation=cv2.INTER_CUBIC); g = (L - c.shape[1]) // 2; d = L - g - c.shape[1]; o, flou = OBJET.get(k), 121 if k in VUE_DESSUS else 9
+    if k in DECOR:
+        # le flou grandit en s'éloignant de l'image : pas de bord visible, et rien d'identifiable sur les côtés
+        x = np.arange(L); e = np.maximum(g - x, x - (g + c.shape[1] - 1)).clip(0); p = 36 - np.abs((e % 72) - 36); w = c[:, np.where(x < g, p, np.where(e > 0, c.shape[1] - 1 - p, x - g))].astype(np.float32)
+        for s, a, b in ((5, 0, 30), (14, 20, 90), (30, 70, 200)): m = np.clip((e - a) / (b - a), 0, 1)[None, :, None]; w = cv2.GaussianBlur(w, (0, 0), s) * m + w * (1 - m)
+        return np.clip(w, 0, 255).astype(np.uint8)
     A, B = cote(c, o != "g", g + 24, flou), cote(c, o == "d", d + 24, flou); f = np.zeros((H, L, 3), np.float32); f[:, g:g + c.shape[1]] = c; r = np.linspace(0, 1, 24)[None, :, None]
     # fondu de 24 px entre le décor prolongé et l'image, sauf sur les lignes où un objet touche le bord
     net = lambda bord, F: cv2.dilate((np.abs(bord.astype(float).mean(1) - F[:, 0]).max(-1) > 14).astype(np.uint8)[:, None], np.ones((5, 1), np.uint8)).astype(float)[:, :, None]
