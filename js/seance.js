@@ -24,9 +24,9 @@ const r5 = x => Math.max(0, Math.round(x / 5) * 5);
 /* Temps pour se placer : seulement quand l'enchaînement le demande, 0 s sinon (même position, mouvement qui part tout de suite).
    Du sol à debout ou l'inverse : 5 s, 8 s depuis la position couchée ; d'une position au sol à une autre : 3 s, 5 s s'il faut se retourner ;
    position tenue à installer : 3 s ; mur, chaise ou matériel à prendre : +3 s ; repartir pour un parcours : 5 s.
-   Réglable dans l'aperçu (« reposSeances », clé « place » ; 0 = automatique). Les séances à programme détaillé (sport, circuit, Tabata…) gardent les repos de leur plan ;
+   Réglable dans l'aperçu (« reposSeances » : « place » = temps fixe partout, 0 = automatique ; « placePlus » = secondes en plus, là où l'automatique met déjà une pause). Les séances à programme détaillé (sport, circuit, Tabata…) gardent les repos de leur plan ;
    seuls leurs enchaînements sans pause passent par cette règle. Contrôlé par outils/verif.py. */
-const PLACE_MIN = 3, PLACE_PAS = [0, 3, 5, 8, 10, 15, 20, 30], enPlace = () => ["echauffement", "calme"].includes(mode);
+const PLACE_MIN = 3, PLACE_PAS = [[0], [0, 3], [0, 5], [0, 10], [3], [5], [8], [10], [15], [20], [30]], enPlace = () => ["echauffement", "calme"].includes(mode);
 const texteEx = id => (EXERCICES[id] || {}).description || "";
 const appuiDe = id => MAT_EX[id] || Object.keys(ETIR_MAT).find(k => ETIR_MAT[k][1].includes(id)) || (/\bmur\b|\bwall\b/i.test(texteEx(id)) ? "mur" : /appui stable|stable support/i.test(texteEx(id)) ? "appui" : "");
 const parcoursEx = id => /\d ?m\b|\d (mètres|metres)/.test(texteEx(id));
@@ -42,11 +42,15 @@ function placeAuto(a, b) {
   const t = p === q ? (posture(b) && b !== "relaxation" ? PLACE_MIN : 0) : p === 9 || q === 9 ? ([0, 1, 4].includes(bas) ? 8 : 5) : Math.abs(p - q) <= 1.2 ? PLACE_MIN : 5;
   return Math.min(10, Math.max(t, parcoursEx(b) ? 5 : 0) + (m !== appuiDe(a) && (m || q < 9) && !(p === q && t) ? 3 : 0));
 }
-const placement = (a, b) => enPlace() && reposLu("place", 0) || placeAuto(a.id, b.id);
+const placeReglee = t => reposLu("place", 0) || (t && t + reposLu("placePlus", 0));
+const placeRang = () => Math.max(0, PLACE_PAS.findIndex(([f, p = 0]) => f === reposLu("place", 0) && (f || p === reposLu("placePlus", 0))));
+const placeGarder = ([f, p = 0]) => { reposGarder("place", f); reposGarder("placePlus", p); };
+const placeTxt = ([f, p] = PLACE_PAS[placeRang()]) => f ? reposTxt(f) : p ? `Auto + ${p} s` : "Auto";
+const placement = (a, b) => (enPlace() ? placeReglee : t => t)(placeAuto(a.id, b.id));
 // une vraie récupération prévue par le plan (accélérations de l'échauffement) reste entière
 const apresEx = (a, b) => !b ? 0 : a.r >= 20 ? a.r : placement(a, b);
 // placements d'une suite d'exercices (en secondes), changements de côté compris ; puis durée d'une séance d'échauffement, de mobilité ou d'étirements (en minutes)
-const secPlace = l => l.reduce((s, q, i) => s + placeCote(q.id) + (l[i + 1] ? q.r >= 20 ? q.r : reposLu("place", 0) || placeAuto(q.id, l[i + 1].id) : 0), 0);
+const secPlace = l => l.reduce((s, q, i) => s + placeCote(q.id) + (l[i + 1] ? q.r >= 20 ? q.r : placeReglee(placeAuto(q.id, l[i + 1].id)) : 0), 0);
 const minutesPlace = plan => Math.round((secPlace(plan) + plan.reduce((s, q) => s + q.d * (DEUX_PASSAGES.includes(q.id) ? 2 : 1), 0)) / 60);
 // volontairement sans pause : Tabata, allures qui se suivent en cardio, même exercice qui continue
 const CARDIO_ID = /^(c|rn|na|cy|es)_/, sansPause = (a, b) => routine.tbt || a.id === b.id && !b.autreCote || CARDIO_ID.test(a.id) && CARDIO_ID.test(b.id);
@@ -945,6 +949,11 @@ function brancherAvis() {
     document.querySelectorAll("[data-av]").forEach(y => y.setAttribute("aria-pressed", y === b)); $("avEx").classList.add("hidden");
     const k = b.dataset.av, moins = document.querySelector('[data-prv="-1"]');
     if (k === "long") { if (moins) { moins.click(); res(ok(L("Un tour de moins aux blocs principaux la prochaine fois (détail ci-dessous).", "One round fewer in the main blocks next time (details below)."))); } else res(`<p class="sh-aide">${L("Pas de tours à retirer ici : retire un bloc ou un exercice avec ✏️ Modifier avant ta prochaine séance.", "No rounds to remove here: remove a block or an exercise with ✏️ Edit before your next workout.")}</p>`); }
+    // échauffement, mobilité, étirements : pas de repos de plan, c'est le temps pour se placer qui s'allonge (jamais raccourci, réglage commun à ces séances)
+    else if (k === "repos" && enPlace()) { const p = PLACE_PAS[placeRang() + 1], auto = !reposLu("place", 0);
+      if (!p || auto && p[0]) return res(`<p class="sh-aide">${L("Le temps pour te placer est déjà au maximum ici. Tu peux choisir un temps fixe dans l’aperçu, sous la durée.", "The time to get into position is already at its maximum here. You can pick a fixed time in the preview, below the length.")}</p>`);
+      placeGarder(auto && !liste.some((_, i) => tempsApres(i) > 0) ? [PLACE_MIN] : p);
+      res(ok(L(`Temps pour te placer : ${placeTxt()}, dans tes échauffements, ta mobilité et tes étirements (réglable dans l’aperçu).`, `Time to get into position: ${placeTxt()}, in your warm-ups, mobility and stretching (adjustable in the preview).`))); }
     else if (k === "repos") { const c = ajustDe(); stockerAjust({ ...c, _re: Math.min(60, (c._re || 0) + 10), _rt: Math.min(120, (c._rt || 0) + 15) });
       res(ok(L("Prochaine fois : 10 s de repos en plus entre les exercices et 15 s de récupération en plus entre les tours (réglable dans l’aperçu).", "Next time: 10 s more rest between exercises and 15 s more recovery between rounds (adjustable in the preview)."))); }
     else if (k === "repet" && routine.relancer && routine.v != null) { const w = (routine.v + 1) % (routine.nv || 2);
@@ -980,7 +989,7 @@ function ouvrirApercu(cle) {
   $("dureeVal").textContent = dureeGlobale + (so ? " min" : " s");
   const rr = routine.reglerRepos, rProp = rr ? routine.reposProp : !routine.fixe && (sa || mode === "seance") ? reposPropose(mode, cle) : null;
   $("reposRow").classList.toggle("hidden", rr ? false : mode !== "seance" && !tb && !sa && !pl);
-  $("reposVal").textContent = pl ? reposTxt(reposLu("place", 0)).replace(/^0 s$/, "Auto") : reposTxt(+(rr ? routine.repos : repos) || 0);
+  $("reposVal").textContent = pl ? placeTxt() : reposTxt(+(rr ? routine.repos : repos) || 0);
   $("repsRow").classList.toggle("hidden", !tb);
   $("cyclesRow").classList.toggle("hidden", !tb && !sa);
   const lc = document.querySelector('label[for="cyclesVal"]');
