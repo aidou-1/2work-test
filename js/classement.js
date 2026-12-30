@@ -8,11 +8,11 @@ let clsMode = "w", clsListe = [];
 
 /* --- Ma carte : l'équipement de l'onglet Moi, en une courte ligne de texte. Relue avec méfiance : elle vient du téléphone d'un autre membre --- */
 const cadreMax = () => ligueDe(etatJeu().best), cadreDe = B => Math.min(cadreMax(), B.cadre ?? 9);
-const maCarte = (a = lireAvatar(), B = lireBoutique()) => [a.g === "f" ? "f" : "g", a.peau, a.chev, a.coupe || 0, lonDe(a), a.yeux || 0, a.tee || "t0", a.bas || "b0", a.chaus || "c0", (a.acc || []).slice(0, 12).join(","), a.pose && a.pose !== "auto" ? a.pose : "debout", B.mur, B.aura, B.titre, cadreDe(B)].join("|");
+const maCarte = (a = lireAvatar(), B = lireBoutique()) => [a.g === "f" ? "f" : "g", a.peau, a.chev, a.coupe || 0, lonDe(a), a.yeux || 0, a.tee || "t0", a.bas || "b0", a.chaus || "c0", (a.acc || []).slice(0, 12).join(","), a.pose && a.pose !== "auto" ? a.pose : "debout", B.mur, B.aura, B.titre, cadreDe(B), +a.barbe || 0, +a.rouss || 0].join("|");
 function lireCarte(t) {
-  const [g, peau, chev, coupe, lon, yeux, tee, bas, chaus, acc = "", pose, mur, aura, titre, cadre] = String(t || "").split("|");
+  const [g, peau, chev, coupe, lon, yeux, tee, bas, chaus, acc = "", pose, mur, aura, titre, cadre, barbe, rouss] = String(t || "").split("|");
   const n = (v, max, d = 0) => /^\d$/.test(v) && +v <= max ? +v : d, art = (id, f, d) => (article(id) || [])[1] === f ? id : d;
-  return { a: { g: g === "f" ? "f" : "g", peau: n(peau, 4, 1), chev: n(chev, 5, 1), coupe: n(coupe, 4), lon: n(lon, 2), yeux: n(yeux, 4), tee: art(tee, "tee", "t0"), bas: art(bas, "bas", "b0"), chaus: art(chaus, "chaus", "c0"), acc: acc.split(",").filter(x => art(x, "acc")) },
+  return { a: { g: g === "f" ? "f" : "g", peau: n(peau, 4, 1), chev: n(chev, CHEVEUX.length - 1, 1), coupe: n(coupe, COUPES.length - 1), lon: n(lon, 2), yeux: n(yeux, YEUX.length - 1), barbe: n(barbe, 3), rouss: n(rouss, 1), tee: art(tee, "tee", "t0"), bas: art(bas, "bas", "b0"), chaus: art(chaus, "chaus", "c0"), acc: acc.split(",").filter(x => art(x, "acc")) },
     pose: Object.hasOwn(POSES_PERSO, pose) ? pose : "debout", mur: art(mur, "mur", "m0"), aura: art(aura, "aura", "u0"), titre: art(titre, "titre", "n0"), cadre: n(cadre, 6) };
 }
 const METAUX = [["#F5B301", "#FFF1B8"], ["#AEBBCB", "#FFFFFF"], ["#C9773B", "#FFD9B5"]];

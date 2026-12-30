@@ -425,6 +425,17 @@ html, body { overflow-x: clip; }   /* filet de sécurité : rien ne doit faire d
 .moi-onglets { position: relative; display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); padding: 4px; margin-bottom: 8px; border-radius: 999px; }
 .moi-onglets .goutte { position: absolute; top: 4px; bottom: 4px; left: calc(4px + (100% - 8px) / var(--n, 4) * var(--i)); width: calc((100% - 8px) / var(--n, 4)); border-radius: 999px; background: linear-gradient(180deg, rgba(255,255,255,.22), rgba(255,255,255,.04)); box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 0 18px -4px var(--brand); animation: moiGoutte .5s cubic-bezier(.3,1.6,.5,1); } @keyframes moiGoutte { from { scale: .7 .9; opacity: .4; } }
 .moi-onglets button { position: relative; min-height: 44px; padding: 0 1px; border: 0; border-radius: 999px; background: none; color: var(--muted); font-weight: 800; font-size: clamp(.68rem, 3.2vw, .8rem); line-height: 1.1; } .moi-onglets button[aria-pressed="true"] { color: #FFB199; } .moi-choix { flex-wrap: wrap; }
+/* personnage vivant et looks (js/looks.js) */
+.moi-fig { transform-origin: 50% 96%; animation: moiSouffle 3.6s ease-in-out infinite; } @keyframes moiSouffle { 50% { scale: 1.006 1.016; } }
+.moi-fig.r-saut, .scene [data-obj=cp] image.r-saut { animation: moiSaut .55s cubic-bezier(.3,.7,.4,1) 2; } @keyframes moiSaut { 0%, 100% { translate: 0 0; scale: 1; } 12% { scale: 1.05 .93; } 50% { translate: 0 -9%; scale: .98 1.03; } 88% { scale: 1.04 .95; } }
+.scene [data-obj=cp] image { transform-box: fill-box; transform-origin: 50% 100%; } .moi-fig.r-gonfle { animation: moiGonfle .5s ease-in-out 2; } @keyframes moiGonfle { 50% { scale: 1.07; } } .moi-fig.r-tour { animation: moiTour .8s ease-in-out; } @keyframes moiTour { to { rotate: y 360deg; } }
+.moi-record { left: 50%; translate: -50% 0; white-space: nowrap; background: linear-gradient(180deg, #F59E0B, #B45309); animation: moiRecord 5s ease both; } @keyframes moiRecord { 0% { opacity: 0; scale: .7; } 8%, 88% { opacity: 1; scale: 1; } 100% { opacity: 0; visibility: hidden; } }
+.looks { margin: 4px 0 14px; } .looks .champ-titre small { color: var(--muted); font-weight: 600; } .looks-l { display: flex; gap: 10px; padding: 4px 2px 6px; overflow-x: auto; scrollbar-width: none; } .looks-l::-webkit-scrollbar { display: none; }
+.look { position: relative; flex: none; width: 104px; min-height: 176px; border: 0; border-radius: 20px; background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--ligne); color: var(--ink); font: inherit; } .look.mis { box-shadow: inset 0 0 0 2px #34D399; }
+.look > button:first-child { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; width: 100%; height: 100%; padding: 10px 6px; border: 0; border-radius: inherit; background: none; color: inherit; font: inherit; cursor: pointer; } .look svg { width: 64px; height: 118px; overflow: visible; } .look b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .82rem; } .look small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: .7rem; line-height: 1.15; color: var(--muted); }
+.look-regl { position: absolute; top: 0; right: 0; width: 44px; height: 44px; border: 0; background: none; color: var(--ink); font: 800 1.2rem/1 var(--titre); cursor: pointer; } .look-plus { display: grid; place-content: center; justify-items: center; gap: 8px; padding: 8px; background: none; box-shadow: none; border: 2px dashed var(--muted); cursor: pointer; } .look-plus i { font: 800 1.8rem/1 var(--titre); font-style: normal; } .look-plus b { white-space: normal; text-align: center; line-height: 1.2; }
+.looks-sports { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 12px; } .looks-sports .toggle { min-width: 0; min-height: 44px; padding: 6px 13px; font-size: .86rem; } .looks-sports [aria-pressed="true"]::before { content: "✓ "; }
+@media (prefers-reduced-motion: reduce) { .moi-fig, .moi-fig[class*="r-"], .scene [data-obj=cp] image.r-saut { animation: none; } .moi-record { animation: none; } }
 .articles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 6px; }
 .article { position: relative; display: grid; grid-template-columns: auto 1fr; column-gap: 9px; row-gap: 2px; align-items: center; padding: 11px 10px 10px; text-align: left; border-radius: 18px; color: inherit; transition: transform .3s cubic-bezier(.3,1.6,.5,1); } .article:active { transform: scale(.95); }
 .article > i { grid-row: span 3; width: 34px; height: 34px; border-radius: 11px; background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.55), transparent 45%), var(--c); box-shadow: inset 0 -4px 8px rgba(0,0,0,.3), 0 0 14px -4px var(--c); } .article b { font-size: .86rem; line-height: 1.15; } .article small { font-size: .74rem; color: var(--muted); }
@@ -1920,57 +1931,58 @@ addEventListener("load", () => setTimeout(() => { const a = document.getElementB
 </main>
 <nav class="nav hidden" id="nav" aria-label="Navigation principale"><button id="nMenu"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d='M3 10.5 12 3l9 7.5'/><path d='M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5'/></svg><span data-en="Home">Accueil</span></button><button id="nClubs"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.900-6 6.500-6s6.500 2.400 6.500 6M15.500 4.700a3.500 3.500 0 0 1 0 6.600M18 14.400c2.200.8 3.500 2.700 3.500 5.600"/></svg><span>Clubs</span><i class="cl-point" id="nClubsPt" role="img" aria-label="Nouveaux messages" hidden></i></button><button id="nProgres"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d='M4 20V10'/><path d='M10 20V4'/><path d='M16 20v-7'/><path d='M22 20H2'/></svg><span data-en="Progress">Progrès</span></button><button id="nProgs"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x='3' y='4' width='18' height='17' rx='3'/><path d='M8 2v4M16 2v4M3 10h18'/><path d='m9 15 2 2 4-4'/></svg><span data-en="Programmes">Programmes</span></button><button id="nOutils"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><path d="M17.5 14v7M14 17.5h7"/></svg><span data-en="Tools">Outils</span></button><button id="nMoi"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.400 3.600-7 8-7s8 2.600 8 7"/></svg><span>Moi</span></button><button id="reglagesBtn"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span data-en="Settings">Réglages</span></button></nav>
 <canvas id="confettis" aria-hidden="true"></canvas>
-<script src="consignes.js?v=2026-12-28f"></script>
-<script src="js/donnees.js?v=2026-12-28f"></script>
-<script src="js/seance.js?v=2026-12-28f"></script>
-<script src="js/progres.js?v=2026-12-28f"></script>
-<script src="js/catalogue.js?v=2026-12-28f"></script>
-<script src="js/recherche.js?v=2026-12-28f"></script>
-<script src="js/profil.js?v=2026-12-28f"></script>
-<script src="js/anatomie.js?v=2026-12-28f"></script>
-<script src="js/evenements.js?v=2026-12-28f"></script>
-<script src="js/outils.js?v=2026-12-28f"></script>
-<script src="js/cardio.js?v=2026-12-28f"></script>
-<script src="js/chronos.js?v=2026-12-28f"></script>
-<script src="js/sports.js?v=2026-12-28f"></script>
-<script src="js/sport.js?v=2026-12-28f"></script>
-<script src="js/boxe.js?v=2026-12-28f"></script>
-<script src="js/foot.js?v=2026-12-28f"></script>
-<script src="js/course.js?v=2026-12-28f"></script>
-<script src="js/trail.js?v=2026-12-28f"></script>
-<script src="js/athle.js?v=2026-12-28f"></script>
-<script src="js/basket.js?v=2026-12-28f"></script>
-<script src="js/tennis.js?v=2026-12-28f"></script>
-<script src="js/padel.js?v=2026-12-28f"></script>
-<script src="js/handball.js?v=2026-12-28f"></script>
-<script src="js/volley.js?v=2026-12-28f"></script>
-<script src="js/cyclisme.js?v=2026-12-28f"></script>
-<script src="js/natation.js?v=2026-12-28f"></script>
-<script src="js/escalade.js?v=2026-12-28f"></script>
-<script src="js/ski.js?v=2026-12-28f"></script>
-<script src="js/surf.js?v=2026-12-28f"></script>
-<script src="js/pilates.js?v=2026-12-28f"></script>
-<script src="js/equitation.js?v=2026-12-28f"></script>
-<script src="js/etirements.js?v=2026-12-28f"></script>
-<script src="js/nouveaux.js?v=2026-12-28f"></script>
-<script src="js/muscles.js?v=2026-12-28f"></script>
-<script src="js/mobilite.js?v=2026-12-28f"></script>
-<script src="js/guidage.js?v=2026-12-28f"></script>
-<script src="js/jeu.js?v=2026-12-28f"></script>
-<script src="js/images-moi.js?v=2026-12-28f"></script>
-<script src="js/moi.js?v=2026-12-28f"></script>
-<script src="js/rangs.js?v=2026-12-28f"></script>
-<script src="js/aventure.js?v=2026-12-28f"></script>
-<script src="js/compagnon.js?v=2026-12-28f"></script>
-<script src="js/forme.js?v=2026-12-28f"></script>
-<script src="js/masemaine.js?v=2026-12-28f"></script>
-<script src="js/suivi.js?v=2026-12-28f"></script>
-<script src="js/apercus.js?v=2026-12-28f"></script>
-<script src="js/guide.js?v=2026-12-28f"></script>
-<script src="js/clubs.js?v=2026-12-28f"></script>
-<script src="js/classement.js?v=2026-12-28f"></script>
-<script src="js/coach.js?v=2026-12-28f"></script>
-<script src="js/semaine1.js?v=2026-12-28f"></script>
-<script src="js/planete.js?v=2026-12-28f"></script>
+<script src="consignes.js?v=2026-12-29a"></script>
+<script src="js/donnees.js?v=2026-12-29a"></script>
+<script src="js/seance.js?v=2026-12-29a"></script>
+<script src="js/progres.js?v=2026-12-29a"></script>
+<script src="js/catalogue.js?v=2026-12-29a"></script>
+<script src="js/recherche.js?v=2026-12-29a"></script>
+<script src="js/profil.js?v=2026-12-29a"></script>
+<script src="js/anatomie.js?v=2026-12-29a"></script>
+<script src="js/evenements.js?v=2026-12-29a"></script>
+<script src="js/outils.js?v=2026-12-29a"></script>
+<script src="js/cardio.js?v=2026-12-29a"></script>
+<script src="js/chronos.js?v=2026-12-29a"></script>
+<script src="js/sports.js?v=2026-12-29a"></script>
+<script src="js/sport.js?v=2026-12-29a"></script>
+<script src="js/boxe.js?v=2026-12-29a"></script>
+<script src="js/foot.js?v=2026-12-29a"></script>
+<script src="js/course.js?v=2026-12-29a"></script>
+<script src="js/trail.js?v=2026-12-29a"></script>
+<script src="js/athle.js?v=2026-12-29a"></script>
+<script src="js/basket.js?v=2026-12-29a"></script>
+<script src="js/tennis.js?v=2026-12-29a"></script>
+<script src="js/padel.js?v=2026-12-29a"></script>
+<script src="js/handball.js?v=2026-12-29a"></script>
+<script src="js/volley.js?v=2026-12-29a"></script>
+<script src="js/cyclisme.js?v=2026-12-29a"></script>
+<script src="js/natation.js?v=2026-12-29a"></script>
+<script src="js/escalade.js?v=2026-12-29a"></script>
+<script src="js/ski.js?v=2026-12-29a"></script>
+<script src="js/surf.js?v=2026-12-29a"></script>
+<script src="js/pilates.js?v=2026-12-29a"></script>
+<script src="js/equitation.js?v=2026-12-29a"></script>
+<script src="js/etirements.js?v=2026-12-29a"></script>
+<script src="js/nouveaux.js?v=2026-12-29a"></script>
+<script src="js/muscles.js?v=2026-12-29a"></script>
+<script src="js/mobilite.js?v=2026-12-29a"></script>
+<script src="js/guidage.js?v=2026-12-29a"></script>
+<script src="js/jeu.js?v=2026-12-29a"></script>
+<script src="js/images-moi.js?v=2026-12-29a"></script>
+<script src="js/moi.js?v=2026-12-29a"></script>
+<script src="js/rangs.js?v=2026-12-29a"></script>
+<script src="js/aventure.js?v=2026-12-29a"></script>
+<script src="js/compagnon.js?v=2026-12-29a"></script>
+<script src="js/looks.js?v=2026-12-29a"></script>
+<script src="js/forme.js?v=2026-12-29a"></script>
+<script src="js/masemaine.js?v=2026-12-29a"></script>
+<script src="js/suivi.js?v=2026-12-29a"></script>
+<script src="js/apercus.js?v=2026-12-29a"></script>
+<script src="js/guide.js?v=2026-12-29a"></script>
+<script src="js/clubs.js?v=2026-12-29a"></script>
+<script src="js/classement.js?v=2026-12-29a"></script>
+<script src="js/coach.js?v=2026-12-29a"></script>
+<script src="js/semaine1.js?v=2026-12-29a"></script>
+<script src="js/planete.js?v=2026-12-29a"></script>
 </body>
 </html>
