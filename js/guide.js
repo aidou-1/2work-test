@@ -5,6 +5,8 @@
    jamais vues (clé « guideVu »), précédées d'une carte « Nouveau dans 2 WORK » (NOUVEAUTES), montrée une fois par mise à jour. */
 // Nouveautés de la dernière mise à jour seulement : 6 lignes au plus, une phrase chacune, au présent. À chaque grosse mise à jour, remplacer la liste et changer VERSION_NOUV ;
 // le détail va dans INFOS. (Avant décembre 2026, 45 anciens textes s'empilaient, dont certains devenus faux.)
+// classement de club : annoncé et proposé sur le vrai site seulement quand les règles Firestore qui le protègent seront publiées (mettre alors CLS_ATTENTE à false)
+const CLS_ATTENTE = location.pathname.startsWith("/2work/");
 const VERSION_NOUV = "2026-12-looks", NOUVEAUTES = [
   ["👕", "<b>Tes looks</b> : garde jusqu’à 5 tenues complètes dans Moi, change en un appui et lie-les à tes sports.", "<b>Your looks</b>: keep up to 5 full outfits in Me, switch in one tap and link them to your sports."],
   ["💇", "<b>Plus de choix pour ton personnage</b> : tresses, dreads, queue-de-cheval, dégradé, barbes, taches de rousseur, et une vraie silhouette fille.", "<b>More choices for your character</b>: braids, locs, ponytail, fade, beards, freckles, and a proper girl’s figure."],
@@ -12,6 +14,8 @@ const VERSION_NOUV = "2026-12-looks", NOUVEAUTES = [
   ["📖", "<b>Le bestiaire</b> : 24 créatures à découvrir sur les îles et pendant les événements, avec leur histoire.", "<b>The bestiary</b>: 24 creatures to discover on the isles and during events, with their stories."],
   ["🏆", "<b>Classement de club</b> : un podium pour le top 3 et une carte de joueur pour chacun, remis à zéro chaque lundi. Le coach l’ouvre dans son club.", "<b>Club leaderboard</b>: a podium for the top 3 and a player card for everyone, reset every Monday. The coach opens it in their club."],
   ["🔒", "<b>Seulement si tu veux</b> : tu n’apparais qu’avec ton accord, et ton score s’efface quand tu arrêtes.", "<b>Only if you want to</b>: you only appear with your consent, and your score is erased when you stop."]];
+// tant que le classement attend, le vrai site annonce à la place la mobilité et les animations refaites
+if (CLS_ATTENTE) NOUVEAUTES.splice(NOUVEAUTES.findIndex(n => n[0] === "🏆"), 2, ["🧘", "<b>Mobilité et animations refaites</b> : 10 zones, de 5 à 30 min, et un temps pour te placer entre les exercices.", "<b>New mobility and animations</b>: 10 areas, 5 to 30 min, and time to get into position between exercises."]);
 const texteNouv = () => `<ul class="nouv">${NOUVEAUTES.map(n => `<li><i aria-hidden="true">${n[0]}</i><span>${L(n[1], n[2])}</span></li>`).join("")}</ul>`;
 // [id, sélecteur (vide = carte au centre), titre fr, titre en, texte fr, texte en, mise à jour]
 const GUIDE = [
@@ -255,5 +259,6 @@ $("infosRetour").onclick = () => retour(() => ecran(infosRetourVers));
 $("iTitre").textContent = L("Infos", "Info"); $("iSub").textContent = L("Tout ce que 2 WORK sait faire, et une recherche pour trouver vite.", "Everything 2 WORK can do, and a search to find it fast.");
 $("iRecherche").placeholder = L("Genou, voix, Tabata…", "Knee, voice, Tabata…");
 $("infoBtn").setAttribute("aria-label", L("Infos et aide", "Info and help"));
+if (CLS_ATTENTE) INFOS.splice(INFOS.findIndex(x => x[2] === "Clubs : classement et cartes de joueur"), 1);
 INFOS[0][4] = INFOS[0][5] = texteNouv();   // la liste de la dernière mise à jour
 [...GUIDE, ...INFOS].forEach(g => [4, 5].forEach(i => g[i] = g[i].replace(/\b198\b/g, Object.keys(EXERCICES).length)));   // nombre d'exercices à jour

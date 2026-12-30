@@ -63,7 +63,7 @@ function majJeu() {
   if ($("jeuBilan")) $("jeuBilan").onclick = () => ouvrirBilan(lb);
 }
 /* Écran du niveau : avancement, ce que rapporte chaque type de séance, défis en cours, et récompenses offertes tous les 3 niveaux (js/moi.js) */
-function ouvrirNiveau() {
+function ouvrirNiveau(ret) {   // ret : écran où ramène le retour (Moi, Saison) ; l'accueil sinon
   const N = niveauXp(), D = defisSemaine(), R = ARTICLES.filter(x => x[4] < 0).sort((a, b) => b[4] - a[4]), FAM = { tee: ["Tenue", "Outfit"], aura: ["Aura", "Aura"], titre: ["Titre", "Title"], acc: ["Accessoire", "Accessory"], mur: ["Mur du home gym", "Home gym wall"], sol: ["Sol du home gym", "Home gym floor"], obj: ["Objet du home gym", "Home gym item"] };
   const gain = (min, f) => 10 + min * f, ligne = (t, x) => `<li><span>${t}</span><b>+${x} XP</b></li>`;
   outil(L("Niveau", "Level") + " " + N.n + " · " + N.nom, L("Chaque séance te fait gagner des points d’expérience (XP). Ils font monter ton niveau et servent à acheter tenues et décors dans l’onglet Moi.", "Every workout earns experience points (XP). They raise your level and buy outfits and decor in the Me tab."),
@@ -75,7 +75,7 @@ function ouvrirNiveau() {
      ${carteDefis(D)}
      <h2 class="sec">${L("Récompenses de palier", "Milestone rewards")}</h2><div class="carte"><ul class="paliers">${R.map(x => { const n = -x[4], ok = N.n >= n, c = typeof x[5] === "string" && x[5][0] === "#" ? x[5] : x[6] && x[6][0] === "#" ? x[6] : "#F5B301";
        return `<li class="${ok ? "ok" : ""}"><b class="xp-rond${ok ? "" : " verrou"}">${n}</b><i style="--c:${c}"></i><span><strong>${L(x[2], x[3])}</strong><small>${L(...(FAM[x[1]] || ["Récompense", "Reward"]))} · ${ok ? L("débloqué, à retrouver dans Moi", "unlocked, find it in Me") : L("dans", "in") + " " + (n - N.n) + " " + L(n - N.n > 1 ? "niveaux" : "niveau", n - N.n > 1 ? "levels" : "level")}</small></span></li>`; }).join("")}</ul>
-       <button class="toggle contour" id="nivMoi">${L("Ouvrir ma boutique", "Open my shop")}</button></div>`, () => ecran("menu"));
+       <button class="toggle contour" id="nivMoi">${L("Ouvrir ma boutique", "Open my shop")}</button></div>`, typeof ret === "function" ? ret : () => ecran("menu"));
   $("nivMoi").onclick = () => { essai = ""; ouvrirMoi(); };
 }
 

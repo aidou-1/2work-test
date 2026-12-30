@@ -500,7 +500,7 @@ function ouvrirArene(vue) {
   const vues = {
     plus: () => `${heros(1)}<div class="sa-tuiles">${tuile("missions", imJeu("quetes", "q" + String((c.M.find(m => !m.ok) || c.M[0]).n + 1).padStart(2, "0")), "Missions", L(`${sem.filter(d => d.ok).length}/3 cette semaine`, `${sem.filter(d => d.ok).length}/3 this week`))}
         ${feteVisible() || nF ? tuile("fete", imJeu("village", "case-fermee"), L("Village d’hiver", "Winter village"), infoFete().ouvert || nF ? joursFete(infoFete().ouvert || !nF ? infoFete().an : aOuvrirFete()[0][0]) + "/" + NB_CASES + L(" cases", " boxes") : L(`dans ${infoFete().dans} jour${infoFete().dans > 1 ? "s" : ""}`, `in ${infoFete().dans} day${infoFete().dans > 1 ? "s" : ""}`), nF) : ""}</div><div class="sa-tuiles">${tuilesBetes(tuile)}</div>
-      <div class="sa-liens"><button class="toggle contour" data-arv="vitrine">${L("Mes îles et mes sports", "My isles and sports")}</button><button class="toggle contour" id="arInfo">${L("Comment ça marche ?", "How does it work?")}</button></div>`,
+      <div class="sa-liens"><button class="toggle contour" id="arNivPlus">${L("Niveau", "Level")} ${niveauXp().n}</button><button class="toggle contour" data-arv="vitrine">${L("Mes îles et mes sports", "My isles and sports")}</button><button class="toggle contour" id="arInfo">${L("Comment ça marche ?", "How does it work?")}</button></div>`,
     ligue: () => { const carte = t => { const i0 = t * 3, ok = E.best >= i0, ici = ligueDe(c.idx) === t;
         return `<li class="lg-carte${ok ? " ok" : ""}${ici ? " ici" : ""}" style="${decor(LIGUES[t])}"><div class="lg-haut">${embleme(t === 6 ? 18 : i0 + 2, "lg-e")}<div><strong>${nomL(t)}</strong><span>${ici ? L("Tu es ici", "You are here") : ok ? "✓ " + L("Ligue atteinte", "League reached") : enSeances(SEUILS_PR[i0] - c.pr)}</span></div></div>${t ? tuilesGains(gainsLigue(i0 - 1, i0)) : ""}</li>`; }, T = [0, 1, 2, 3, 4, 5, 6], l = (titre, x) => x.length ? `<h3 class="ar-sec">${titre}</h3><ol class="lg-liste">${x.map(carte).join("")}</ol>` : "";
       return `${heros()}${l(L("À gagner", "To win"), T.filter(t => E.best < t * 3))}${l(L("Déjà à toi", "Already yours"), T.filter(t => E.best >= t * 3).reverse())}
@@ -556,7 +556,7 @@ function brancherArene(c) {
   const Z = $("oCorps");
   Z.querySelectorAll("[data-arv]").forEach(b => b.onclick = () => { SON_RG.tap(); ouvrirArene(b.dataset.arv); scrollTo(0, 0); });
   brancherBetes(Z);
-  if ($("arNiveau")) $("arNiveau").onclick = ouvrirNiveau;
+  ["arNiveau", "arNivPlus"].forEach(id => { if ($(id)) { const v = arVue; $(id).onclick = () => ouvrirNiveau(() => ouvrirArene(v)); } });
   Z.querySelectorAll("[data-defi]").forEach(b => b.onclick = () => { SON_RG.tap(); allerDefi(defisSemaine()[b.dataset.defi]); });
   if ($("arBete")) $("arBete").onclick = () => feuilleGardien(c, ennemi(c));
   Z.querySelectorAll("[data-et]").forEach(n => { n.onclick = () => feuilleEtape(c, +n.dataset.et); n.onkeydown = e => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), feuilleEtape(c, +n.dataset.et)); });

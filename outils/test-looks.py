@@ -50,6 +50,10 @@ with sync_playwright() as p:
         pg.evaluate("ecrireProfil('avatar', { ...lireAvatar(), g: 'f', lon: 1, lonV: 1 }); moiVue = 'apparence'; ouvrirMoi()"); assert pg.locator('[data-ab]').count() == 0; pg.click('[data-ak="6"]'); pg.click('[data-at="1"]'); vue('apparence', True)
         assert pg.evaluate("document.querySelector('#moiFig image').getAttribute('href').startsWith('blob:')") and pg.locator('[data-al]').count() == 0
         pg.evaluate("ecrireProfil('avatar', { ...lireAvatar(), g: 'g', coupe: 0, rouss: 0, lon: 0 }); ouvrirMoi()"); pg.click('[data-ab="1"]'); assert pg.evaluate('lireAvatar().barbe') == 1
+        # menu de niveau : depuis Moi (carte de niveau) et depuis Saison ; le retour ramène d'où l'on vient
+        pg.evaluate("moiVue = 'tenue'; ouvrirMoi(); scrollTo(0, 0)"); vue('moi'); pg.click('.moi-fiche'); pg.wait_for_timeout(900); assert pg.evaluate('ecranCourant') == 'outil' and pg.locator('.niv-carte').count() > 0; vue('niveau'); pg.click('#outilRetour'); pg.wait_for_timeout(900); assert pg.evaluate('ecranCourant') == 'moi'
+        pg.evaluate("ouvrirArene('plus')"); pg.wait_for_timeout(900); vue('saison'); pg.click('#arNivPlus'); pg.wait_for_timeout(900); assert pg.locator('.niv-carte').count() > 0; pg.click('#outilRetour'); pg.wait_for_timeout(900); assert pg.evaluate("[ecranCourant, arVue].join()").endswith(',plus') and pg.evaluate('ecranCourant') != 'menu'
+        pg.evaluate("ouvrirMoi()")
         # réaction au toucher ; un glissement n'en est pas une
         pg.evaluate("moiVue = 'tenue'; stocker('compagnon', JSON.stringify({ id: 'givre', de: jourCle(), j: { givre: 12 } })); ouvrirMoi(); scrollTo(0, 0)"); pg.wait_for_timeout(900); b = pg.locator('#moiFig').bounding_box(); x, y = b['x'] + b['width'] / 2, b['y'] + b['height'] / 2
         pg.mouse.move(x, y); pg.mouse.down(); pg.mouse.move(x + 50, y, steps=4); pg.mouse.up(); assert 'r-' not in pg.get_attribute('#moiFig', 'class')
