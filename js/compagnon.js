@@ -7,7 +7,7 @@ const STADES = [[0, "Petit", "Cub", 5], [10, "Jeune", "Young", 8], [30, "Adulte"
 // [ce que le bonus augmente, texte FR, EN, séances concernées (x, historique avant elle)]
 const BOOST = {
   givre: ["pv", "de dégâts dès 3 jours actifs dans la semaine", "damage from 3 active days in the week", (x, h) => { const l = lundiDe(x.j); return new Set([...h.filter(y => y.j >= l && y.j <= x.j).map(y => y.j), x.j]).size >= 3; }],
-  braise: ["pv", "de dégâts avec tes séances de cardio", "damage with your cardio workouts", x => !!estCardio(x)],
+  braise: ["pv", "de dégâts avec tes séances de cardio", "damage with your cardio workouts", x => !!(estCardio(x) || x.ca)],
   orage: ["pieces", "de ses XP en ◆ à chaque séance", "of each workout’s XP as ◆", () => true],
   abysse: ["pv", "de dégâts avec la mobilité et la récupération", "damage with mobility and recovery", x => RECUP_CP.includes(x.m)],
   solstice: ["xp", "d’XP de saison à chaque séance", "season XP with every workout", () => true],

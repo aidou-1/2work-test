@@ -173,14 +173,15 @@ function persoPret(a) {
       if (!sur) { x.globalCompositeOperation = "destination-out"; x.drawImage(l[2 * k], rx, ry); x.globalCompositeOperation = "lighter"; } const piece = re ? retouche(l[2 * k + 1], l[2 * k], { ...o, A: Q[k].t ? o.A1 : o.A, ch: /^>?P_/.test(id) ? null : o.ch }, peau) : l[2 * k + 1];   // t : calque peint à la teinte 1 ; une pose ne contient pas de cheveux
       if (champ && sur) { const d = toile(); d.getContext("2d").drawImage(piece, rx, ry); affine3d(d, champ); x.drawImage(d, 0, 0); } else x.drawImage(piece, rx, ry); x.restore(); });
     c.toBlob(b => { P3D[cle] = URL.createObjectURL(b); P3B[P3D[cle]] = b; delete P3P[cle]; oublie3d(cle); document.querySelectorAll(`image[data-p3="${cle}"]`).forEach(i => i.setAttribute("href", P3D[cle])); ok(P3D[cle]); }, "image/webp", .92);
-  })).catch(() => { delete P3P[cle]; return o.base; }));
+  })).catch(() => { delete P3P[cle]; if (!a._p) return o.base;   // pose absente hors ligne : la même tenue, debout
+    return persoPret({ ...a, _p: null }).then(u => { document.querySelectorAll(`image[data-p3="${cle}"]`).forEach(i => i.setAttribute("href", u)); return u; }); }));
 }
 // → [clé, image à afficher tout de suite] : l'image de base en attendant l'assemblage, qui remplace ensuite toutes les images de cette tenue
 function persoImg3d(a) { const cle = cle3d(a), o = reglages3d(a); if (P3D[cle]) return [cle, P3D[cle]]; persoPret(a); return [cle, o.base]; }
 // hors ligne juste après une mise à jour : les images de base (personnage, tenue portée, badges, emblèmes, pièce de départ) sont mises en cache tôt
 // (rien d'avance si l'économiseur de données est activé)
-setTimeout(() => { if (!IM3.perso || !navigator.onLine || navigator.connection?.saveData) return; const a = lireAvatar(), I = IM3.images;
-  [reglages3d(a).base, IM3.perso.f, a.g === "f" && IM3.perso.sf ? IM3.perso.sf.debout : IM3.perso.f, ...piecesPortees(a).map(id => IM3.calques[id.replace(">", "")]).flatMap(k => [k.p, k.m]), ...Object.keys(I).filter(k => /^(badges|emblemes_ligue|auras|titres)\//.test(k) || /^(murs\/m0|sols\/s0)$/.test(k)).map(k => I[k])].forEach(u => fetch(u).catch(() => {})); }, 6000);
+setTimeout(() => { if (!IM3.perso || !navigator.onLine || navigator.connection?.saveData) return; const a = lireAvatar(), I = IM3.images, p = posePerso(a), S = IM3.perso.sf;
+  [reglages3d(a).base, IM3.perso.f, ...(a.g === "f" && S ? [S.debout, S[p] || S.debout] : []), ...[...piecesPortees(a), ...(p === "debout" ? [] : piecesPortees({ ...a, _p: p }))].map(id => IM3.calques[id.replace(">", "")]).flatMap(k => [k.p, k.m]), ...Object.keys(I).filter(k => /^(badges|emblemes_ligue|auras|titres)\//.test(k) || /^(murs\/m0|sols\/s0)$/.test(k)).map(k => I[k])].forEach(u => fetch(u).catch(() => {})); }, 6000);
 // les images régénérées changent de ?v= : les anciennes versions sortent du cache « 2work-moi » (sinon il grossirait à chaque mise à jour)
 setTimeout(async () => { try { if (!IM3.perso || !self.caches) return; const c = await caches.open("2work-moi"), o = IM3.perso;
   const vues = new Set([o.base, o.f, ...(o.bases || []), ...Object.values(o.sf || {}), ...Object.values(IM3.images), ...Object.values(IM3.calques).flatMap(k => [k.p, k.m])].filter(Boolean).map(u => new URL(u, location.href).href));

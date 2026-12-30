@@ -4,9 +4,9 @@
    le personnage l'enfile quand une séance de ce sport se termine (lookSeance, appelée une seule fois par séance dans js/jeu.js). Rien pendant la séance. */
 const LOOKS_MAX = 5, lireLooks = () => { const l = lireJSON("looks", []); return Array.isArray(l) ? l.filter(k => k && k.t).slice(0, LOOKS_MAX) : []; }, garderLooks = l => stocker("looks", JSON.stringify(l));
 const nomLook = (k, i) => propreLien(k.n || "") || "Look " + (i + 1);
-const lookPorte = (n, s = []) => { const a = lireAvatar(); return { n, t: { tee: a.tee || "t0", bas: a.bas || "b0", chaus: a.chaus || "c0", acc: a.acc || [], pose: a.pose || "auto" }, u: lireBoutique().aura, s }; };
-// une pièce perdue de vue (sauvegarde ancienne) est remplacée par celle de base
-const tenueLook = (k, B = lireBoutique()) => { const ok = (id, d) => article(id) && possede(id, B) ? id : d, t = k.t; return { tee: ok(t.tee, "t0"), bas: ok(t.bas, "b0"), chaus: ok(t.chaus, "c0"), acc: (t.acc || []).filter(id => ok(id)), pose: NOMS_POSES.some(p => p[0] === t.pose) ? t.pose : "auto" }; };
+const lookPorte = (n, s = []) => { const a = lireAvatar(); return { n, t: { tee: a.tee || "", bas: a.bas || "", chaus: a.chaus || "", acc: a.acc || [], pose: a.pose || "auto" }, u: lireBoutique().aura, s }; };
+// vide : la tenue de départ du personnage (t-shirt noir) ; une pièce perdue de vue (sauvegarde ancienne) est remplacée par celle de base
+const tenueLook = (k, B = lireBoutique()) => { const ok = (id, d) => article(id) && possede(id, B) ? id : d, t = k.t; return { tee: t.tee && ok(t.tee, "t0"), bas: t.bas && ok(t.bas, "b0"), chaus: t.chaus && ok(t.chaus, "c0"), acc: (t.acc || []).filter(id => ok(id)), pose: NOMS_POSES.some(p => p[0] === t.pose) ? t.pose : "auto" }; };
 const memeLook = k => { const a = lookPorte(), cle = x => JSON.stringify([x.t.tee, x.t.bas, x.t.chaus, [...x.t.acc].sort(), x.t.pose, x.u]); return cle(a) === cle({ t: tenueLook(k), u: k.u }); };
 function porterLook(k) {
   const B = lireBoutique(); ecrireProfil("avatar", { ...lireAvatar(), ...tenueLook(k, B) });
