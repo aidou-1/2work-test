@@ -126,7 +126,7 @@ function setRepos(r) {
   if (routineCle) ouvrirApercu(routineCle);
 }
 // échauffement, mobilité, étirements : Auto, puis 3 à 30 s
-const bougerPlace = s => { const i = PLACE_PAS.indexOf(reposLu("place", 0)) + s; if (PLACE_PAS[i] == null) return; reposGarder("place", PLACE_PAS[i]); ouvrirApercu(routineCle); };
+const bougerPlace = s => { const p = PLACE_PAS[placeRang() + s]; if (!p) return; placeGarder(p); ouvrirApercu(routineCle); };
 const reposActuel = () => routine && routine.reglerRepos ? routine.repos : repos;   // pas de 15 s au-delà d'une minute
 $("rMoins").onclick = () => { if (enPlace()) return bougerPlace(-1); const v = reposActuel(); setRepos(v - (v > 60 ? 15 : 5)); };
 $("rPlus").onclick = () => { if (enPlace()) return bougerPlace(1); const v = reposActuel(); setRepos(v < 5 && v > 0 ? 5 : v + (v >= 60 ? 15 : 5)); };
