@@ -7,12 +7,11 @@ for n in('barbe-courte','barbe-fournie','bouc'): barbes.barbe(n)
 barbes.taches('g')
 for p in('halteres','ballon'):
     for k,c in COUPE.items(): pose_haut(p,k,c)
-    OUT[f'P_{p}']=OUT[f'P_{p}_t0']
+    pose_haut(p,'','tshirt')
 exec(open('teinte.py').read())
 R=RAC+'img/moi/calques/';ver=lambda c:c+'?v='+hashlib.md5(open(RAC+c,'rb').read()).hexdigest()[:8];tot=0
 for k,(P,M) in OUT.items():
     a=M[...,3]>8;ys,xs=np.where(a);x,y,x2,y2=xs.min(),ys.min(),xs.max()+1,ys.max()+1
-    if k in('P_halteres','P_ballon'): C[k]=dict(C[k+'_t0']);continue
     Image.fromarray(np.clip(P[y:y2,x:x2]+.5,0,255).astype(np.uint8)).save(R+k+'.webp','WEBP',quality=86,method=6);Image.fromarray(M[y:y2,x:x2].astype(np.uint8)).save(R+k+'-m.png',optimize=True)
     tot+=os.path.getsize(R+k+'.webp')+os.path.getsize(R+k+'-m.png')
     C[k]={'r':[int(x),int(y),int(x2-x),int(y2-y)],'p':ver(f'img/moi/calques/{k}.webp'),'m':ver(f'img/moi/calques/{k}-m.png'),'t':1}

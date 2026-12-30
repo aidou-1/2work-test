@@ -557,7 +557,7 @@ function verifierRestauration(txt, enLigne) {   // enLigne : copie venue de la s
 }
 // remplace toutes les données de l'appli par D (les clés absentes de D sont retirées, sauf forme, clubJournal et activites, absentes de la sauvegarde en ligne) ; tout ou rien
 function ecrireDonnees(D) {
-  try { Object.keys(donneesAppli()).filter(k => !(k in D) && !["forme", "clubJournal", "activites", "suiviPrevu", "parrainage", "ajustSeances", "duel"].includes(k)).forEach(k => localStorage.removeItem(k)); Object.entries(D).forEach(([k, v]) => localStorage.setItem(k, v)); return true; } catch (e) { return false; }
+  try { Object.keys(donneesAppli()).filter(k => !(k in D) && !["forme", "clubJournal", "activites", "suiviPrevu", "parrainage", "ajustSeances", "duel"].includes(k)).forEach(k => localStorage.removeItem(k)); Object.entries(D).forEach(([k, v]) => localStorage.setItem(k, v)); localStorage.removeItem("recMoi"); return true; } catch (e) { return false; }
 }
 function annulerRestauration() {
   let c; try { c = JSON.parse(localStorage.getItem("sauvegardeAvantRestauration")); } catch (e) { c = null; } if (!c || !c.donnees) return;

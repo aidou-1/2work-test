@@ -9,7 +9,7 @@ def tissu(D,c):   # pixels du haut porté
     else: g=o&(V<.36)
     return g
 def pose_haut(p,T,c):
-    I=neuf(f'{N}3_poses/{p}-{c}.png');S=SC[c];ST=comp(['c0','b0',T]);ref=calque(STD[c])[1][...,3]>100
+    I=neuf(f'{N}3_poses/{p}-{c}.png');S=SC[c];ST=comp(['c0','b0']+([T] if T else []));ref=calque(STD[c])[1][...,3]>100
     G=tissu(I,c)
     if c=='tshirt': G|=gros(dil(G,7)&(I[...,3]>200)&(lum(I)<130)&(abs(xx-247)<75)&(yy>370)&(yy<445),1)    # lettres du t-shirt
     if p=='halteres': G&=~((yy<405)&(abs(xx-247)>(66 if c=='debardeur' else 84)))
@@ -27,7 +27,7 @@ def pose_haut(p,T,c):
         o=mo((H>12)&(H<33)&(Sa>.8)&(V>.5)&(xx>290)&(yy>400)&(yy<600),cv2.MORPH_OPEN,15);hu=cv2.convexHull(np.argwhere(o)[:,::-1].astype(np.int32));B=np.zeros((900,480),np.uint8);cv2.fillConvexPoly(B,hu,1);cx,cy=hu[:,0].mean(0);ra=60;B=dil(B,3);G=(G|(dil(B,15)&~B&~sk0&(I[...,3]>30)&(xx<cx)&HAUT&(yy<566)&((V>.36)|(c=='debardeur'))))&~B
         main=mo(B&~o&(Sa<.78),cv2.MORPH_OPEN,5);bord=B&~(cv2.erode(B.astype(np.uint8),np.ones((13,13),np.uint8))>0);n,l,_,_=cv2.connectedComponentsWithStats(main.astype(np.uint8),8);main=np.isin(l,[i for i in range(1,n) if (bord&(l==i)&(xx>cx+10)).sum()>25]);B&=~dil(main,3)
     if T!=STD[c]:
-        fixe=gau(np.abs(sur(I).astype(int)-sur(S)).sum(-1)<95,3)>.55;Mt=calque(T)[1];st=(Mt[...,3]>120)&~(Mt[...,0]<128)
+        fixe=gau(np.abs(sur(I).astype(int)-sur(S)).sum(-1)<95,3)>.55;Mt=calque(T or 't0')[1];st=(Mt[...,3]>120)&~(Mt[...,0]<128)
         if c=='debardeur': fixe[:]=True
         w=gau(G&fixe&st&ref,2.2);w=np.clip(w*1.5-.25,0,1)
         # manches : la couleur du vêtement, avec les ombres de l'image rendue
@@ -43,7 +43,7 @@ def pose_haut(p,T,c):
     # le short choisi reste visible : ses pixels sombres ne sont pas dans le calque
     short=(yy>(548 if c!='sweat' else 556))&(Vs<.36)&(Ss<.55)&~G&(I[...,3]>60);m&=~mo(short,cv2.MORPH_OPEN,3)
     ms=gau(m,1);ms[(I[...,3]<200)&m]=1
-    return ecrit(f'P_{p}_{T}',I,ms,dil(sk0,3)&peauDe(I,G)&~G&~B,np.zeros_like(G))
+    return ecrit(f'P_{p}_{T}' if T else f'P_{p}',I,ms,dil(sk0,3)&peauDe(I,G)&~G&~B,np.zeros_like(G))
 if __name__=='__main__':
     import sys
     exec(open('teinte.py').read());L=[]

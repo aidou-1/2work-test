@@ -25,13 +25,13 @@ with sync_playwright() as p:
         # garder la tenue de départ, puis une tenue de boxe
         pg.click('[data-lookplus]'); pg.evaluate("ecrireProfil('avatar', { ...lireAvatar(), tee: 't4', bas: 'b2', chaus: 'c3', acc: ['a1'], pose: 'garde' }); stocker('boutique', JSON.stringify({ ...lireBoutique(), aura: 'u2' })); ouvrirMoi()")
         pg.click('[data-lookplus]'); assert pg.locator('.look:not(.look-plus)').count() == 2 and pg.locator('.look.mis').count() == 1
-        pg.click('[data-look="0"]'); a = pg.evaluate('lireAvatar()'); assert a['tee'] == 't0' and a['acc'] == [] and pg.evaluate('lireBoutique().aura') == 'u0', a
+        pg.click('[data-look="0"]'); a = pg.evaluate('lireAvatar()'); assert not a['tee'] and a['acc'] == [] and pg.evaluate('lireBoutique().aura') == 'u0', a
         # liaison à un sport : un sport n'a qu'un look ; nom nettoyé
         pg.click('[data-lookregl="0"]'); pg.click('[data-lks=boxe]'); pg.click('#lkOk'); pg.click('[data-lookregl="1"]'); pg.fill('#lkNom', 'Ring "<b>'); pg.click('[data-lks=boxe]'); vue('regler'); pg.click('#lkOk')
         l = pg.evaluate('lireLooks()'); assert l[0]['s'] == [] and l[1]['s'] == ['boxe'] and l[1]['n'].startswith('Ring') and not set('<>"') & set(l[1]['n']), l
         # fin de séance : la tenue change une seule fois, et seulement pour le sport lié
         fin = "c => { const h = lireHist(); h.push({ j: jourCle(), t: 'x', m: 'seance', s: 1500, n: 6, c }); stocker('historique', JSON.stringify(h)); blocGain(); return lireAvatar().tee; }"
-        assert pg.evaluate(fin, 'foot') == 't0' and pg.evaluate(fin, 'boxe') == 't4'
+        assert not pg.evaluate(fin, 'foot') and pg.evaluate(fin, 'boxe') == 't4'
         assert pg.evaluate("(() => { ecrireProfil('avatar', { ...lireAvatar(), tee: 't5' }); blocGain(); return lireAvatar().tee; })()") == 't5'
         # pièce non possédée : remplacée ; 5 looks au plus ; sauvegarde
         assert pg.evaluate("tenueLook({ t: { tee: 't8', bas: 'zz', chaus: 'c0', acc: ['a7', 'a1'], pose: 'x' } })") == {'tee': 't0', 'bas': 'b0', 'chaus': 'c0', 'acc': ['a1'], 'pose': 'auto'}
@@ -50,6 +50,13 @@ with sync_playwright() as p:
         pg.evaluate("ecrireProfil('avatar', { ...lireAvatar(), g: 'f', lon: 1, lonV: 1 }); moiVue = 'apparence'; ouvrirMoi()"); assert pg.locator('[data-ab]').count() == 0; pg.click('[data-ak="6"]'); pg.click('[data-at="1"]'); vue('apparence', True)
         assert pg.evaluate("document.querySelector('#moiFig image').getAttribute('href').startsWith('blob:')") and pg.locator('[data-al]').count() == 0
         pg.evaluate("ecrireProfil('avatar', { ...lireAvatar(), g: 'g', coupe: 0, rouss: 0, lon: 0 }); ouvrirMoi()"); pg.click('[data-ab="1"]'); assert pg.evaluate('lireAvatar().barbe') == 1
+        # menu de niveau : depuis Moi (carte de niveau) et depuis Saison ; le retour ramène d'où l'on vient
+        pg.evaluate("moiVue = 'tenue'; ouvrirMoi(); scrollTo(0, 0)"); vue('moi'); pg.click('.moi-fiche'); pg.wait_for_timeout(900); assert pg.evaluate('ecranCourant') == 'outil' and pg.locator('.niv-carte').count() > 0; vue('niveau'); pg.click('#outilRetour'); pg.wait_for_timeout(900); assert pg.evaluate('ecranCourant') == 'moi'
+        pg.evaluate("ouvrirArene('plus')"); pg.wait_for_timeout(900); vue('saison'); pg.click('#arNivPlus'); pg.wait_for_timeout(900); assert pg.locator('.niv-carte').count() > 0; pg.click('#outilRetour'); pg.wait_for_timeout(900); assert pg.evaluate("[ecranCourant, arVue].join()").endswith(',plus') and pg.evaluate('ecranCourant') != 'menu'
+        pg.evaluate("ouvrirMoi()")
+        # pose jamais chargée (hors ligne) : la même tenue debout, jamais l'image de base ; restauration : pas de faux record
+        assert pg.evaluate('''async () => { const k = IM3.calques.P_ballon, m = k.p; k.p = 'img/absente.webp'; const a = { g: 'f', lon: 2 }, u = await persoPret({ ...a, _p: 'ballon' }), v = await persoPret(a); k.p = m; return u === v && u !== reglages3d(a).base; }''')
+        assert pg.evaluate("(() => { const r = lire('recMoi'); ecrireDonnees(donneesAppli()); const ok = r && lire('recMoi') === null; stocker('recMoi', r); return !!ok; })()")
         # réaction au toucher ; un glissement n'en est pas une
         pg.evaluate("moiVue = 'tenue'; stocker('compagnon', JSON.stringify({ id: 'givre', de: jourCle(), j: { givre: 12 } })); ouvrirMoi(); scrollTo(0, 0)"); pg.wait_for_timeout(900); b = pg.locator('#moiFig').bounding_box(); x, y = b['x'] + b['width'] / 2, b['y'] + b['height'] / 2
         pg.mouse.move(x, y); pg.mouse.down(); pg.mouse.move(x + 50, y, steps=4); pg.mouse.up(); assert 'r-' not in pg.get_attribute('#moiFig', 'class')

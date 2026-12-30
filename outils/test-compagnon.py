@@ -28,7 +28,7 @@ with sync_playwright() as p:
         pg.evaluate("ouvrirArene('plus')"); vue('tuiles', True); pg.click('[data-arv=compagnon]'); vue('avant'); pg.click('#cpOk'); assert pg.evaluate('lireCp().id') == id and pg.evaluate(f"joursCp('{id}')") == 0
         # bonus figé, plafonné, et sans effet sur la ligue ni le niveau
         r = pg.evaluate('''id => { const jeu = () => { RGC.cle = ''; const c = etatJeu().cur; return { pr: c.pr, xp: xpTotal(), d: ennemi(c).d, sais: c.xp, or: piecesIle() }; }, R = {}, h0 = lireHist();
-          for (const k of Object.keys(BOOST)) { stocker('compagnon', JSON.stringify({ id: k, de: jourCle(), j: { [k]: 12 } })); const h = h0.concat({ j: jourCle(), t: 'x', m: k === 'abysse' ? 'calme' : k === 'braise' ? 'tabata' : 'seance', s: 1500, n: 6, c: 'foot', bx: 0 }), x = h[h.length - 1];
+          for (const k of Object.keys(BOOST)) { stocker('compagnon', JSON.stringify({ id: k, de: jourCle(), j: { [k]: 12 } })); const h = h0.concat({ j: jourCle(), t: 'x', m: k === 'abysse' ? 'calme' : 'seance', ...(k === 'braise' && { ca: 1 }), s: 1500, n: 6, c: 'foot', bx: 0 }), x = h[h.length - 1];
             stocker('historique', JSON.stringify(h)); const sans = jeu(); compagnonSeance(x, h0); stocker('historique', JSON.stringify(h)); R[k] = [x.cb || 0, sans, jeu()]; }
           const y = { j: jourCle(), t: 'x', m: 'seance', s: 36000 }; stocker('compagnon', JSON.stringify({ id: 'orage', de: jourCle(), j: { orage: 40 } })); compagnonSeance(y, h0); const z = { ...y, cp: undefined, cb: undefined }; compagnonSeance(z, h0.concat(y));
           stocker('historique', JSON.stringify(h0)); stocker('compagnon', JSON.stringify({ id, de: jourCle(), j: {} })); return { R, max: y.cb, reste: z.cb || 0 }; }''', id)
