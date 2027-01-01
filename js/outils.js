@@ -465,7 +465,7 @@ addEventListener("popstate", ev => {
   piege = false; sansAnim = true;   // le geste du téléphone anime déjà la page : l'appli change d'écran d'un coup, sans seconde animation
   const plein = document.querySelector(".schema-carte.plein"), b = $(ecranCourant) && $(ecranCourant).querySelector(".back");
   try {
-    if ($("feuille")) fermerFeuille(); else if (plein) plein.click(); else if (ecranCourant === "recap") $("rcFermer").click();
+    if ($("feuille")) $("fsRetour") ? $("fsRetour").click() : fermerFeuille(); else if (plein) plein.click(); else if (ecranCourant === "recap") $("rcFermer").click();
     else if (ecranCourant === "bienvenue") { if (bienvenue.etape > 1) bienvenue(bienvenue.etape - 1); }   // retour = étape précédente, jamais « Passer » (le questionnaire ne reviendrait plus)
     else if (ecranCourant === "end") ($("fClub") || $("restart")).click();
     else if (b) b.click(); else if (!["menu", "accueil"].includes(ecranCourant)) $("quitBtn").click();
