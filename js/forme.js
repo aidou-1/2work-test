@@ -272,7 +272,7 @@ function feuilleDouleur() {
   ouvrirFeuilleInfo(L("Douleur et gêne", "Pain and discomfort"), `<p class="sh-aide">${L("Touche les zones qui te gênent aujourd’hui : l’appli te signale les exercices qui les sollicitent et te propose une séance qui les évite.", "Tap the areas that bother you today: the app flags the exercises that load them and suggests a session that avoids them.")}</p>
     <div class="fm-q">${choixFm("dlNiv", [[0, "Aucune", "None"], [1, "Gêne", "Discomfort"], [2, "Douleur", "Pain"]], niv)}</div><div class="corps-boite" id="dlCorps">${carteCorps(sel)}</div><ul class="carnet dl-liste" id="dlListe"></ul>
     <button class="primary" id="dlGo">${ico("coeur")} ${L("Séance sans douleur · 15 min", "Pain-free session · 15 min")}</button>
-    <p class="sh-aide">${L("Une douleur qui dure plus de quelques jours, qui augmente ou qui t’empêche de bouger normalement : consulte un professionnel de santé. L’appli ne fait pas de diagnostic.", "Pain that lasts more than a few days, gets worse or stops you moving normally: see a health professional. The app does not diagnose.")}</p>`);
+    <p class="sh-aide">${L("Une douleur qui dure plus de quelques jours, qui augmente ou qui t’empêche de bouger normalement : consulte un professionnel de santé. L’appli ne fait pas de diagnostic.", "Pain that lasts more than a few days, gets worse or stops you moving normally: see a health professional. The app does not diagnose.")}</p>`, majForme);
   const rendu = () => { $("dlListe").innerHTML = sel.length ? sel.map(z => { const ex = tous.filter(id => zonesEx(id).includes(z)); return `<li><span><b>${nomZone(z)}</b><small>${ex.length} ${L("exercices la sollicitent, mis de côté dans la séance sans douleur et signalés avant tes séances", "exercises load it, left out of the pain-free session and flagged before your workouts")}${ex.length ? " : " + ex.slice(0, 4).map(id => EXERCICES[id].nom).join(", ") + (ex.length > 4 ? "…" : "") : ""}</small></span></li>`; }).join("")
       : `<li><small>${L("Aucune zone choisie.", "No area selected.")}</small></li>`; $("dlGo").hidden = !sel.length; };
   const garder = () => { const G = lireForme(); G[auj] = { ...G[auj], dl: niv, z: niv ? [...sel] : [] }; stockerForme(G); majForme(); rendu(); };
@@ -327,11 +327,11 @@ function detailForme() {
       <li><span>${L("Jours dans ta base personnelle", "Days in your personal baseline")}</span><b>${B.n} / 28</b></li></ul>
     <p class="sh-aide">${L(`Chaque matin est comparé à tes 28 derniers jours : la batterie suit ta normale, pas une moyenne de population, et change avec toi. Le besoin de sommeil vient de tes nuits suivies d’une bonne énergie ; la baisse par heure, de tes points (${N.R.n} pour l’instant, elle devient personnelle à partir de 3).`, `Each morning is compared with your last 28 days: the battery follows your normal, not a population average, and changes with you. Sleep need comes from nights followed by good energy; the hourly drop, from your check-ins (${N.R.n} so far, it becomes personal from 3).`)}</p>
     <p class="sh-aide">${L("Un repère, pas un diagnostic : si tu te sens mal, écoute ton corps avant le chiffre.", "A guide, not a diagnosis: if you feel unwell, listen to your body before the number.")}</p>
-    <button class="toggle" id="fmModif">${L("Modifier mes réponses", "Edit my answers")}</button>`);
-  $("fmModif").onclick = () => questionnaire(); $("fmPoint").onclick = () => pointJour();
+    <button class="toggle" id="fmModif">${L("Modifier mes réponses", "Edit my answers")}</button>`, majForme);
+  $("fmModif").onclick = () => questionnaire(null, detailForme); $("fmPoint").onclick = () => pointJour(detailForme);
   brancherFm("fmSieste", d => { const G = lireForme(); G[auj] = { ...G[auj], si: [...(G[auj].si || []), { t: minutesMaintenant(), d: +d }] }; stockerForme(G); majForme(); detailForme(); bulleMs(L(`Sieste notée : +${RECHARGE_SIESTE(+d)} %`, `Nap logged: +${RECHARGE_SIESTE(+d)}%`)); });
 }
-function questionnaire(apres) {   // apres : appelé une fois les réponses gardées (apres(true) si on passe), pour adapter la séance du jour
+function questionnaire(apres, retourVers = majForme) {   // apres : appelé une fois les réponses gardées (apres(true) si on passe), pour adapter la séance du jour
   const F = lireForme(), auj = jourCle(), r = { h: 7.5, q: 3, e: 3, c: 2, st: 2, dl: 0, z: [], ...(F[auj] || F[decaler(auj, -1)] || {}) };   // on part des réponses de la veille : souvent proches
   const hier = decaler(auj, -1), cl = clubsDu(hier).find(x => !x.note), ch = cl ? { sp: cl.sp, t: cl.t, ef: cl.ef } : null;   // club d'hier pas encore noté : on le demande ici
   const ligne = ([k, fr, en, em, [bf, be], [hf, he]]) => `<div class="fm-q"><b>${L(fr, en)}</b><div class="fm-notes" role="radiogroup" aria-label="${L(fr, en)}">${em.map((e, i) => `<button class="toggle" role="radio" data-k="${k}" data-v="${i + 1}" aria-pressed="${r[k] === i + 1}" aria-checked="${r[k] === i + 1}" aria-label="${i + 1} / 5">${e}</button>`).join("")}</div><small><span>${L(bf, be)}</span><span>${L(hf, he)}</span></small></div>`;
@@ -340,7 +340,7 @@ function questionnaire(apres) {   // apres : appelé une fois les réponses gard
     ${QF.map(ligne).join("")}
     <div class="fm-q"><b>${L("Douleur ou gêne", "Pain or discomfort")}</b>${choixFm("fmDl", [[0, "Aucune", "None"], [1, "Gêne", "Discomfort"], [2, "Douleur", "Pain"]], r.dl)}
       <div id="fmZones" ${r.dl ? "" : "hidden"}><small>${L("Où ? Touche le corps ou les noms (plusieurs possibles)", "Where? Tap the body or the names (several allowed)")}</small><div class="corps-boite" id="fmCorps">${carteCorps(r.z)}</div><div class="chips">${Object.entries(ZONES_FM).map(([k, [f, e]]) => `<button class="toggle" data-fmz="${k}" aria-pressed="${r.z.includes(k)}">${L(f, e)}</button>`).join("")}</div></div></div>
-    ${ch ? `<div class="fm-q"><b>${L("Ta séance de club d’hier", "Yesterday’s club session")} · ${L(...SP[ch.sp].nom)}</b>${blocClub(ch)}</div>` : ""}<button class="primary" id="fmOk">${apres ? L("Adapter ma séance", "Fit my workout") : L("Voir ma batterie", "See my battery")}</button>${apres ? `<button class="toggle contour" id="fmPasser">${L("Passer et lancer la séance prévue", "Skip and start the planned workout")}</button>` : ""}`);
+    ${ch ? `<div class="fm-q"><b>${L("Ta séance de club d’hier", "Yesterday’s club session")} · ${L(...SP[ch.sp].nom)}</b>${blocClub(ch)}</div>` : ""}<button class="primary" id="fmOk">${apres ? L("Adapter ma séance", "Fit my workout") : L("Voir ma batterie", "See my battery")}</button>${apres ? `<button class="toggle contour" id="fmPasser">${L("Passer et lancer la séance prévue", "Skip and start the planned workout")}</button>` : ""}`, retourVers);
   if (apres) $("fmPasser").onclick = () => { fermerFeuille(); apres(true); };
   const majH = () => $("fmH").textContent = Math.floor(r.h) + " h" + (r.h % 1 ? " 30" : "");
   majH(); $("fmMoins").onclick = () => { r.h = Math.max(2, r.h - .5); majH(); }; $("fmPlus").onclick = () => { r.h = Math.min(13, r.h + .5); majH(); };
@@ -354,12 +354,12 @@ function questionnaire(apres) {   // apres : appelé une fois les réponses gard
 }
 // créneau ouvert (midi, après-midi, soir) sans point noté depuis son début : on le propose sur la carte
 const pointAttendu = r => { const t = minutesMaintenant(), c = creneauPt(t); return c && t - (r.rv || 420) >= 180 && !(r.p || []).some(p => p.t >= c[0]) ? c : null; };
-function pointJour() {
+function pointJour(retourVers = majForme) {
   const F = lireForme(), auj = jourCle(); if (!F[auj]) return questionnaire();   // le point complète le matin : sans lui, on commence par le questionnaire
   const d = (F[auj].p || []).slice(-1)[0] || {}, r = { e: d.e || F[auj].e, st: d.st || F[auj].st, f: d.f || 2 }, cr = creneauPt(minutesMaintenant());
   ouvrirFeuilleInfo(L("Faire le point", "Check in") + (cr ? " · " + L(cr[1], cr[2]) : ""), `<p class="sh-aide">${L("Trois réponses sur le moment. Plus tu fais le point, plus la courbe colle à toi : l’appli apprend ton rythme de baisse dans la journée.", "Three answers about right now. The more you check in, the closer the curve fits you: the app learns how fast you drop during the day.")}</p>
     ${QP.map(([k, fr, en, em, [bf, be], [hf, he]]) => `<div class="fm-q"><b>${L(fr, en)}</b><div class="fm-notes" role="radiogroup" aria-label="${L(fr, en)}">${em.map((e, i) => `<button class="toggle" role="radio" data-k="${k}" data-v="${i + 1}" aria-pressed="${r[k] === i + 1}" aria-checked="${r[k] === i + 1}" aria-label="${i + 1} / 5">${e}</button>`).join("")}</div><small><span>${L(bf, be)}</span><span>${L(hf, he)}</span></small></div>`).join("")}
-    <button class="primary" id="fmPtOk">${L("Enregistrer mon point", "Save my check-in")}</button>`);
+    <button class="primary" id="fmPtOk">${L("Enregistrer mon point", "Save my check-in")}</button>`, retourVers);
   document.querySelectorAll(".fm-notes [data-k]").forEach(b => b.onclick = () => { r[b.dataset.k] = +b.dataset.v; b.parentNode.querySelectorAll("button").forEach(x => { const on = x === b; x.setAttribute("aria-pressed", on); x.setAttribute("aria-checked", on); }); });
   $("fmPtOk").onclick = () => { const G = lireForme(), t = minutesMaintenant(); G[auj] = { ...G[auj], p: [...(G[auj].p || []).filter(p => Math.abs(p.t - t) >= 30), { t, ...r }] }; stockerForme(G); majForme(); detailForme(); bulleMs(L(`Point noté : ressenti ${ressentiPoint(r)} %`, `Check-in saved: felt ${ressentiPoint(r)}%`)); };
 }
@@ -414,6 +414,6 @@ function blocsForme(rubrique=1) {
 }
 // boutons des statistiques, branchés après l'affichage de Mes progrès
 function brancherForme() {
-  if ($("fmStatGo")) $("fmStatGo").onclick = questionnaire;
+  if ($("fmStatGo")) $("fmStatGo").onclick = () => questionnaire();
   if ($("fmEffacer")) $("fmEffacer").onclick = () => { if (confirm(L("Effacer toutes tes réponses au questionnaire (sommeil, énergie, courbatures, stress, douleur) ?", "Delete all your check-in answers (sleep, energy, soreness, stress, pain)?"))) { try { localStorage.removeItem("forme"); } catch (e) {} ouvrirProgres(); } };
 }

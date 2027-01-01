@@ -506,10 +506,12 @@ function brancherInstall() {
   if ($("instSauver")) $("instSauver").onclick = sauvegarder;
   if ($("instCopier")) $("instCopier").onclick = async () => { try { await navigator.clipboard.writeText(location.href.split("?")[0]); $("instCopier").textContent = "✓ " + L("Lien copié", "Link copied"); } catch (e) { $("instCopier").textContent = location.href.split("?")[0]; } };
 }
-function ouvrirFeuilleInfo(titre, html) {
+// retourVers : ajoute la flèche ← en haut de la feuille (toujours visible) ; elle ferme, puis rouvre la feuille d'où l'on vient
+function ouvrirFeuilleInfo(titre, html, retourVers) {
   fermerFeuille();
-  document.body.insertAdjacentHTML("beforeend", `<div class="feuille-fond" id="feuille"><div class="feuille" role="dialog" aria-label="${titre}"><h3>${titre}</h3>${html}<button class="toggle contour" id="fsFermer">${L("Fermer", "Close")}</button></div></div>`);
+  document.body.insertAdjacentHTML("beforeend", `<div class="feuille-fond" id="feuille"><div class="feuille" role="dialog" aria-label="${titre}">${retourVers ? `<div class="feuille-tete"><button class="back" id="fsRetour" aria-label="${L("Retour", "Back")}"></button><h3>${titre}</h3></div>` : `<h3>${titre}</h3>`}${html}<button class="toggle contour" id="fsFermer">${L("Fermer", "Close")}</button></div></div>`);
   $("feuille").onclick = e => { if (e.target.id === "feuille") fermerFeuille(); }; $("fsFermer").onclick = fermerFeuille;
+  if (retourVers) $("fsRetour").onclick = () => { fermerFeuille(); retourVers(); };
 }
 // vidéos hors ligne : téléchargement de toutes les vidéos dans le cache dédié
 const CACHE_VIDEOS = "2work-videos";
